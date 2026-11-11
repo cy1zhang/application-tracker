@@ -9,7 +9,7 @@
 - Move maintenance navigation behind Activity; default to Applications. Retain review and undo. Reason: user rejects persistent bottom tabs. Cost: one extra action for maintenance.
 - White/slate palette, blue accent, restrained typography, bounded wrapping columns; keep inline editing. Cost: owner may prefer another palette.
 - Owner authorizes Gemini and live tracker updates. Do not infer dates or collapse distinct requisitions/cycles.
-- Gmail reconnect and Gemini key require owner input. AWS authentication has expired. No merge to main without owner approval.
+- Gmail reconnect and AWS login completed by owner. Gemini key deferred by owner. No merge to main without owner approval.
 
 ## UI
 - [x] Baseline frontend suite: 233 passed on pinned Node 22.23.3; default Node 23 failed in undici before tests.
@@ -29,11 +29,11 @@
 - [x] Reproduced three failures: shared thread suppresses a different role/company; new requisition disappears behind an applied row.
 - [x] Retry identity matching without thread evidence on explicit conflicting company/role, retaining authoritative same-requisition matching and rejected chronology guards.
 - [x] Read-only review caught duplicate creation when the second role already existed. Added failing regression and fixed fallback; added authoritative same-requisition coverage. All 38 focused tests pass; Ruff passes.
-- [ ] Publish backend fix after renewed AWS login. UI deployment is separate and already live.
+- [x] Publish backend fix after renewed AWS login. CloudFormation update succeeded; API and sync-worker package source verified byte-for-byte against matching fix `11f42bb`.
 
 ## Publication
 - [x] Local checks and scoped read-only code review. npm audit exception recorded below; GitHub CI not run for this unpushed branch.
-- [ ] Deploy backend development fix after AWS login; UI already deployed and hosted UI/API health verified HTTP 200.
+- [x] Deploy backend development fix; Amplify job 26 succeeded, expected hosted bundle and API health verified HTTP 200 / `ok`.
 - [x] Commit evidence and update handoff. Leave main unmerged.
 
 ## Verification
@@ -46,6 +46,7 @@
 - Development frontend published from UI commit 8911316 (Amplify job 25 SUCCEED); hosted HTTP 200 serves bundle index-Ct49XJzh.js. Backend unchanged.
 - npm audit still fails on 10 moderate dependency findings (0 high/critical); no forced dependency changes made.
 - Follow-up verification: full backend run 1,287 passed with one existing warning (run started before final fallback revision); final focused 38 tests and Ruff pass. Synthetic gates, SAM lint, 14 deployment tests, Linux Lambda container build, hosted HTTP 200, and API health `ok` verified. Raw temporary mail copies removed; only aggregate counts and synthetic screenshots retained outside Git.
+- After owner renewed AWS login, matching tests rerun (38 passed); live correction/merge audit records verified for CME, Lutron, IBM Austin, and Merck. Owner cannot identify the Point72 role either; keep that review unresolved without changing either application's status. AI queue still empty after deployment.
 
 ## Reference projects
 - Cory's App.jsx implements dashboard/Kanban/table views and persists applications in browser localStorage: https://github.com/cc81972/TrackMyApps/blob/master/src/App.jsx . Useful inspiration: clearer primary navigation and status presentation. Our hosted, owner-scoped persistence and audited changes support a different durability model; this is a code comparison, not an accuracy benchmark.
