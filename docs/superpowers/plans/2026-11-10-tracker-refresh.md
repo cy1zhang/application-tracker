@@ -19,15 +19,22 @@
 - Read-only reviewer found an inaccessible applications panel label when Activity was closed. Added failing accessible-name assertion, fixed with persistent heading ID, reran all 233 tests green.
 
 ## Gemini and reconciliation
-- [ ] Inspect current provider/sync paths and credentials.
-- [ ] Configure Gemini model in development after AWS authentication; synthetic check after owner saves key.
-- [ ] Read recruiting mail and pending reviews; reconcile through version-guarded APIs with source provenance.
-- [ ] Verify outcomes and record aggregate counts only.
+- [x] Inspect current provider/sync paths and credentials. Gemini is implemented but has no configured model/key. Automatic mode still relies on the now-removed local worker for ambiguous mail; cloud Gemini automation is pending the owner's key, not verified working.
+- [ ] Configure Gemini model in development and verify cloud automatic processing after owner saves key (owner explicitly deferred).
+- [x] Read recruiting mail and pending reviews; reconcile through version-guarded APIs and audited repository transactions.
+- [x] Verify outcomes and record aggregate counts only. November 11 snapshot: 371 applications, 277 applied, 12 interviewing, 77 rejected, 2 assessments, 1 offer, 2 withdrawn; AI queue empty, one unresolved Point72 rejection with no role. Latest scheduled sync completed at 09:00:26 UTC (10 messages).
+- Confirmed CME and Lutron identities before merging three duplicates; soft-deleted one account-activation placeholder, corrected IBM Austin to assessment (its interview belonged to a different requisition), and reconciled Moog, EY, Lazard, JPMorgan, and Rippling using explicit source evidence. Created the missing second Addepar role through the ordinary authenticated create API; its original ignored message plan remains unchanged.
+
+## Matching fix
+- [x] Reproduced three failures: shared thread suppresses a different role/company; new requisition disappears behind an applied row.
+- [x] Retry identity matching without thread evidence on explicit conflicting company/role, retaining authoritative same-requisition matching and rejected chronology guards.
+- [x] Read-only review caught duplicate creation when the second role already existed. Added failing regression and fixed fallback; added authoritative same-requisition coverage. All 38 focused tests pass; Ruff passes.
+- [ ] Publish backend fix after renewed AWS login. UI deployment is separate and already live.
 
 ## Publication
-- [ ] Required CI checks and scoped code review.
-- [ ] Deploy development and verify hosted UI/health when credentials permit.
-- [ ] Commit evidence and update handoff. Leave main unmerged.
+- [x] Local checks and scoped read-only code review. npm audit exception recorded below; GitHub CI not run for this unpushed branch.
+- [ ] Deploy backend development fix after AWS login; UI already deployed and hosted UI/API health verified HTTP 200.
+- [x] Commit evidence and update handoff. Leave main unmerged.
 
 ## Verification
 - Backend: Ruff, 1,284 tests (one existing asyncio deprecation warning), synthetic gates passed.
@@ -35,3 +42,12 @@
 - Owner reconnected Gmail and renewed AWS authentication. Gemini key explicitly deferred by owner.
 - Removed com.applicationtracker.worker LaunchAgent at owner request; verified plist absent and service unloaded. Ollama app/models retained.
 - Live email operations use the authenticated Cognito owner, reviewed exact quotes, and existing repository transaction/version/ordering guards. Mechanical cue false negatives are individually reviewed, not loosened globally. Raw inputs stay in a mode-0700 temporary directory and are removed after reconciliation.
+
+- Development frontend published from UI commit 8911316 (Amplify job 25 SUCCEED); hosted HTTP 200 serves bundle index-Ct49XJzh.js. Backend unchanged.
+- npm audit still fails on 10 moderate dependency findings (0 high/critical); no forced dependency changes made.
+- Follow-up verification: full backend run 1,287 passed with one existing warning (run started before final fallback revision); final focused 38 tests and Ruff pass. Synthetic gates, SAM lint, 14 deployment tests, Linux Lambda container build, hosted HTTP 200, and API health `ok` verified. Raw temporary mail copies removed; only aggregate counts and synthetic screenshots retained outside Git.
+
+## Reference projects
+- Cory's App.jsx implements dashboard/Kanban/table views and persists applications in browser localStorage: https://github.com/cc81972/TrackMyApps/blob/master/src/App.jsx . Useful inspiration: clearer primary navigation and status presentation. Our hosted, owner-scoped persistence and audited changes support a different durability model; this is a code comparison, not an accuracy benchmark.
+- Michael's README documents rule-plus-agent classification, evidence sentences, and an audit of confident decisions: https://github.com/michaelxu-dev/inbox-job-tracker . Useful inspiration: audit confident classifications as well as uncertain ones. Our automatic classification still needs real-mail quality measurement; test count does not establish better accuracy.
+- The reference Vercel page was inaccessible through the web reader during the November 11 refresh; no claim of a complete live interaction review.
