@@ -118,6 +118,31 @@ def decide(
         role_type=extraction.employment_type,
     )
     proposed = _supported_fields(extraction)
+    if isinstance(match, Matched):
+        current = match.candidate.application
+        same_requisition = bool(
+            extraction.requisition_id
+            and extraction.requisition_id.strip().casefold()
+            in {value.strip().casefold() for value in match.candidate.requisition_ids}
+        )
+        identity_conflict = not same_requisition and any(
+            have and want and normalize(have) != normalize(want)
+            for have, want, normalize in (
+                (current.company, extraction.company, normalize_company),
+                (current.role, extraction.role, normalize_role),
+            )
+        )
+        if identity_conflict:
+            match = match_application(
+                candidates,
+                thread_id=None,
+                requisition_id=extraction.requisition_id,
+                company=extraction.company,
+                role=extraction.role,
+                season=extraction.season,
+                year=extraction.year,
+                role_type=extraction.employment_type,
+            )
     if isinstance(match, Ambiguous):
         if extraction.status is None:
             return AutoDecision("ignore", "ambiguous_no_status", None, {})
@@ -126,9 +151,12 @@ def decide(
                 "create", "ai_create", None, proposed, extraction.requisition_id
             )
         return AutoDecision("needs_look", "ambiguous_match", None, {})
-
-    if isinstance(match, Matched) and _cycle_conflicts(
-        match.candidate, extraction
+    if isinstance(match, Matched) and (
+        _cycle_conflicts(match.candidate, extraction)
+        or (
+            match.candidate.application.status != ApplicationStatus.REJECTED
+            and _new_requisition_for_same_role(extraction, message_ref, candidates)
+        )
     ):
         match = NoMatch()
     if isinstance(match, Matched):

@@ -414,3 +414,56 @@ def test_requisition_match_at_different_company_needs_look():
         candidates=[c],
     )
     assert (d.action, d.reason) == ("needs_look", "ambiguous_match")
+
+
+def test_distinct_roles_on_same_thread_create_separate_applications():
+    d = decide(
+        extraction(role="AI Engineering Intern"),
+        message_ref=REF,
+        candidates=[candidate(thread_ids=["t1"])],
+    )
+    assert (d.action, d.application_id, d.fields["role"]) == (
+        "create", None, "AI Engineering Intern",
+    )
+
+
+def test_shared_thread_does_not_override_explicit_different_company():
+    d = decide(
+        extraction(company="Other Employer"),
+        message_ref=REF,
+        candidates=[candidate(thread_ids=["t1"])],
+    )
+    assert (d.action, d.application_id, d.fields["company"]) == (
+        "create", None, "Other Employer",
+    )
+
+
+def test_distinct_requisition_does_not_disappear_behind_applied_row():
+    d = decide(
+        extraction(requisition_id="R-NEW"),
+        message_ref=MessageRef("m2", None, NOW),
+        candidates=[candidate(requisition_ids=["R-OLD"])],
+    )
+    assert (d.action, d.application_id, d.requisition_id) == (
+        "create", None, "R-NEW",
+    )
+
+
+def test_shared_thread_uses_existing_different_role_before_creating():
+    other = candidate(application_id="app-2")
+    other.application.role = "AI Engineering Intern"
+    d = decide(
+        extraction(role="AI Engineering Intern"),
+        message_ref=REF,
+        candidates=[candidate(thread_ids=["t1"]), other],
+    )
+    assert (d.action, d.application_id) == ("ignore", "app-2")
+
+
+def test_same_requisition_retains_match_despite_different_role_wording():
+    d = decide(
+        extraction(role="Software Developer Intern", requisition_id="R-1"),
+        message_ref=REF,
+        candidates=[candidate(thread_ids=["t1"], requisition_ids=["R-1"])],
+    )
+    assert (d.action, d.application_id) == ("ignore", "app-1")
