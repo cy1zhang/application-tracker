@@ -1,6 +1,6 @@
 :root {
-  color: #1b2923;
-  background: #eef2ef;
+  color: #243047;
+  background: #f4f6fa;
   font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -24,10 +24,10 @@ select {
 }
 
 .app-shell {
-  width: min(1080px, calc(100% - 48px));
+  width: min(1440px, 100%);
   min-height: 100vh;
   margin: 0 auto;
-  background: #f9faf8;
+  background: #fff;
   border-right: 1px solid #d4ddd7;
   border-left: 1px solid #d4ddd7;
 }
@@ -82,7 +82,8 @@ select {
 }
 
 .content {
-  padding: 40px 48px 64px;
+  min-width: 0;
+  padding: 32px 36px 48px;
 }
 
 .gmail-connection {
@@ -490,6 +491,7 @@ tbody tr:last-child td {
 
 .sheet-shell {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   min-width: 0;
 }
@@ -512,14 +514,54 @@ tbody tr:last-child td {
 }
 
 .sheet-grid-scroll {
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
   overflow-x: auto;
   border: 1px solid #d4ddd7;
 }
 
 .sheet-grid {
-  min-width: 860px;
+  width: 100%;
+  min-width: 740px;
+  table-layout: fixed;
 }
+
+.sheet-grid th:nth-child(1) { width: 18%; }
+.sheet-grid th:nth-child(2) { width: 30%; }
+.sheet-grid th:nth-child(3) { width: 14%; }
+.sheet-grid th:nth-child(4) { width: 12%; }
+.sheet-grid th:nth-child(5) { width: 10%; }
+.sheet-grid th:nth-child(6) { width: 16%; }
+
+.sheet-grid td,
+.sheet-grid th {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  padding: 16px 12px;
+}
+
+.sheet-grid td { font-size: 0.88rem; }
+.sheet-grid tbody tr:hover { background: #f7f9fc; }
+.sheet-grid th { background: #f4f6fa; color: #59667c; }
+.sheet-grid td[data-status] .sheet-cell-button {
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: #edf2fb;
+  color: #285797;
+  font-weight: 600;
+}
+.sheet-grid td[data-status="rejected"] .sheet-cell-button { color: #884251; background: #fbf0f2; }
+.sheet-grid td[data-status="interviewing"] .sheet-cell-button { color: #6a4b97; background: #f2eef9; }
+.sheet-grid td[data-status="offer"] .sheet-cell-button { color: #246747; background: #eaf6ef; }
+.sheet-caption { margin: 8px 0 0; color: #65738a; font-size: 0.9rem; }
+.sheet-toolbar h1 { margin: 0; letter-spacing: -0.035em; }
+.sheet-page { min-width: 0; }
+.sheet-filters { grid-template-columns: minmax(180px, 2fr) repeat(3, minmax(110px, 1fr)); }
+.sheet-filters .field { min-width: 0; }
+.sheet-filters input, .sheet-filters select { width: 100%; min-width: 0; }
+
 
 .sheet-grid th button {
   width: 100%;
@@ -676,13 +718,11 @@ tbody tr:last-child td {
 }
 
 .sheet-tabs {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  overflow-x: auto;
-  padding-top: 12px;
-  border-top: 1px solid #d4ddd7;
-  background: #f9faf8;
+  flex-wrap: wrap;
+  padding: 10px;
+  border: 1px solid #dce2ec;
+  border-radius: 8px;
+  background: #f4f6fa;
 }
 
 .sheet-tabs button {
@@ -752,4 +792,25 @@ tbody tr:last-child td {
   display: flex;
   align-items: flex-end;
   gap: 12px;
+}
+
+/* The sheet owns horizontal scrolling; the page itself stays in the viewport. */
+.app-shell, .content, .sheet-shell, [role="tabpanel"] { min-width: 0; }
+.site-header { flex-wrap: wrap; padding: 18px 36px; }
+.account-actions { flex-wrap: wrap; overflow-wrap: anywhere; }
+button.primary, .wordmark-mark { background: #345caa; }
+button.primary { border-color: #345caa; }
+.sheet-tabs button[aria-selected="true"] { color: #345caa; border-bottom-color: #345caa; }
+.sheet-ai-marker { opacity: 0.5; background: #345caa; }
+.sheet-detail-button { color: #345caa; }
+@media (max-width: 760px) {
+  .sheet-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .account-actions { width: 100%; margin-left: 0; font-size: 0.8rem; }
+  .site-header { padding: 16px 20px; }
+}
+@media (max-width: 480px) {
+  .sheet-toolbar { align-items: flex-start; }
+  .sheet-actions { flex-wrap: wrap; }
+  .sheet-filters { grid-template-columns: 1fr 1fr; }
+  .sheet-filters .field:first-child { grid-column: 1 / -1; }
 }

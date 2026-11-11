@@ -186,6 +186,7 @@ test("test_needs_a_look_tab_shows_review_queue", () => {
   };
   render(<Sheet applications={[acme]} reviews={[review]} onReload={vi.fn()} mode="live" />);
 
+  fireEvent.click(screen.getByRole("button", { name: "Activity" }));
   fireEvent.click(screen.getByRole("tab", { name: "Needs a look (1)" }));
   expect(screen.getByRole("heading", { name: "Needs review" })).toBeInTheDocument();
   expect(screen.getByText("Synthetic evidence")).toBeInTheDocument();

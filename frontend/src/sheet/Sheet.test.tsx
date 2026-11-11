@@ -37,6 +37,7 @@ afterEach(() => vi.resetAllMocks());
 test("test_tabs_render_with_counts", () => {
   render(<Sheet applications={[acme, globex]} reviews={[review]} onReload={vi.fn()} mode="live" />);
 
+  fireEvent.click(screen.getByRole("button", { name: "Activity" }));
   const tabs = screen.getAllByRole("tab");
   expect(tabs.map((tab) => tab.textContent)).toEqual(["Applications (2)", "Needs a look (1)", "Unparsed mail (0)", "AI changes (0)"]);
   expect(tabs[0]).toHaveAttribute("aria-selected", "true");
@@ -50,6 +51,7 @@ test("test_tabs_render_with_counts", () => {
 test("unparsed mail has its own tab and does not inflate Needs a look", () => {
   render(<Sheet applications={[acme]} reviews={[review, unparsedReview]} onReload={vi.fn()} mode="live" />);
 
+  fireEvent.click(screen.getByRole("button", { name: "Activity" }));
   fireEvent.click(screen.getByRole("tab", { name: "Needs a look (1)" }));
   expect(screen.getByText("Synthetic evidence")).toBeInTheDocument();
   expect(screen.queryByText("Application received")).not.toBeInTheDocument();
@@ -90,6 +92,7 @@ test("test_header_click_toggles_sort", () => {
 
 test("tabs use arrow keys to select and focus their labelled panels", () => {
   render(<Sheet applications={[acme]} reviews={[review]} onReload={vi.fn()} mode="live" />);
+  fireEvent.click(screen.getByRole("button", { name: "Activity" }));
   const tabs = screen.getAllByRole("tab");
   expect(screen.getByRole("tablist", { name: "Sheet tabs" })).toBeInTheDocument();
   for (const tab of tabs) expect(document.getElementById(tab.getAttribute("aria-controls") ?? "missing")).toBeInTheDocument();
@@ -127,7 +130,7 @@ test("test_search_and_filters_reduce_rows", () => {
   expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(2);
   expect(screen.getByRole("cell", { name: "Globex" })).toBeInTheDocument();
 
-  fireEvent.change(screen.getByLabelText("Role type"), { target: { value: "internship" } });
+  fireEvent.change(screen.getByLabelText("Status"), { target: { value: "offer" } });
   expect(screen.getByText("No applications match these filters.")).toBeInTheDocument();
 });
 
@@ -146,6 +149,7 @@ test("test_settings_button_opens_panel_with_gmail_ai_delete_and_ollama", () => {
 
 test("keeps Ollama controls in Settings when Needs a look is open", () => {
   render(<Sheet applications={[acme]} reviews={[review]} onReload={vi.fn()} mode="live" />);
+  fireEvent.click(screen.getByRole("button", { name: "Activity" }));
   fireEvent.click(screen.getByRole("tab", { name: "Needs a look (1)" }));
   expect(screen.queryByRole("button", { name: "Analyze with Ollama" })).not.toBeInTheDocument();
 });
@@ -165,6 +169,7 @@ test("failed blur save stays visible through tab switches and New row until dism
   fireEvent.click(screen.getByRole("button", { name: "Software Engineer Intern" }));
   const editor = screen.getByRole("textbox", { name: "Role" });
   fireEvent.change(editor, { target: { value: "Platform Engineer" } });
+  fireEvent.click(screen.getByRole("button", { name: "Activity" }));
   fireEvent.blur(editor, { relatedTarget: screen.getByRole("tab", { name: "Needs a look (0)" }) });
   fireEvent.click(screen.getByRole("tab", { name: "Needs a look (0)" }));
 
@@ -197,4 +202,19 @@ test("ordinary save failure persists after leaving the grid", async () => {
   fireEvent.blur(editor, { relatedTarget: screen.getByRole("button", { name: "New row" }) });
   fireEvent.click(screen.getByRole("button", { name: "New row" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't save Role for Acme: Save unavailable");
+});
+
+test("keeps maintenance navigation out of the main view and returns to applications when closed", () => {
+  render(<Sheet applications={[acme]} reviews={[review]} onReload={vi.fn()} mode="live" />);
+  expect(screen.getByRole("tabpanel", { name: "Applications" })).toBeInTheDocument();
+  expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+  expect(screen.queryByRole("columnheader", { name: "Type" })).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Role type")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Activity" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Needs a look (1)" }));
+  expect(screen.getByText("Synthetic evidence")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Activity" }));
+  expect(screen.getByRole("tabpanel", { name: "Applications" })).toBeInTheDocument();
+  expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+  expect(screen.getByRole("table")).toBeInTheDocument();
 });

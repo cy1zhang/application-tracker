@@ -68,19 +68,11 @@ test("test_unchanged_value_sends_nothing", () => {
   expect(onReload).not.toHaveBeenCalled();
 });
 
-test("test_unknown_type_sends_nothing", () => {
-  const { cells } = renderGrid(makeApplication({ role_type: null, version: 7 }));
-  fireEvent.click(within(cells[2]).getByRole("button"));
-  fireEvent.keyDown(within(cells[2]).getByRole("combobox", { name: "Type" }), { key: "Enter" });
-
-  expect(updateApplication).not.toHaveBeenCalled();
-});
-
 test("test_clearing_sends_null", async () => {
   vi.mocked(updateApplication).mockResolvedValue(makeApplication({ application_date: null, version: 8 }));
   const { cells } = renderGrid();
-  fireEvent.click(within(cells[5]).getByRole("button"));
-  const editor = within(cells[5]).getByLabelText("Applied");
+  fireEvent.click(within(cells[4]).getByRole("button"));
+  const editor = within(cells[4]).getByLabelText("Applied");
   fireEvent.change(editor, { target: { value: "" } });
   fireEvent.keyDown(editor, { key: "Enter" });
 
@@ -172,8 +164,8 @@ test("test_blur_saves_changed_value", async () => {
 test("test_status_edit_sends_selected_status", async () => {
   vi.mocked(updateApplication).mockResolvedValue(makeApplication({ status: "offer", version: 8 }));
   const { cells } = renderGrid();
-  fireEvent.click(within(cells[4]).getByRole("button"));
-  const editor = within(cells[4]).getByRole("combobox", { name: "Status" });
+  fireEvent.click(within(cells[3]).getByRole("button"));
+  const editor = within(cells[3]).getByRole("combobox", { name: "Status" });
   fireEvent.change(editor, { target: { value: "offer" } });
   fireEvent.keyDown(editor, { key: "Enter" });
 
@@ -186,9 +178,9 @@ test("test_status_edit_sends_selected_status", async () => {
 test("test_cycle_edit_sends_season_and_year", async () => {
   vi.mocked(updateApplication).mockResolvedValue(makeApplication({ season: "fall", year: 2028, version: 8 }));
   const { cells } = renderGrid();
-  fireEvent.click(within(cells[3]).getByRole("button"));
-  fireEvent.change(within(cells[3]).getByRole("combobox", { name: "Season" }), { target: { value: "fall" } });
-  const year = within(cells[3]).getByRole("spinbutton", { name: "Year" });
+  fireEvent.click(within(cells[2]).getByRole("button"));
+  fireEvent.change(within(cells[2]).getByRole("combobox", { name: "Season" }), { target: { value: "fall" } });
+  const year = within(cells[2]).getByRole("spinbutton", { name: "Year" });
   fireEvent.change(year, { target: { value: "2028" } });
   fireEvent.keyDown(year, { key: "Enter" });
 
@@ -202,18 +194,18 @@ test("test_cycle_edit_sends_season_and_year", async () => {
 test("cycle keyboard tab reaches year before leaving the cell and saving", async () => {
   vi.mocked(updateApplication).mockResolvedValue(makeApplication({ season: "fall", year: 2028, version: 8 }));
   const { cells } = renderGrid();
-  fireEvent.click(within(cells[3]).getByRole("button"));
-  const season = within(cells[3]).getByRole("combobox", { name: "Season" });
+  fireEvent.click(within(cells[2]).getByRole("button"));
+  const season = within(cells[2]).getByRole("combobox", { name: "Season" });
   fireEvent.change(season, { target: { value: "fall" } });
   fireEvent.keyDown(season, { key: "Tab" });
-  expect(within(cells[3]).getByRole("spinbutton", { name: "Year" })).toHaveFocus();
-  const year = within(cells[3]).getByRole("spinbutton", { name: "Year" });
+  expect(within(cells[2]).getByRole("spinbutton", { name: "Year" })).toHaveFocus();
+  const year = within(cells[2]).getByRole("spinbutton", { name: "Year" });
   fireEvent.change(year, { target: { value: "2028" } });
   fireEvent.keyDown(year, { key: "Tab", shiftKey: true });
   expect(season).toHaveFocus();
   fireEvent.keyDown(season, { key: "Tab" });
   fireEvent.keyDown(year, { key: "Tab" });
-  expect(within(cells[4]).getByRole("button")).toHaveFocus();
+  expect(within(cells[3]).getByRole("button")).toHaveFocus();
   await waitFor(() => expect(updateApplication).toHaveBeenCalledWith("app-1", {
     expected_version: 7, season: "fall", year: 2028,
   }));

@@ -11,7 +11,6 @@ import { aiChangeError } from "./aiMarkers";
 const COLUMNS: { key: SortKey; label: string }[] = [
   { key: "company", label: "Company" },
   { key: "role", label: "Role" },
-  { key: "role_type", label: "Type" },
   { key: "cycle", label: "Cycle" },
   { key: "status", label: "Status" },
   { key: "application_date", label: "Applied" },
@@ -98,8 +97,8 @@ export function SheetGrid({ applications, allApplications = applications, sortKe
               <MarkedCell application={application} field="company" change={markerFor(application, "company", markers)} onReload={onReload} onAiChanged={onAiChanged} onSaveError={onSaveError} onEditStart={onEditStart} />
               <button type="button" className="sheet-detail-button" aria-label={`Open details for ${application.company ?? UNKNOWN}`} title="Open details" onClick={() => onSelect(application.application_id)} />
             </td>
-            {(["role", "role_type", "cycle", "status", "application_date"] as EditableField[]).map((field) => (
-              <td key={field}><MarkedCell application={application} field={field} change={markerFor(application, field, markers)} onReload={onReload} onAiChanged={onAiChanged} onSaveError={onSaveError} onEditStart={onEditStart} /></td>
+            {(["role", "cycle", "status", "application_date"] as EditableField[]).map((field) => (
+              <td key={field} data-status={field === "status" ? application.status : undefined}><MarkedCell application={application} field={field} change={markerFor(application, field, markers)} onReload={onReload} onAiChanged={onAiChanged} onSaveError={onSaveError} onEditStart={onEditStart} /></td>
             ))}
             <td>{formatTimestamp(application.updated_at)}<RowMenu application={application} candidates={allApplications.filter((item) => item.application_id !== application.application_id)} onChanged={onReload} /></td>
           </tr>

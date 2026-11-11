@@ -62,7 +62,7 @@ test("shows all applications in the sheet by default", async () => {
 
   expect(await screen.findByRole("cell", { name: "Acme" })).toBeInTheDocument();
   expect(screen.getByRole("cell", { name: "Globex" })).toBeInTheDocument();
-  expect(screen.getByRole("tab", { name: "Applications (2)" })).toBeInTheDocument();
+  expect(screen.getByText("2 of 2 applications")).toBeInTheDocument();
 });
 
 test("shows the plan banner when settings reports plan mode", async () => {
@@ -124,6 +124,7 @@ test("shows a pending review count and opens the review queue", async () => {
   }]);
   render(<App />);
 
+  fireEvent.click(await screen.findByRole("button", { name: "Activity" }));
   fireEvent.click(await screen.findByRole("tab", { name: "Needs a look (1)" }));
   expect(screen.getByRole("heading", { name: "Needs review" })).toBeInTheDocument();
   expect(screen.getByText("Interview invitation")).toBeInTheDocument();
@@ -132,7 +133,7 @@ test("shows a pending review count and opens the review queue", async () => {
 test("reloads reviews when the review queue is opened", async () => {
   vi.mocked(listAllApplications).mockResolvedValue([internship]);
   render(<App />);
-  await screen.findByRole("tab", { name: "Needs a look (0)" });
+  await screen.findByRole("button", { name: "Activity" });
   expect(listAllReviews).toHaveBeenCalledOnce();
 
   vi.mocked(listAllReviews).mockResolvedValue([{
@@ -149,6 +150,7 @@ test("reloads reviews when the review queue is opened", async () => {
     proposed_season: null,
     proposed_year: null,
   }]);
+  fireEvent.click(await screen.findByRole("button", { name: "Activity" }));
   fireEvent.click(screen.getByRole("tab", { name: "Needs a look (0)" }));
 
   expect(await screen.findByText("Offer discussion")).toBeInTheDocument();
@@ -163,6 +165,7 @@ test("retries a failed review load from the sheet", async () => {
     .mockResolvedValueOnce([]);
   render(<App />);
 
+  fireEvent.click(await screen.findByRole("button", { name: "Activity" }));
   fireEvent.click(await screen.findByRole("tab", { name: "Needs a look (0)" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Could not load reviews: Review service unavailable");
   fireEvent.click(screen.getByRole("button", { name: "Retry reviews" }));

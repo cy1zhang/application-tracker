@@ -26,6 +26,7 @@ test("test_undo_calls_api_and_reloads", async () => {
   vi.mocked(undoAiChange).mockResolvedValue({ undone: true });
   const onReload = vi.fn();
   render(<Sheet applications={[application]} reviews={[]} onReload={onReload} mode="live" />);
+  fireEvent.click(screen.getByRole("button", { name: "Activity" }));
   fireEvent.click(screen.getByRole("tab", { name: /AI changes/ }));
 
   expect(await screen.findByText("Acme → Interviewing")).toBeInTheDocument();
@@ -39,6 +40,7 @@ test("test_undo_changed_since_message", async () => {
   vi.mocked(listAiChanges).mockResolvedValue({ items: [update], next_cursor: null });
   vi.mocked(undoAiChange).mockRejectedValue(new ApiError(409, "changed_since"));
   render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" />);
+  fireEvent.click(screen.getByRole("button", { name: "Activity" }));
   fireEvent.click(screen.getByRole("tab", { name: /AI changes/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
 
@@ -51,6 +53,7 @@ test("test_tab_pages_50_with_show_more", async () => {
     ? { items: [{ ...update, message_id: "msg-50", action: "ignored", reason: "not_application:newsletter_or_event" }], next_cursor: null }
     : { items: first, next_cursor: "next-page" });
   render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" />);
+  fireEvent.click(screen.getByRole("button", { name: "Activity" }));
   fireEvent.click(screen.getByRole("tab", { name: /AI changes/ }));
 
   const panel = screen.getByRole("tabpanel", { name: /AI changes/ });
@@ -66,6 +69,7 @@ test("test_reconsider_on_ignored_line", async () => {
   vi.mocked(reconsiderAiChange).mockResolvedValue({ queued: true });
   const onReload = vi.fn();
   render(<Sheet applications={[application]} reviews={[]} onReload={onReload} mode="live" />);
+  fireEvent.click(screen.getByRole("button", { name: "Activity" }));
   fireEvent.click(screen.getByRole("tab", { name: /AI changes/ }));
 
   expect(await screen.findByText("Ignored: job alert")).toBeInTheDocument();
@@ -82,6 +86,7 @@ test("an update with several fields uses its stage in the summary", async () => 
     } }], next_cursor: null,
   });
   render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" />);
+  fireEvent.click(screen.getByRole("button", { name: "Activity" }));
   fireEvent.click(screen.getByRole("tab", { name: /AI changes/ }));
 
   expect(await screen.findByText("Acme → Interviewing")).toBeInTheDocument();
