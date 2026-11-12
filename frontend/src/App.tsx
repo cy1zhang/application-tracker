@@ -118,7 +118,7 @@ function App({ email, onSignOut, onAccountDeleted }: AppProps) {
               </div>
               {email && onSignOut && (
                 <><button type="button" onClick={() => setErrorSettingsOpen((open) => !open)}>Settings</button>
-                {errorSettingsOpen && <SettingsPanel reviews={reviews} onReload={refreshAfterReview} onAccountDeleted={() => onAccountDeleted?.()} autoApplyMode={autoApplyMode} onModeChange={setAutoApplyMode} />}</>
+                {errorSettingsOpen && <SettingsPanel autoApplyMode={autoApplyMode} onModeChange={setAutoApplyMode} />}</>
               )}
             </>
           ) : applications === null ? (
@@ -130,7 +130,6 @@ function App({ email, onSignOut, onAccountDeleted }: AppProps) {
               onReload={refreshAfterReview}
               mode={autoApplyMode}
               reviewError={reviewError}
-              onAccountDeleted={email && onSignOut ? () => onAccountDeleted?.() : undefined}
             />
           ))}
       </main>

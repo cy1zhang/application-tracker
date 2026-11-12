@@ -53,3 +53,13 @@
 - Cory's App.jsx implements dashboard/Kanban/table views and persists applications in browser localStorage: https://github.com/cc81972/TrackMyApps/blob/master/src/App.jsx . Useful inspiration: clearer primary navigation and status presentation. Our hosted, owner-scoped persistence and audited changes support a different durability model; this is a code comparison, not an accuracy benchmark.
 - Michael's README documents rule-plus-agent classification, evidence sentences, and an audit of confident decisions: https://github.com/michaelxu-dev/inbox-job-tracker . Useful inspiration: audit confident classifications as well as uncertain ones. Our automatic classification still needs real-mail quality measurement; test count does not establish better accuracy.
 - The reference Vercel page was inaccessible through the web reader during the November 11 refresh; no claim of a complete live interaction review.
+
+## November 12 decluttering request
+- Scope: remove Applied/Last update grid columns, Analyze with Ollama, and the Settings Danger zone; offer Gemini, OpenAI (GPT), and Anthropic (Claude) only. Preserve stored dates/history and existing deletion-in-progress recovery; no account or mail data deletion.
+- Keep row actions in a compact, accessibly named actions column. Redistribute the four data columns and verify no document overflow on desktop/phone.
+- API provider allowlist excludes Hugging Face even if an old model environment variable remains. Disable its deployment model too. Keep historical adapters/schema compatible rather than deleting unrelated backend code.
+- Model settings: retain Gemini `gemini-3.5-flash-lite`, add OpenAI `gpt-6.1-sol` and Anthropic `claude-sonnet-5-5`. These balance extraction quality and cost within the requested providers. IDs verified against https://developers.openai.com/api/docs/models and https://platform.claude.com/docs/en/models/overview . Keys/provider calls remain unverified until supplied; no automatic mailbox processing is added by this UI cleanup.
+- [x] Updated regression assertions failed before implementation (three UI failures and provider allowlist failure).
+- [x] Implemented removals and clear provider labels. All 233 frontend tests, 22 settings API tests, Ruff, frontend lint/typecheck/build pass.
+- [x] Synthetic browser: document equals viewport at 1440px and 390px; only Company/Role/Cycle/Status/Actions headers, no Ollama or Danger zone. Desktop screenshot inspected.
+- [ ] Full backend verification, scoped read-only review, development publication, hosted verification.

@@ -194,5 +194,5 @@ test("test_needs_a_look_tab_shows_review_queue", () => {
   expect(screen.getByRole("link", { name: "Open email" })).toHaveAttribute("href", "https://example.test/email");
   expect(screen.queryByRole("button", { name: "Analyze with Ollama" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-  expect(screen.getByRole("button", { name: "Analyze with Ollama" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Analyze with Ollama" })).not.toBeInTheDocument();
 });

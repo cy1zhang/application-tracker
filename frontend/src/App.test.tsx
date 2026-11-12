@@ -282,7 +282,7 @@ test("an older list response does not overwrite a newer one", async () => {
   expect(screen.queryByRole("cell", { name: "Applied" })).not.toBeInTheDocument();
 });
 
-test("shows the danger zone only when signed in", async () => {
+test("keeps settings free of the danger zone and local Ollama", async () => {
   vi.mocked(listAllApplications).mockResolvedValue([internship]);
   const { unmount } = render(<App />);
   await screen.findByRole("cell", { name: "Acme" });
@@ -291,7 +291,8 @@ test("shows the danger zone only when signed in", async () => {
 
   render(<App email="a@example.test" onSignOut={vi.fn()} onAccountDeleted={vi.fn()} />);
   fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
-  expect(screen.getByRole("heading", { name: "Danger zone" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Danger zone" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Analyze with Ollama" })).not.toBeInTheDocument();
 });
 
 test("hides the danger zone when access is denied", async () => {
@@ -301,13 +302,14 @@ test("hides the danger zone when access is denied", async () => {
   expect(screen.queryByRole("heading", { name: "Danger zone" })).not.toBeInTheDocument();
 });
 
-test("keeps account deletion available when applications fail to load", async () => {
+test("keeps simplified settings available when applications fail to load", async () => {
   vi.mocked(listAllApplications).mockRejectedValue(new ApiError(500, "Server error"));
   render(<App email="a@example.test" onSignOut={vi.fn()} onAccountDeleted={vi.fn()} />);
   await screen.findByText("Could not load applications: Server error");
   fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-  expect(screen.getByRole("heading", { name: "Danger zone" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Delete account" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Danger zone" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Analyze with Ollama" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Delete account" })).not.toBeInTheDocument();
 });
 
 test("a 423 from any call shows the deleting state, not access denied", async () => {

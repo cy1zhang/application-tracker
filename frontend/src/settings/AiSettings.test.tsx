@@ -68,16 +68,16 @@ test("uses a password field and gates Save on consent and a key", async () => {
   expect(save).toBeDisabled();
 });
 
-test("explains Hugging Face routing before saving a key", async () => {
+test("names the three supported providers clearly", async () => {
   vi.mocked(getSettings).mockResolvedValue({
     ...unconfigured,
-    available_providers: ["huggingface"],
-    hugging_face_host: "deepinfra",
-  } as AiSettingsData);
+    available_providers: ["gemini", "openai", "anthropic"],
+  });
   render(<AiSettings />);
-
-  expect(await screen.findByRole("option", { name: "Hugging Face" })).toBeInTheDocument();
-  expect(screen.getByText(/Hugging Face forwards candidate email text to deepinfra/)).toBeInTheDocument();
+  expect(await screen.findByRole("option", { name: "Gemini" })).toBeInTheDocument();
+  expect(screen.getByRole("option", { name: "OpenAI (GPT)" })).toBeInTheDocument();
+  expect(screen.getByRole("option", { name: "Anthropic (Claude)" })).toBeInTheDocument();
+  expect(screen.queryByText(/Hugging Face/)).not.toBeInTheDocument();
 });
 
 test("saves the key then clears it from the form", async () => {

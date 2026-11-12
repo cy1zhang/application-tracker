@@ -20,14 +20,13 @@ type Props = {
   reviews: ReviewItem[];
   onReload: () => Promise<void> | void;
   mode: AutoApplyMode | "live";
-  onAccountDeleted?: () => void;
   reviewError?: string | null;
 };
 
 const TAB_ORDER = ["applications", "reviews", "unparsed", "ai"] as const;
 type SheetTab = typeof TAB_ORDER[number];
 
-export function Sheet({ applications, reviews, onReload, mode, onAccountDeleted, reviewError }: Props) {
+export function Sheet({ applications, reviews, onReload, mode, reviewError }: Props) {
   const [autoApplyMode, setAutoApplyMode] = useState<AutoApplyMode>(mode === "live" ? "on" : mode);
   const [tab, setTab] = useState<SheetTab>("applications");
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -156,7 +155,7 @@ export function Sheet({ applications, reviews, onReload, mode, onAccountDeleted,
               <button type="button" aria-expanded={settingsOpen} onClick={() => setSettingsOpen((open) => !open)}>Settings</button>
             </div>
           </div>
-          {settingsOpen && <SettingsPanel reviews={reviews} onReload={onReload} onAccountDeleted={onAccountDeleted} autoApplyMode={autoApplyMode} onModeChange={setAutoApplyMode} />}
+          {settingsOpen && <SettingsPanel autoApplyMode={autoApplyMode} onModeChange={setAutoApplyMode} />}
           {autoApplyMode === "plan" && <PlanBanner mode={autoApplyMode} onModeChange={setAutoApplyMode} onReload={onReload} />}
           {activityOpen && <nav className="sheet-tabs" role="tablist" aria-label="Sheet tabs">
             <button id="sheet-tab-applications" type="button" role="tab" aria-selected={tab === "applications"} aria-controls="sheet-panel-applications" tabIndex={tab === "applications" ? 0 : -1} onClick={() => selectTab("applications")} onKeyDown={(event) => handleTabKeyDown(event, "applications")}>Applications ({applications.length})</button>

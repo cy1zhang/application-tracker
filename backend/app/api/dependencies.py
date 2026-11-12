@@ -196,7 +196,7 @@ def get_auto_apply_settings() -> DynamoAutoApplySettings:
 def get_ai_available_providers() -> list[AiProvider]:
     return [
         provider
-        for provider in AiProvider
+        for provider in (AiProvider.OPENAI, AiProvider.ANTHROPIC, AiProvider.GEMINI)
         if os.getenv(f"AI_MODEL_{provider.name}", "").strip()
     ]
 

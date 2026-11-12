@@ -69,16 +69,16 @@ test("test_unchanged_value_sends_nothing", () => {
 });
 
 test("test_clearing_sends_null", async () => {
-  vi.mocked(updateApplication).mockResolvedValue(makeApplication({ application_date: null, version: 8 }));
+  vi.mocked(updateApplication).mockResolvedValue(makeApplication({ role: null, version: 8 }));
   const { cells } = renderGrid();
-  fireEvent.click(within(cells[4]).getByRole("button"));
-  const editor = within(cells[4]).getByLabelText("Applied");
+  fireEvent.click(within(cells[1]).getByRole("button"));
+  const editor = within(cells[1]).getByLabelText("Role");
   fireEvent.change(editor, { target: { value: "" } });
   fireEvent.keyDown(editor, { key: "Enter" });
 
   await waitFor(() => expect(updateApplication).toHaveBeenCalledWith("app-1", {
     expected_version: 7,
-    application_date: null,
+    role: null,
   }));
 });
 

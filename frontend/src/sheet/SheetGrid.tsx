@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { undoAiChange } from "../api/client";
 import type { AiChange, Application } from "../api/types";
-import { UNKNOWN, formatTimestamp } from "../applications/labels";
+import { UNKNOWN } from "../applications/labels";
 import { EditableCell, type EditableField } from "./EditableCell";
 import { RowMenu } from "./RowMenu";
 import type { SortKey } from "./sorting";
@@ -13,8 +13,6 @@ const COLUMNS: { key: SortKey; label: string }[] = [
   { key: "role", label: "Role" },
   { key: "cycle", label: "Cycle" },
   { key: "status", label: "Status" },
-  { key: "application_date", label: "Applied" },
-  { key: "updated_at", label: "Last update" },
 ];
 
 type Props = {
@@ -90,17 +88,17 @@ export function SheetGrid({ applications, allApplications = applications, sortKe
           <th key={key} scope="col" aria-sort={sortKey === key ? (direction === "asc" ? "ascending" : "descending") : undefined}>
             <button type="button" onClick={() => onSort(key)}>{label}</button>
           </th>
-        ))}</tr></thead>
+        ))}<th scope="col" aria-label="Actions" /></tr></thead>
         <tbody>{applications.map((application) => (
           <tr key={application.application_id}>
             <td>
               <MarkedCell application={application} field="company" change={markerFor(application, "company", markers)} onReload={onReload} onAiChanged={onAiChanged} onSaveError={onSaveError} onEditStart={onEditStart} />
               <button type="button" className="sheet-detail-button" aria-label={`Open details for ${application.company ?? UNKNOWN}`} title="Open details" onClick={() => onSelect(application.application_id)} />
             </td>
-            {(["role", "cycle", "status", "application_date"] as EditableField[]).map((field) => (
+            {(["role", "cycle", "status"] as EditableField[]).map((field) => (
               <td key={field} data-status={field === "status" ? application.status : undefined}><MarkedCell application={application} field={field} change={markerFor(application, field, markers)} onReload={onReload} onAiChanged={onAiChanged} onSaveError={onSaveError} onEditStart={onEditStart} /></td>
             ))}
-            <td>{formatTimestamp(application.updated_at)}<RowMenu application={application} candidates={allApplications.filter((item) => item.application_id !== application.application_id)} onChanged={onReload} /></td>
+            <td><RowMenu application={application} candidates={allApplications.filter((item) => item.application_id !== application.application_id)} onChanged={onReload} /></td>
           </tr>
         ))}</tbody>
       </table>

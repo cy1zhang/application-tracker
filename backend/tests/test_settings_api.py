@@ -244,7 +244,7 @@ def test_available_providers_come_from_model_env(monkeypatch) -> None:
     monkeypatch.setenv("AI_MODEL_GEMINI", "")
     monkeypatch.setenv("AI_MODEL_HUGGING_FACE", "Qwen/Qwen3-32B:nscale")
 
-    assert get_ai_available_providers() == [AiProvider.ANTHROPIC, AiProvider.HUGGING_FACE]
+    assert get_ai_available_providers() == [AiProvider.ANTHROPIC]
 
 
 def test_settings_disclose_hugging_face_model_host(setup, monkeypatch) -> None:

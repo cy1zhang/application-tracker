@@ -3,6 +3,12 @@ import { useEffect, useState } from "react";
 import { ApiError, deleteAiSettings, getSettings, saveAiSettings } from "../api/client";
 import type { AiProviderName, AiSettings as AiSettingsData } from "../api/types";
 
+const PROVIDER_LABELS: Partial<Record<AiProviderName, string>> = {
+  openai: "OpenAI (GPT)",
+  anthropic: "Anthropic (Claude)",
+  gemini: "Gemini",
+};
+
 const CONSENT_TEXT =
   "Email text from candidate messages is sent to your chosen provider and billed by them";
 
@@ -88,7 +94,6 @@ export function AiSettings() {
 
   const configured = settings?.provider != null;
   const showForm = settings !== null && settings.available_providers.length > 0 && (!configured || replacing);
-  const selectedProvider = settings?.provider ?? (provider || settings?.available_providers[0]);
 
   return (
     <section className="ai-settings" aria-labelledby="ai-settings-title">
@@ -105,13 +110,10 @@ export function AiSettings() {
           {settings.available_providers.length === 0 && (
             <p>AI assistance is not available in this deployment.</p>
           )}
-          {selectedProvider === "huggingface" && (
-            <p className="muted">Hugging Face forwards candidate email text to {settings.hugging_face_host || "the model host"}.</p>
-          )}
           {configured && (
             <>
               <p>
-                Provider: <strong>{settings.provider === "huggingface" ? "Hugging Face" : settings.provider}</strong> · key ends in {settings.key_hint}
+                Provider: <strong>{PROVIDER_LABELS[settings.provider!] ?? settings.provider}</strong> · key ends in {settings.key_hint}
               </p>
               <p>AI is {settings.enabled ? "on" : "off"}.</p>
               {settings.key_status === "invalid" ? (
@@ -151,7 +153,7 @@ export function AiSettings() {
                     onChange={(event) => setProvider(event.target.value as AiProviderName)}
                   >
                     {settings.available_providers.map((name) => (
-                      <option key={name} value={name}>{name === "huggingface" ? "Hugging Face" : name}</option>
+                      <option key={name} value={name}>{PROVIDER_LABELS[name] ?? name}</option>
                     ))}
                   </select>
                 </>

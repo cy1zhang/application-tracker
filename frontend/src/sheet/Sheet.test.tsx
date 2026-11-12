@@ -83,11 +83,9 @@ test("test_header_click_toggles_sort", () => {
   fireEvent.click(status);
   expect(rows()).toEqual(["Acme", "Late", "Globex", "Early"]);
 
-  const applied = within(screen.getByRole("columnheader", { name: "Applied" })).getByRole("button");
-  fireEvent.click(applied);
-  expect(rows()).toEqual(["Early", "Acme", "Globex", "Late"]);
-  fireEvent.click(applied);
-  expect(rows()).toEqual(["Late", "Globex", "Acme", "Early"]);
+  expect(screen.queryByRole("columnheader", { name: "Applied" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("columnheader", { name: /Last update/ })).not.toBeInTheDocument();
+  expect(screen.getAllByRole("columnheader").map((cell) => cell.getAttribute("aria-label") ?? cell.textContent)).toEqual(["Company", "Role", "Cycle", "Status", "Actions"]);
 });
 
 test("tabs use arrow keys to select and focus their labelled panels", () => {
@@ -134,20 +132,18 @@ test("test_search_and_filters_reduce_rows", () => {
   expect(screen.getByText("No applications match these filters.")).toBeInTheDocument();
 });
 
-test("test_settings_button_opens_panel_with_gmail_ai_delete_and_ollama", () => {
-  render(<Sheet applications={[acme]} reviews={[]} onReload={vi.fn()} mode="live" onAccountDeleted={vi.fn()} />);
+test("test_settings_contains_gmail_and_ai_without_removed_controls", () => {
+  render(<Sheet applications={[acme]} reviews={[]} onReload={vi.fn()} mode="live" />);
   expect(screen.queryByRole("heading", { name: "Danger zone" })).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Settings" }));
   expect(screen.getByRole("heading", { name: /gmail/i })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "AI assistance" })).toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "Danger zone" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Analyze with Ollama" })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Analyze with Ollama" }));
-  expect(screen.getByRole("heading", { name: "Local Ollama suggestions" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Danger zone" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Analyze with Ollama" })).not.toBeInTheDocument();
 });
 
-test("keeps Ollama controls in Settings when Needs a look is open", () => {
+test("keeps Ollama controls absent when Needs a look is open", () => {
   render(<Sheet applications={[acme]} reviews={[review]} onReload={vi.fn()} mode="live" />);
   fireEvent.click(screen.getByRole("button", { name: "Activity" }));
   fireEvent.click(screen.getByRole("tab", { name: "Needs a look (1)" }));
