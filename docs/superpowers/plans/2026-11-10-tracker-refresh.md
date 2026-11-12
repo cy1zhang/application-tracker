@@ -62,4 +62,6 @@
 - [x] Updated regression assertions failed before implementation (three UI failures and provider allowlist failure).
 - [x] Implemented removals and clear provider labels. All 233 frontend tests, 22 settings API tests, Ruff, frontend lint/typecheck/build pass.
 - [x] Synthetic browser: document equals viewport at 1440px and 390px; only Company/Role/Cycle/Status/Actions headers, no Ollama or Danger zone. Desktop screenshot inspected.
-- [ ] Full backend verification, scoped read-only review, development publication, hosted verification.
+- [x] Full backend verification: 1,289 passed, one existing asyncio warning. Synthetic evaluation gates, SAM lint, and 14 deployment tests pass. npm audit retains the same 10 moderate findings (zero high/critical).
+- [x] Scoped read-only review of commit `67122af`: no actionable regressions.
+- [x] Development publication: CloudFormation update succeeded, Amplify job 27 succeeded. Verified API package provider allowlist source, blank HF/model parameters, live settings exactly OpenAI/Anthropic/Gemini, API health `ok`, and hosted assets byte-for-byte against the verified build (`index-Dbcxkj2i.js`, `index-DsCYC1Tf.css`). No account/mail data mutations or real provider requests in this cleanup.
