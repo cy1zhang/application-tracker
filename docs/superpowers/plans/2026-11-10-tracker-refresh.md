@@ -19,7 +19,7 @@
 - Read-only reviewer found an inaccessible applications panel label when Activity was closed. Added failing accessible-name assertion, fixed with persistent heading ID, reran all 233 tests green.
 
 ## Gemini and reconciliation
-- [x] Inspect current provider/sync paths and credentials. Gemini is implemented but has no configured model/key. Automatic mode still relies on the now-removed local worker for ambiguous mail; cloud Gemini automation is pending the owner's key, not verified working.
+- [x] Inspect current provider/sync paths and credentials. Gemini model configured November 12; key still absent. Automatic mode still relies on the now-removed local worker for ambiguous mail; cloud Gemini automation is pending the owner's key, not verified working.
 - [ ] Configure Gemini model in development and verify cloud automatic processing after owner saves key (owner explicitly deferred).
 - [x] Read recruiting mail and pending reviews; reconcile through version-guarded APIs and audited repository transactions.
 - [x] Verify outcomes and record aggregate counts only. November 11 snapshot: 371 applications, 277 applied, 12 interviewing, 77 rejected, 2 assessments, 1 offer, 2 withdrawn; AI queue empty, one unresolved Point72 rejection with no role. Latest scheduled sync completed at 09:00:26 UTC (10 messages).
@@ -47,6 +47,7 @@
 - npm audit still fails on 10 moderate dependency findings (0 high/critical); no forced dependency changes made.
 - Follow-up verification: full backend run 1,287 passed with one existing warning (run started before final fallback revision); final focused 38 tests and Ruff pass. Synthetic gates, SAM lint, 14 deployment tests, Linux Lambda container build, hosted HTTP 200, and API health `ok` verified. Raw temporary mail copies removed; only aggregate counts and synthetic screenshots retained outside Git.
 - After owner renewed AWS login, matching tests rerun (38 passed); live correction/merge audit records verified for CME, Lutron, IBM Austin, and Merck. Owner cannot identify the Point72 role either; keep that review unresolved without changing either application's status. AI queue still empty after deployment.
+- November 12 provider visibility fix: Gemini was hidden because its deployment model ID was blank. Set `GeminiModelId=gemini-3.5-flash-lite`, a stable structured-output model per https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite . Configuration-only change set preserved every other stack parameter, updated API/sync-worker environments and dependent API reference without resource replacement; stack `UPDATE_COMPLETE`. Verified authenticated live settings list `gemini` and `huggingface`, no provider/key stored, AI disabled, health `ok`. Updated original checkout's ignored deployment settings to preserve the model. No provider request or mailbox processing performed. Cost if model unavailable for the owner's key: adjust model after synthetic provider check.
 
 ## Reference projects
 - Cory's App.jsx implements dashboard/Kanban/table views and persists applications in browser localStorage: https://github.com/cc81972/TrackMyApps/blob/master/src/App.jsx . Useful inspiration: clearer primary navigation and status presentation. Our hosted, owner-scoped persistence and audited changes support a different durability model; this is a code comparison, not an accuracy benchmark.
