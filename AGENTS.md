@@ -154,7 +154,7 @@ shared context.
 
 - **Roles.** For each milestone, one agent is the *driver* and the other is the
   *reviewer*. The driver writes the plan and implements it. The reviewer reviews
-  diffs and does not edit files unless the user asks.
+  diffs.
 - **Plan file.** Each milestone gets a plan in `docs/superpowers/plans/`
   (`YYYY-MM-DD-<topic>.md`). The driver checks off steps as they land and records
   open decisions there. To pick up work, read the active plan and `git log`;
@@ -167,9 +167,6 @@ shared context.
   before it merges. Ask the user before merging.
 - **Handoff = commit.** Leave a clean working tree with a commit before handing
   off. Never hand off uncommitted changes.
-- **One agent edits at a time.** Agents take turns in the same checkout; the
-  reviewer only reads. Parallel work in separate branches/worktrees happens only
-  when the user asks for it.
 - **Calling Codex from Claude Code.** Use read-only mode for reviews so Codex
   can't edit files:
   - `codex exec review -c sandbox_mode='"read-only"' --base main` reviews the
