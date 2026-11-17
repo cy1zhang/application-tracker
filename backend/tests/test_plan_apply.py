@@ -6,6 +6,7 @@ import pytest
 from moto import mock_aws
 
 from app.repositories.dynamodb import DynamoApplicationRepository
+from app.repositories.dynamodb_account import DynamoAccountRepository
 from app.repositories.dynamodb_auto_apply import DynamoAutoApplySettings
 from app.repositories.dynamodb_email import DynamoEmailRepository
 from app.repositories.dynamodb_tables import create_tables
@@ -225,4 +226,36 @@ def test_apply_page_mode_switched_off_before_write_writes_nothing(env, monkeypat
 
     assert env.apps() == []
     assert "executed_at" not in env.item("m1")["ai_plan"]
+    assert env.publisher.sent == []
+
+
+@pytest.mark.parametrize("action", ["create", "update", "ignore", "needs_look"])
+def test_apply_page_deletion_before_transaction_stops_without_writes(
+    env, monkeypatch, action,
+):
+    if action == "update":
+        put_plan(env.client, "user-a", "initial", 0)
+        env.apply()
+    options = {
+        "create": {}, "update": {"status": "interviewing"},
+        "ignore": {"kind": "job_alert"}, "needs_look": {"company": None},
+    }
+    put_plan(env.client, "user-a", "m1", 5, **options[action])
+    put_plan(env.client, "user-a", "m2", 10, company="Globex")
+    applications_before = env.apps()
+    events_before = env.client.scan(TableName="Events")["Items"]
+    accounts = DynamoAccountRepository(client=env.client, users_table="Users")
+    real = env.client.transact_write_items
+
+    def delete_then_write(**kwargs):
+        accounts.begin_deletion("user-a", "name-a", T0)
+        return real(**kwargs)
+
+    monkeypatch.setattr(env.client, "transact_write_items", delete_then_write)
+
+    assert env.apply(page_size=1) is True
+
+    assert env.apps() == applications_before
+    assert env.client.scan(TableName="Events")["Items"] == events_before
+    assert env.settings.get_mode("user-a") == "on"
     assert env.publisher.sent == []

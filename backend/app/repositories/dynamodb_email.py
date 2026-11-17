@@ -56,7 +56,7 @@ class InvalidCreateDecision(ValueError):
 
 
 class AutoApplyOff(Exception):
-    """Automatic apply is not on, so an automatic write was refused."""
+    """Automatic apply is off or the account is deleting; refuse the write."""
 
 
 class PlanConflict(Exception):
@@ -103,7 +103,7 @@ def is_recheckable_review(item: dict[str, Any]) -> bool:
 
 def is_queued(item: dict[str, Any]) -> bool:
     """True when the local AI worker still owes this item a plan."""
-    return "ai_plan" not in item and (
+    return "ai_plan" not in item and "resolution" not in item and (
         item.get("outcome") == "pending_ai" or item.get("ai_backfill") is True
     )
 
@@ -374,6 +374,7 @@ class DynamoEmailRepository:
                 "UpdateExpression": "SET ai_plan = :plan REMOVE ai_backfill",
                 "ConditionExpression": (
                     "attribute_exists(event_id) AND attribute_not_exists(ai_plan) "
+                    "AND attribute_not_exists(resolution) "
                     "AND (outcome = :pending OR ai_backfill = :true)"
                 ),
                 "ExpressionAttributeValues": self._encode({
@@ -632,7 +633,8 @@ class DynamoEmailRepository:
         """Apply one automatic decision; the gmail# item is the audit event.
 
         require_mode_on=True adds a Users check so nothing is written unless the
-        owner's auto_apply_mode is still "on"; otherwise AutoApplyOff is raised.
+        owner's auto_apply_mode is still "on" and deletion has not begun;
+        otherwise AutoApplyOff is raised.
 
         reconsider=True also lets an executed ignored plan or a targeted,
         unchanged review be rechecked (bound to the same saved plan).
@@ -1125,7 +1127,9 @@ class DynamoEmailRepository:
                 "ConditionCheck": {
                     "TableName": self._plan_users_table,
                     "Key": self._encode({"owner_id": owner_id}),
-                    "ConditionExpression": "auto_apply_mode = :on",
+                    "ConditionExpression": (
+                        "auto_apply_mode = :on AND attribute_not_exists(deletion_state)"
+                    ),
                     "ExpressionAttributeValues": {
                         ":on": self._serializer.serialize("on")
                     },
@@ -1141,7 +1145,9 @@ class DynamoEmailRepository:
         }
         if require_mode_on:
             # One check per item: DynamoDB rejects two operations on the Users item.
-            condition += " AND auto_apply_mode = :on"
+            condition += (
+                " AND auto_apply_mode = :on AND attribute_not_exists(deletion_state)"
+            )
             values[":on"] = self._serializer.serialize("on")
         if decision is not None and decision.origin == "ai":
             # One check per item: DynamoDB rejects two operations on the Users item.
@@ -1186,7 +1192,7 @@ class DynamoEmailRepository:
             ConsistentRead=True,
         )
         user = self._decode(response["Item"]) if "Item" in response else {}
-        return user.get("auto_apply_mode") == "on"
+        return user.get("auto_apply_mode") == "on" and "deletion_state" not in user
 
     def _guard_valid(self, owner_id: str) -> bool:
         if self._users_table is None:

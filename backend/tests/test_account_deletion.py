@@ -389,11 +389,17 @@ def test_expired_lease_is_taken_over_and_old_holder_cannot_advance(env) -> None:
 def test_deadline_returns_continue_with_progress_then_finishes(env) -> None:
     seed(env, "owner-a", events=60)
     start(env)
-    deleter = env.deleter()
+    now = [0.0]
+
+    def monotonic():
+        now[0] += 1.0
+        return now[0]
+
+    deleter = env.deleter(monotonic=monotonic)
 
     results = []
     for _ in range(50):
-        result = deleter.run("owner-a", "lease-1", 0.0)  # deadline already passed
+        result = deleter.run("owner-a", "lease-1", now[0] + 10.0)
         results.append(result)
         if result == DeletionResult.DONE:
             break
@@ -401,6 +407,43 @@ def test_deadline_returns_continue_with_progress_then_finishes(env) -> None:
     assert results[0] == DeletionResult.CONTINUE
     assert results[-1] == DeletionResult.DONE
     assert rows(env, "owner-a")["Events"] == []
+
+
+@pytest.mark.parametrize("scan_phase", ["sweep", "verification"])
+@pytest.mark.parametrize("pages", [1, 3])
+def test_oauth_empty_scan_page_deadline_returns_continue_then_resumes(
+    env, monkeypatch, scan_phase, pages,
+) -> None:
+    env.page_size = 1
+    for index in range(pages):
+        env.raw.put_item(TableName="OAuthStates", Item={
+            "state_hash": {"S": f"other-{index}"}, "owner_id": {"S": "owner-b"},
+        })
+    others_before = env.raw.scan(TableName="OAuthStates")["Items"]
+    start(env)
+    now = [0.0]
+    scanned = []
+    real = env.raw.scan
+    expire_at = 1 if scan_phase == "sweep" else pages + 1
+
+    def scan_then_expire(**kwargs):
+        page = real(**kwargs)
+        scanned.append(page)
+        if len(scanned) == expire_at:
+            assert page["Items"] == []
+            now[0] = 1.0
+        return page
+
+    monkeypatch.setattr(env.raw, "scan", scan_then_expire)
+
+    result = env.deleter(monotonic=lambda: now[0]).run("owner-a", "lease-1", 1.0)
+
+    assert result == DeletionResult.CONTINUE
+    assert len(scanned) == expire_at
+    assert env.accounts.get_status("owner-a").phase == "delete_partitions"
+    assert env.cognito.calls == []
+    assert env.deleter().run("owner-a", "lease-1", FAR) == DeletionResult.DONE
+    assert real(TableName="OAuthStates")["Items"] == others_before
 
 
 # --- isolation -----------------------------------------------------------------

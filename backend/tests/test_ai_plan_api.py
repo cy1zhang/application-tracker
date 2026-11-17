@@ -12,14 +12,21 @@ from app.api.dependencies import (
     get_queue_email_repository,
     get_sync_publisher,
 )
+from app.domain.applications import ApplicationCreate
+from app.domain.reviews import ReviewResolution
 from app.main import app
 from app.repositories.dynamodb import DynamoApplicationRepository
 from app.repositories.dynamodb_auto_apply import DynamoAutoApplySettings
-from app.repositories.dynamodb_email import DynamoEmailRepository
+from app.repositories.dynamodb_email import (
+    DynamoEmailRepository,
+    PlanConflict,
+    extraction_from_plan,
+)
+from app.repositories.dynamodb_reviews import DynamoReviewRepository
 from app.repositories.dynamodb_tables import create_tables
 from app.services.plan_report import simulate
 from app.services.sync_candidates import load_candidates
-from tests.plan_support import put_plan
+from tests.plan_support import T0, put_plan
 from tests.test_plan_apply import Publisher
 
 
@@ -117,6 +124,63 @@ def test_apply_refuses_while_waiting(env) -> None:
     assert response.json() == {"detail": "analysis_incomplete"}
     assert env.settings.get_mode("user-a") == "plan"
     assert env.publisher.sent == []
+
+
+def resolve_backfilled_review(env, action):
+    env.client.update_item(
+        TableName="Users", Key={"owner_id": {"S": "user-a"}},
+        UpdateExpression="SET generation = :g, encrypted_token = :token",
+        ExpressionAttributeValues={":g": {"N": "1"}, ":token": {"S": "opaque"}},
+    )
+    queued(env, "review")
+    env.client.update_item(
+        TableName="Events",
+        Key={"owner_id": {"S": "user-a"}, "event_id": {"S": "gmail#review"}},
+        UpdateExpression="SET outcome = :review, reason = :reason",
+        ExpressionAttributeValues={
+            ":review": {"S": "review_required"}, ":reason": {"S": "ambiguous_match"},
+        },
+    )
+    assert env.emails.mark_backfill("user-a") == 1
+    options = {}
+    if action == "attach":
+        env.applications.create(
+            owner_id="user-a", application_id="app-1", event_id="create-app",
+            occurred_at=T0,
+            payload=ApplicationCreate(company="Acme", role="Engineer", status="applied"),
+        )
+        options = {"application_id": "app-1", "expected_version": 1}
+    reviews = DynamoReviewRepository(
+        client=env.client, applications_table="Applications", events_table="Events",
+    )
+    reviews.resolve(
+        owner_id="user-a", message_id="review",
+        resolution=ReviewResolution(action=action, **options), occurred_at=T0,
+    )
+
+
+@pytest.mark.parametrize("action", ["reject", "attach"])
+def test_resolved_backfilled_review_does_not_block_plan_apply(env, action) -> None:
+    resolve_backfilled_review(env, action)
+    put_plan(env.client, "user-a", "m1", 0)
+
+    assert env.api.get("/ai-plan/report").json()["waiting"] == 0
+    assert env.api.post("/ai-plan/apply").status_code == 202
+    assert env.emails.list_ai_queue("user-a") == []
+
+
+@pytest.mark.parametrize("action", ["reject", "attach"])
+def test_save_plan_rejects_resolved_backfilled_review(env, action) -> None:
+    resolve_backfilled_review(env, action)
+    before = env.emails.get_event_item("user-a", "review")
+
+    with pytest.raises(PlanConflict):
+        env.emails.save_plan(
+            "user-a", "review", extraction=extraction_from_plan({}),
+            model="m", generation=1, planned_at=T0,
+        )
+
+    assert env.emails.get_event_item("user-a", "review") == before
 
 
 def test_apply_nothing_planned_409(env) -> None:
