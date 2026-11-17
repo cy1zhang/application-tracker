@@ -1,0 +1,69 @@
+# Full project review and fix pass
+
+**Goal:** Review code, UI and flow of the whole project; fix bugs, UX problems and dead code. No redesign, no deploy, no merge to `main`.
+**Driver:** Claude (Fable) orchestrating; Codex reviews read-only and implements in worktrees; Claude reviews every diff and commits.
+**Branch:** `claude/fable-review`, based on `codex/tracker-refresh` at `53b7af4` (7 commits ahead of `main`, deployed in development).
+
+## Owner decisions (2026-11-16)
+
+- Codex may write code in parallel worktrees; the read-only-reviewer and one-editor rules were removed from `AGENTS.md`.
+- Scope: bugs, UX and cleanup. UI: polish the current design. Verification: local only, no AWS deploy.
+- The automatic-tracking AI queue must be processed by the owner's hosted provider (ideally the free Gemini tier, about 50 calls a day). The owner believed this already worked.
+
+## Decisions made by the driver
+
+- Base on `codex/tracker-refresh`, not `main`. Reason: `main` is a strict ancestor and the refresh is what is deployed. Cost if wrong: none; merging to `main` still needs the owner.
+- Worktrees under `.worktrees/` (ignored through `.git/info/exclude`), branches `fable/frontend`, `fable/backend`, `fable/pipeline`, `fable/infra-docs`. Codex cannot commit from its sandbox; Claude commits after review.
+- Local review ran the backend with `.env.example` because the owner's `.env` predates `USERS_TABLE`, `SYNC_RUNS_TABLE` and `OAUTH_STATES_TABLE`. The owner's `.env` was not modified.
+- Doc-wording tests and file-absence tests that Codex added were removed as brittle. Cost: none.
+
+## Baseline (before changes)
+
+- Backend: ruff clean, 1,289 passed, evaluation gate exit 0. The checked-in venv had stale shebangs from a moved checkout; rebuilt with `uv venv --clear`.
+- Frontend on Node 22.23.3: 233 passed, lint, typecheck, build clean. Node 23 (machine default) crashes in `undici` before tests.
+
+## Findings and status
+
+Sources: five Codex read-only reviews (backend core, pipeline, security/infra, frontend, quality), Claude's own code reading, and Claude's walk-through of the local app at 1440px and 375px.
+
+Status is filled in as each item lands; see the end-of-pass summary at the bottom.
+
+### Pipeline and AI
+1. Automatic mode parks every non-applied message in `pending_ai`, read only by the removed local worker (`email_processing.py:71`). Fix: hosted-provider queue drain within the daily limit.
+2. Name fallback advances an application whose known requisition conflicts with the email's (`application_matching.py`).
+3. Same requisition with a conflicting cycle creates a duplicate (`auto_apply.py` `_cycle_conflicts`). Ruling: send to review. Cost if wrong: one extra review item.
+4. Short AI evidence quotes bypass negation and conditional guards (`ai_extraction.py`).
+5. Hosted reconciliation ignores the extracted email kind (`ai_reconcile.py`).
+6. `Winter 2026-27` validates as year 2026 in AI validation.
+7. MIME charset ignored when decoding bodies (`gmail_message.py`).
+8. Every provider 403 marks the key invalid (`ai_providers`).
+9. One sync page reuses stale candidate versions after its own update (`sync_worker.py`).
+10. (Claude) `build_prompt` crashes with `AttributeError` when any application has a null company (`ai_extraction.py:119`); the grid lets users clear Company.
+11. (Claude) Requisition regex captures ordinary words: `requirements` -> `uirements`, `Requisition for` -> `for`, producing false `conflicting_requisitions` reviews (`email_rules.py:65`).
+12. (Claude) `Thank you for applying.` yields a role named `applying`, producing false `conflicting_roles` reviews (`email_rules.py:70`).
+
+### Backend core
+13. Plan workers can write during account deletion (`dynamodb_email.py` plan guard).
+14. Undo after a merge overwrites the retained application (`ai_undo.py`).
+15. Resolved backfilled reviews stay in the AI queue (`is_queued`, `save_plan`).
+16. Account deletion scan ignores its deadline on empty pages (`account_deletion.py`).
+
+### Frontend state
+17. Review "Edit and apply" diffs against a reloaded record. 18. Typing during an inline save is dropped. 19. Two quick edits on one row conflict with each other. 20. No 200-character limit in grid editors. 21. Sync completion leaves the grid stale. 22. Plan banner never refreshes while waiting. 23. AI changes feed has no refresh or retry. 24. Reviews show "0 pending" while loading. 25. Saved key shown as "working".
+
+### Accessibility and polish
+26. Cell buttons named only "Edit Company". 27. Drawer traps focus without dialog semantics. 28. AI popover ignores Escape. 29. Inline editors about 90px wide. 30. Cycle editor overflows on phones. 31. Status column off-screen at 375px. 32. New-application form has seven equal columns. 33. "New row" vs "New application", "Needs a look" vs "Needs review". 34. Header count and back link shown on every tab. 35. Pending review count hidden behind Activity. 36. Settings panel has no heading or explanation. 37. No way to turn automatic tracking off. 38. "Gmail is not connected" shown when status failed to load. 39. Application date shown as raw ISO.
+
+### Infra, CI, docs, cleanup
+40. No Lambda Errors alarm on the API function. 41. `npm audit` failure skips frontend CI checks. 42. Node pin not enforced locally. 43. Docs drift (README, AGENTS status, DEVELOPMENT, VERIFICATION, TECHNICAL_DESIGN). 44. Dead frontend code (old list, browser Ollama panel, unused CSS).
+
+## Reported, not changed (needs the owner or a design pass)
+
+- Queue, plan and AI-change routes read the owner's whole Gmail-event partition on every call; `load_candidates` loads full history per application; backfill is a synchronous loop. Fine at about 1,500 messages, needs indexes before real growth.
+- Sync recovery can republish a permanently failing page forever, bypassing the DLQ (`sync_dispatch.py:110`). Needs persisted attempt counts.
+- A "no change" AI decision discards newly learned thread and requisition links (`auto_apply.py:214`).
+- Hugging Face is half retired (blocked in the API, still configurable in the worker). The Nov 12 decision kept the adapter; finishing the retirement touches the SAM parameter.
+- `backend/local_tools` (CLI worker, LaunchAgent code) is still reachable by hand and shares auth with the answer-key tools; left in place.
+- `npm audit`: moderate findings are dev-only (`minimatch` through ESLint); no in-range fix.
+- The account-deletion start control is no longer reachable in the UI (only the resume screen); backend API remains.
+- Deterministic rules are deliberately narrow; recall depends on the AI path.

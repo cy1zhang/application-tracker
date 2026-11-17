@@ -1,0 +1,7 @@
+
+How to work:
+- Read AGENTS.md first. You are implementing fixes in a dedicated git worktree; edit files freely but do NOT run git commit, git checkout, git stash or any git command that changes history or branches (the orchestrator commits). Do not touch files outside the listed area unless a fix requires it.
+- For each item: first verify the defect by reading the code. If it is real, write a failing regression test that reproduces it, then make the minimal fix. If you conclude an item is not a real defect, do not change code for it; explain why in your final report.
+- Minimal, surgical changes that match existing style. No new features, no speculative abstractions, no drive-by refactors. Synthetic test data only. Never weaken owner isolation or version guards. Product invariants: never infer missing dates/cycles/statuses/identity; ambiguous cases go to manual review.
+- If an existing test asserts the buggy behavior, update it and say so in the report.
+- Final report (your last message): for each item, one of FIXED / NOT A DEFECT / SKIPPED with a one-paragraph explanation, files changed, the regression test name, and the exact final output line of the full test run. List anything you noticed but did not change.

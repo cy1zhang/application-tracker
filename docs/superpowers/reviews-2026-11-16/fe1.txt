@@ -1,0 +1,14 @@
+Remove dead frontend code in frontend/src left behind by earlier UI removals. Frontend commands (run from frontend/; Node 22 is required, so prefix every command with PATH=/Users/alexz/.npm/_npx/d18f28baf1132559/node_modules/.bin:$PATH ): npm test, npm run lint, npm run typecheck, npm run build. All four must pass at the end. Do not add dependencies.
+
+1. applications/ApplicationList.tsx has no caller: remove it and any helpers/tests/CSS used only by it (keep filtering.ts, labels.ts and anything Sheet uses).
+2. The browser Ollama feature is unreachable: both ReviewQueue callers pass showOllama={false}. Remove the showOllama prop and branch from reviews/ReviewQueue.tsx, reviews/LocalOllamaPanel.tsx, reviews/localOllama.ts, their tests, and API client functions/types used only by them. Do not touch the backend.
+3. Remove CSS in styles.css that no remaining component references (for example .tracker-nav, .summary, .table-wrap, .local-ollama); verify each selector with a search before deleting. Keep .danger-zone (used by the resumed account-deletion screen).
+4. Sheet.tsx still passes roleType: ALL into filters although the role-type filter UI was removed; simplify only if nothing else depends on it.
+Do not change behavior of any reachable UI. Leave settings/DeleteAccount.tsx alone.
+
+How to work:
+- Read AGENTS.md first. You are implementing fixes in a dedicated git worktree; edit files freely but do NOT run git commit, git checkout, git stash or any git command that changes history or branches (the orchestrator commits). Do not touch files outside the listed area unless a fix requires it.
+- For each item: first verify the defect by reading the code. If it is real, write a failing regression test that reproduces it, then make the minimal fix. If you conclude an item is not a real defect, do not change code for it; explain why in your final report.
+- Minimal, surgical changes that match existing style. No new features, no speculative abstractions, no drive-by refactors. Synthetic test data only. Never weaken owner isolation or version guards. Product invariants: never infer missing dates/cycles/statuses/identity; ambiguous cases go to manual review.
+- If an existing test asserts the buggy behavior, update it and say so in the report.
+- Final report (your last message): for each item, one of FIXED / NOT A DEFECT / SKIPPED with a one-paragraph explanation, files changed, the regression test name, and the exact final output line of the full test run. List anything you noticed but did not change.
