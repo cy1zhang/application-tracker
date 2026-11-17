@@ -9,6 +9,7 @@ from tests.test_infra_timing import _actions, _template
 
 DELETION = "AccountDeletionFunction"
 ERROR_ALARMS = {
+    "ApiFunction": "ApiErrorsAlarm",
     "SyncWorkerFunction": "SyncWorkerErrorsAlarm",
     "SyncDispatcherFunction": "SyncDispatcherErrorsAlarm",
     DELETION: "AccountDeletionErrorsAlarm",
@@ -69,6 +70,7 @@ def test_dead_letter_queues_retain_14_days_and_every_redrive_has_an_alarm() -> N
 
 def test_functions_have_error_alarms() -> None:
     alarms = _alarms()
+    assert set(ERROR_ALARMS) == set(_resources("AWS::Serverless::Function"))
     for function, alarm in ERROR_ALARMS.items():
         properties = alarms[alarm]["Properties"]
         assert properties["Namespace"] == "AWS/Lambda"
@@ -77,6 +79,10 @@ def test_functions_have_error_alarms() -> None:
             {"Name": "FunctionName", "Value": {"Ref": function}}
         ]
         assert properties["Threshold"] == 1
+        assert properties["Statistic"] == "Sum"
+        assert properties["Period"] == 300
+        assert properties["EvaluationPeriods"] == 1
+        assert properties["ComparisonOperator"] == "GreaterThanOrEqualToThreshold"
         assert properties["TreatMissingData"] == "notBreaching"
 
 

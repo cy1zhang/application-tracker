@@ -104,4 +104,4 @@ Out of scope for Milestone 10 and needed before unrestricted onboarding:
 - Budget and concurrency settings for launch.
 - Review of the status cue lexicon before any live key is enabled.
 - Decide whether Gmail disconnect should also revoke the Google grant (today only account deletion revokes).
-- Decide whether to scrub a deleted application's history before account deletion; there is no application-delete control in the UI yet.
+- Decide whether to scrub a deleted application's history before account deletion; the row menu offers **Delete row** (soft deletion).

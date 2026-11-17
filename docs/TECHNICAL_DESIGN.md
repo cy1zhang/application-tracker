@@ -94,6 +94,10 @@ Manual corrections record a per-field correction timestamp and provenance rather
 
 ## Automatic tracking (auto-apply)
 
+The AI queue currently depends on the local worker. That worker was removed
+from the owner's machine, so ambiguous mail remains queued; unattended cloud
+classification is pending (see `HANDOFF.md`).
+
 A per-owner mode `auto_apply_mode` (`off` | `plan` | `on`, default `off`) is stored on the Users item; `PUT /settings/auto-apply` accepts only `off` or `plan`, and `on` is reached only through plan approval. When `off`, behavior is unchanged. Messages that rules cannot resolve go to an AI queue; the AI output is validated, then collected into a dry-run plan that the owner approves once. Apply creates or updates applications through the normal audited repository transactions with origin `ai`, and every applied change can be undone. Full design: `docs/superpowers/specs/2026-10-24-auto-apply-sheet-design.md`.
 
 ## Operations and verification

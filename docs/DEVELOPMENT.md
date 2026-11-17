@@ -24,6 +24,10 @@ Local development uses the fake values in `.env.example`, copied to `.env`,
 which Git ignores. Real credentials belong only in `.env`; commit only
 placeholder values to `.env.example`.
 
+When new variables are added, re-copy `.env.example` to `.env`, preserving any
+local overrides privately. A stale `.env` missing `USERS_TABLE`,
+`SYNC_RUNS_TABLE`, or `OAUTH_STATES_TABLE` can cause API routes to return 500.
+
 ## Run the app locally
 
 ```bash
@@ -40,6 +44,7 @@ In another terminal:
 
 ```bash
 cd frontend
+nvm use                         # selects Node 22.23.3 from the root .nvmrc
 npm ci
 npm run dev
 ```
@@ -50,6 +55,8 @@ requests to the API on `http://127.0.0.1:8000`. Data persists in the
 
 Check the API directly with `curl http://127.0.0.1:8000/health`; the expected
 response is `{"status":"ok"}`.
+
+If `npm ci` reports `EBADENGINE` or tests crash in `undici` under Node 23, run `nvm use` for Node 22.23.3, then rerun `npm ci`.
 
 ## Run all checks
 
@@ -67,6 +74,7 @@ Frontend:
 
 ```bash
 cd frontend
+nvm use
 npm ci
 npm audit
 npm run lint
@@ -75,7 +83,8 @@ npm run typecheck
 npm run build
 ```
 
-GitHub Actions runs these same commands for pushes and pull requests. It also
+GitHub Actions runs these same commands for pushes and pull requests, with
+`npm audit` in a separate job so audit findings do not skip frontend checks. It also
 validates the SAM template and tests the deploy script with fake AWS commands;
 CI has no AWS credentials and does not deploy.
 
@@ -164,84 +173,12 @@ server before anything can change an application. Everything is covered offline
 with stub providers: `uv run pytest tests/test_ai_*.py tests/test_settings_api.py
 -q` from `backend/` needs no network, key, or AWS account.
 
-### Local Ollama review suggestions (development)
+### Historical: local Ollama browser control
 
-The **Needs review → Analyze with Ollama** control runs a model on the computer
-holding the browser tab. It handles only pending reviews with one of the five AI
-escalation reasons, one email at a time. It saves validated suggestions for a
-human decision; it does not change applications or run on a schedule. Gmail and
-application data remain in AWS. The browser sends the bounded email prompt to
-Ollama at `http://127.0.0.1:11434`; no Gmail token is sent there. The model and
-Ollama service must be installed and running on that same computer.
-
-For the current development app on macOS, install an Ollama model and allow only
-the app's origin in the local Ollama service:
-
-```bash
-ollama pull gemma4:latest
-launchctl setenv OLLAMA_ORIGINS 'https://main.d2pqicgf5e8l1p.amplifyapp.com'
-```
-
-`launchctl setenv` is lost on reboot, and Ollama.app does not read shell
-profiles. Quit and reopen Ollama after setting the variable. Keep `OLLAMA_HOST`
-unset (its default binds to loopback); do not expose port 11434 to the network,
-and never use `OLLAMA_ORIGINS=*`.
-
-To keep the allowance across reboots, create a user LaunchAgent at
-`~/Library/LaunchAgents/com.applicationtracker.ollama-origins.plist`:
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key>
-  <string>com.applicationtracker.ollama-origins</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>/bin/launchctl</string>
-    <string>setenv</string>
-    <string>OLLAMA_ORIGINS</string>
-    <string>https://main.d2pqicgf5e8l1p.amplifyapp.com</string>
-  </array>
-  <key>RunAtLoad</key>
-  <true/>
-</dict>
-</plist>
-```
-
-Load it with `launchctl bootstrap gui/$(id -u)
-~/Library/LaunchAgents/com.applicationtracker.ollama-origins.plist`, then check
-`launchctl getenv OLLAMA_ORIGINS` prints the origin. Ollama.app only reads the
-variable at startup, so quit and reopen it afterward. At login the LaunchAgent
-may run after Ollama starts; if the app cannot connect after a reboot, quit and
-reopen Ollama once. To remove the allowance, run `launchctl bootout
-gui/$(id -u)/com.applicationtracker.ollama-origins`, delete the plist, run
-`launchctl unsetenv OLLAMA_ORIGINS`, and restart Ollama. This setup is per
-computer.
-
-#### Using it
-
-Use Chrome on the same Mac; listing models was verified there after allowing
-local-network access for the app site. Firefox is not yet verified and may show
-its own local network permission prompt; allow it only for the app's origin.
-Sign in, open **Needs review**, choose **Analyze with Ollama**, select the
-installed model, set **Reviews to analyze** (start with 1-5; default 5), then
-**Start analysis**.
-
-On an Apple M3 with 16 GB, expect about 50 seconds for the first review (model
-load) and about 27 seconds for each later one. Ollama unloads the model after
-about 5 minutes idle. Keep the tab open for the whole run. **Stop** aborts the
-current request; restarting skips suggestions already saved. A review that
-fails is counted and skipped for the rest of the session; Ollama being
-unreachable, a sign-in problem, or a Gmail connection problem stops the run.
-Suggestions are only proposals: the owner accepts or rejects each one, and
-nothing changes an application until then.
-
-Hosted AI is separate: if its setting is on, scheduled Gmail sync may still
-send candidate email to that provider. Turn it off in AI settings for local-only
-analysis. The Ollama path has no provider fee, though it uses local CPU/GPU and
-requires the tab to remain open.
+The **Analyze with Ollama** browser control was removed from the current UI.
+Its former browser setup instructions no longer apply. The separate local
+worker was also removed from the owner's machine; ambiguous mail remains
+queued (see `../HANDOFF.md`).
 
 ### Model-ID parameters
 
