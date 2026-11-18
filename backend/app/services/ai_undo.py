@@ -79,7 +79,7 @@ class AiUndoService:
         application = self._applications.get(
             owner_id=owner_id, application_id=item.get("application_id", "")
         )
-        if application is None:
+        if application is None or application.application_id != item.get("application_id"):
             raise self._lost(owner_id, message_id)
         created = item.get("event_type") == "created"
         changes = item.get("changes", {})

@@ -9,7 +9,12 @@ from app.api.dependencies import (
     get_current_subject,
     get_queue_email_repository,
 )
-from app.domain.applications import ApplicationPatch, ApplicationStatus
+from app.domain.applications import (
+    ApplicationCreate,
+    ApplicationPatch,
+    ApplicationStatus,
+    MergeRequest,
+)
 from app.main import app
 from app.repositories.dynamodb import DynamoApplicationRepository
 from app.repositories.dynamodb_auto_apply import DynamoAutoApplySettings
@@ -146,6 +151,37 @@ def test_undo_update_409_when_cell_changed_since(env) -> None:
     assert response.json() == {"detail": "changed_since"}
     assert env.apps()[0].status == ApplicationStatus.OFFER
     assert "undone_at" not in env.item("m2")
+
+
+def test_undo_update_409_after_duplicate_merged_into_retained_application(env) -> None:
+    duplicate = created_and_updated(env)
+    retained = env.applications.create(
+        owner_id="user-a", application_id="retained", event_id="create-retained",
+        occurred_at=T0,
+        payload=ApplicationCreate(
+            company="Acme", role="Software Engineer Intern", role_type="internship",
+            season="summer", year=2027, status="interviewing",
+        ),
+    )
+    merged = env.applications.merge(
+        owner_id="user-a", keep_id=retained.application_id,
+        payload=MergeRequest(
+            duplicate_id=duplicate.application_id,
+            expected_keep_version=retained.version,
+            expected_duplicate_version=duplicate.version,
+        ),
+        event_id="merge", occurred_at=NOW,
+    )
+    events_before = env.client.scan(TableName="Events")["Items"]
+
+    response = env.api.post("/ai-changes/m2/undo")
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "changed_since"}
+    assert env.apps() == [merged]
+    assert env.apps()[0].status == ApplicationStatus.INTERVIEWING
+    assert "undone_at" not in env.item("m2")
+    assert env.client.scan(TableName="Events")["Items"] == events_before
 
 
 def test_undo_create_soft_deletes_and_blocks_recreate_on_replay(env) -> None:

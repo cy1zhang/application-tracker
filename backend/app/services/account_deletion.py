@@ -131,7 +131,7 @@ class AccountDeleter:
             for table, sort_key in self._partitions:
                 self._sweep_partition(owner_id, table, sort_key, deadline)
             self._sweep_oauth_states(owner_id, deadline)
-            if self._partitions_empty(owner_id):
+            if self._partitions_empty(owner_id, deadline):
                 return True
         return False
 
@@ -167,6 +167,8 @@ class AccountDeleter:
             request["ExclusiveStartKey"] = page["LastEvaluatedKey"]
 
     def _delete_keys(self, table, keys, deadline) -> None:
+        if not keys and self._monotonic() >= deadline:
+            raise _OutOfTime
         for start in range(0, len(keys), BATCH_LIMIT):
             pending = {table: [
                 {"DeleteRequest": {"Key": key}}
@@ -184,13 +186,15 @@ class AccountDeleter:
             if self._monotonic() >= deadline:
                 raise _OutOfTime
 
-    def _partitions_empty(self, owner_id: str) -> bool:
+    def _partitions_empty(self, owner_id: str, deadline: float) -> bool:
         for table, _ in self._partitions:
             page = self._client.query(
                 TableName=table, KeyConditionExpression="owner_id = :o",
                 ExpressionAttributeValues={":o": {"S": owner_id}},
                 Limit=1, ConsistentRead=True,
             )
+            if self._monotonic() >= deadline:
+                raise _OutOfTime
             if page.get("Items"):
                 return False
         request = {
@@ -202,6 +206,8 @@ class AccountDeleter:
         }
         while True:
             page = self._client.scan(**request)
+            if self._monotonic() >= deadline:
+                raise _OutOfTime
             if page.get("Items"):
                 return False
             if "LastEvaluatedKey" not in page:
