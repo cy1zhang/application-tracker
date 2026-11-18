@@ -7,6 +7,7 @@ from app.observability import get_logger, log_event
 from app.repositories.dynamodb_sync import DynamoSyncRepository
 from app.services.sync_dispatch import (
     dispatch_daily,
+    recover_ai_queues,
     recover_deletions,
     recover_stranded_plans,
     recover_unfinished,
@@ -40,6 +41,13 @@ def handler(event, context):
                 logger, "info", "dispatch_summary", mode="recover_plans",
                 count=recover_stranded_plans(
                     client, publisher, os.environ["USERS_TABLE"], events_table, queue_url
+                ),
+            )
+            log_event(
+                logger, "info", "dispatch_summary", mode="recover_ai_queues",
+                count=recover_ai_queues(
+                    client, publisher, os.environ["USERS_TABLE"], events_table,
+                    queue_url, now,
                 ),
             )
         deletion_queue_url = os.environ.get("DELETION_QUEUE_URL")

@@ -1,10 +1,11 @@
 import json
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from boto3.dynamodb.types import TypeDeserializer
 from botocore.exceptions import ClientError
 
+from app.domain.ai import AI_DAILY_LIMIT
 from app.repositories.dynamodb_sync import SyncUnavailable
 
 
@@ -167,16 +168,69 @@ def recover_stranded_plans(
     return enqueued
 
 
+def recover_ai_queues(
+    client, publisher, users_table, events_table, queue_url, now: datetime,
+    *, page_size=100,
+):
+    """Enqueue ai_drain for ready owners with queued mail and budget left today."""
+    enqueued = 0
+    for user in _scan_pages(
+        client, users_table, page_size,
+        FilterExpression=(
+            "auto_apply_mode IN (:on, :plan) AND ai_enabled = :true "
+            "AND ai_key_status = :ok AND attribute_exists(ai_encrypted_key) "
+            "AND attribute_exists(encrypted_token) "
+            "AND attribute_not_exists(deletion_state) "
+            "AND (attribute_not_exists(ai_usage_day) OR ai_usage_day <> :today "
+            "OR ai_requests_today < :limit)"
+        ),
+        ExpressionAttributeValues={
+            ":on": {"S": "on"}, ":plan": {"S": "plan"}, ":true": {"BOOL": True},
+            ":ok": {"S": "ok"},
+            ":today": {"S": now.astimezone(UTC).date().isoformat()},
+            ":limit": {"N": str(AI_DAILY_LIMIT)},
+        },
+        ProjectionExpression="owner_id",
+    ):
+        if not _has_queued_message(client, events_table, user["owner_id"]):
+            continue
+        try:
+            publisher.send_message(
+                QueueUrl=queue_url,
+                MessageBody=json.dumps({"mode": "ai_drain", "owner_id": user["owner_id"]}),
+            )
+        except ClientError:
+            continue  # the mail stays queued; the next recovery pass retries
+        enqueued += 1
+    return enqueued
+
+
+def _has_queued_message(client, events_table, owner_id) -> bool:
+    # Mirrors dynamodb_email.is_queued.
+    return _has_event(
+        client, events_table, owner_id,
+        "attribute_not_exists(ai_plan) AND attribute_not_exists(resolution) "
+        "AND (outcome = :pending OR ai_backfill = :true)",
+        {":pending": {"S": "pending_ai"}, ":true": {"BOOL": True}},
+    )
+
+
 def _has_unexecuted_plan(client, events_table, owner_id) -> bool:
+    return _has_event(
+        client, events_table, owner_id,
+        "attribute_exists(ai_plan) AND attribute_not_exists(ai_plan.executed_at) "
+        "AND attribute_not_exists(resolution) AND attribute_not_exists(undone_at)",
+        {},
+    )
+
+
+def _has_event(client, events_table, owner_id, condition, values) -> bool:
     request = {
         "TableName": events_table,
         "KeyConditionExpression": "owner_id = :owner AND begins_with(event_id, :prefix)",
-        "FilterExpression": (
-            "attribute_exists(ai_plan) AND attribute_not_exists(ai_plan.executed_at) "
-            "AND attribute_not_exists(resolution) AND attribute_not_exists(undone_at)"
-        ),
+        "FilterExpression": condition,
         "ExpressionAttributeValues": {
-            ":owner": {"S": owner_id}, ":prefix": {"S": "gmail#"},
+            ":owner": {"S": owner_id}, ":prefix": {"S": "gmail#"}, **values,
         },
         "ProjectionExpression": "event_id",
     }

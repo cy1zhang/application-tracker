@@ -10,6 +10,7 @@ from app.repositories.dynamodb_sync import DynamoSyncRepository
 from app.repositories.dynamodb_tables import create_tables
 from app.services.sync_dispatch import (
     dispatch_daily,
+    recover_ai_queues,
     recover_deletions,
     recover_stranded_plans,
     recover_unfinished,
@@ -194,3 +195,85 @@ def test_dispatch_handler_recover_also_recovers_stranded_plans(setup, monkeypatc
     dispatch_handler.handler({"mode": "recover"}, None)
 
     assert publisher.messages == [{"mode": "apply_plan", "owner_id": "owner-s"}]
+
+
+def _owner_with_queue(
+    client, owner, *, mode="plan", queued=True, ai_ready=True, used_today=0,
+    deleting=False, backfill=False,
+):
+    user = {
+        "owner_id": {"S": owner}, "auto_apply_mode": {"S": mode},
+        "encrypted_token": {"M": {"ciphertext": {"S": "opaque"}}},
+    }
+    if ai_ready:
+        user |= {
+            "ai_enabled": {"BOOL": True}, "ai_key_status": {"S": "ok"},
+            "ai_encrypted_key": {"M": {"ciphertext": {"S": "opaque"}}},
+        }
+    if used_today:
+        user |= {
+            "ai_usage_day": {"S": "2026-10-20"},
+            "ai_requests_today": {"N": str(used_today)},
+        }
+    if deleting:
+        user["deletion_state"] = {"S": "deleting"}
+    client.put_item(TableName="Users", Item=user)
+    event = {
+        "owner_id": {"S": owner}, "event_id": {"S": f"gmail#{owner}-m"},
+        "outcome": {"S": "ignored" if backfill else "pending_ai"},
+    }
+    if backfill:
+        event["ai_backfill"] = {"BOOL": True}
+    if not queued:
+        event["ai_plan"] = {"M": {"planned_at": {"S": "t"}}}
+    client.put_item(TableName="Events", Item=event)
+
+
+def test_recover_ai_queues_enqueues_only_ready_owners_with_queued_mail(setup) -> None:
+    client, _, _, publisher = setup
+    _owner_with_queue(client, "plan-queued")
+    _owner_with_queue(client, "on-backfill", mode="on", backfill=True)
+    _owner_with_queue(client, "budget-left", used_today=49)
+    _owner_with_queue(client, "mode-off", mode="off")
+    _owner_with_queue(client, "nothing-queued", queued=False)
+    _owner_with_queue(client, "no-provider", ai_ready=False)
+    _owner_with_queue(client, "budget-spent", used_today=50)
+    _owner_with_queue(client, "deleting", deleting=True)
+
+    count = recover_ai_queues(
+        client, publisher, "Users", "Events", "queue", NOW, page_size=1
+    )
+
+    assert count == 3
+    assert sorted(message["owner_id"] for message in publisher.messages) == [
+        "budget-left", "on-backfill", "plan-queued",
+    ]
+    assert {message["mode"] for message in publisher.messages} == {"ai_drain"}
+
+
+def test_recover_ai_queues_counts_yesterdays_usage_as_spent_only_yesterday(setup) -> None:
+    client, _, _, publisher = setup
+    _owner_with_queue(client, "owner-y", used_today=50)
+
+    recover_ai_queues(
+        client, publisher, "Users", "Events", "queue", NOW + timedelta(days=1)
+    )
+
+    assert publisher.messages == [{"mode": "ai_drain", "owner_id": "owner-y"}]
+
+
+def test_dispatch_handler_recover_also_recovers_ai_queues(setup, monkeypatch) -> None:
+    from app import dispatch_handler
+
+    client, _, _, publisher = setup
+    _owner_with_queue(client, "owner-q")
+    for key, value in {
+        "SYNC_QUEUE_URL": "queue", "USERS_TABLE": "Users",
+        "SYNC_RUNS_TABLE": "SyncRuns", "EVENTS_TABLE": "Events",
+    }.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(dispatch_handler.boto3, "client", lambda name: client if name == "dynamodb" else publisher)
+
+    dispatch_handler.handler({"mode": "recover"}, None)
+
+    assert publisher.messages == [{"mode": "ai_drain", "owner_id": "owner-q"}]

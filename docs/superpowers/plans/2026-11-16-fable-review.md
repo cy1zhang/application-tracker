@@ -81,3 +81,4 @@ Driver: Claude (Opus) running unattended on asus. Implemented directly, not hand
   - Decision: re-enqueue only after a full page that made at least one request and has unexamined items; the daily limit bounds the chain.
   - Known cost: `prepare` and `submit` each fetch the message from Gmail (existing service behavior); not changed.
 - [x] `sync_handler`: `{"mode": "ai_drain"}` jobs run one drain page; a sync page that completes its run enqueues one drain when auto-apply is not `off`.
+- [x] Recovery pass (`recover_ai_queues`, every 15 minutes with the existing `recover` schedule): enqueues `ai_drain` for owners in `on`/`plan` with an enabled, valid key, a Gmail token, no deletion and budget left today, who hold at least one queued message. Bounded like `recover_stranded_plans`. No template change needed: the dispatcher, worker and API already have the table, KMS and SQS permissions and `SYNC_QUEUE_URL`.
