@@ -12,7 +12,7 @@ vi.mock("../api/client", async (importOriginal) => {
 
 const application = makeApplication({ version: 7 });
 
-function renderGrid(row = application) {
+function renderGrid(row = application, onSaveError?: () => void) {
   const onReload = vi.fn().mockResolvedValue(undefined);
   const onSelect = vi.fn();
   const { rerender } = render(
@@ -23,6 +23,7 @@ function renderGrid(row = application) {
       onSort={vi.fn()}
       onSelect={onSelect}
       onReload={onReload}
+      onSaveError={onSaveError}
     />,
   );
   const cells = within(screen.getByRole("table")).getAllByRole("row")[1].querySelectorAll("td");
@@ -32,6 +33,14 @@ function renderGrid(row = application) {
 }
 
 afterEach(() => vi.resetAllMocks());
+
+test("cell names include the edit action, current value and row context", () => {
+  renderGrid();
+  expect(screen.getByRole("button", { name: "Edit Company: Acme (Software Engineer Intern)" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Edit Role: Software Engineer Intern (Acme)" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Edit Status: Applied (Acme · Software Engineer Intern)" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Edit Cycle: Summer 2027 (Acme · Software Engineer Intern)" })).toBeInTheDocument();
+});
 
 test("test_enter_saves_with_expected_version", async () => {
   vi.mocked(updateApplication).mockResolvedValue(makeApplication({ role: "Platform Engineer", version: 8 }));
@@ -61,7 +70,7 @@ test("test_escape_cancels", () => {
 
 test("test_unchanged_value_sends_nothing", () => {
   const { cells, onReload } = renderGrid(makeApplication({ company: null, version: 7 }));
-  fireEvent.click(within(cells[0]).getByRole("button", { name: "Edit Company" }));
+  fireEvent.click(within(cells[0]).getByRole("button", { name: /^Edit Company:/ }));
   fireEvent.keyDown(within(cells[0]).getByRole("textbox", { name: "Company" }), { key: "Enter" });
 
   expect(updateApplication).not.toHaveBeenCalled();
@@ -90,13 +99,13 @@ test("test_409_shows_reload_message_and_reloads", async () => {
   fireEvent.change(editor, { target: { value: "Platform Engineer" } });
   fireEvent.keyDown(editor, { key: "Enter" });
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("Changed elsewhere. Reload latest");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Changed elsewhere. Latest loaded; press Enter to save your edit again");
   await waitFor(() => expect(onReload).toHaveBeenCalledOnce());
 });
 
 test("test_keyboard_tab_moves_between_cells", () => {
   const { cells } = renderGrid();
-  const company = within(cells[0]).getByRole("button", { name: "Edit Company" });
+  const company = within(cells[0]).getByRole("button", { name: /^Edit Company:/ });
   company.focus();
   fireEvent.keyDown(company, { key: "Enter" });
   const editor = within(cells[0]).getByRole("textbox", { name: "Company" });
@@ -118,7 +127,7 @@ test("test_edit_uses_version_from_start_even_after_row_refresh", async () => {
     expected_version: 7,
     role: "Platform Engineer",
   }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Changed elsewhere. Reload latest");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Changed elsewhere. Latest loaded; press Enter to save your edit again");
 });
 
 test("test_enter_returns_focus_to_cell_after_save", async () => {
@@ -218,8 +227,10 @@ test("test_conflict_message_clears_on_next_edit", async () => {
   const editor = within(cells[1]).getByRole("textbox", { name: "Role" });
   fireEvent.change(editor, { target: { value: "Platform Engineer" } });
   fireEvent.keyDown(editor, { key: "Enter" });
-  expect(await screen.findByRole("alert")).toHaveTextContent("Changed elsewhere. Reload latest");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Changed elsewhere. Latest loaded; press Enter to save your edit again");
 
+  expect(editor).toHaveValue("Platform Engineer");
+  fireEvent.keyDown(editor, { key: "Escape" });
   fireEvent.click(within(cells[1]).getByRole("button"));
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
@@ -230,4 +241,83 @@ test("test_company_detail_button_has_distinct_name", () => {
   fireEvent.click(details);
   expect(onSelect).toHaveBeenCalledWith("app-1");
   expect(cells[0]).not.toHaveAttribute("aria-label");
+});
+
+
+test("disables the busy editor and ignores Escape until Enter save settles", async () => {
+  let finish!: (saved: typeof application) => void;
+  vi.mocked(updateApplication).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+  const { cells } = renderGrid();
+  fireEvent.click(within(cells[1]).getByRole("button"));
+  const editor = within(cells[1]).getByRole("textbox", { name: "Role" });
+  fireEvent.change(editor, { target: { value: "Platform Engineer" } });
+  fireEvent.keyDown(editor, { key: "Enter" });
+  expect(editor).toBeDisabled();
+  expect(editor).toHaveAttribute("aria-busy", "true");
+  fireEvent.keyDown(editor, { key: "Escape" });
+  expect(editor).toBeInTheDocument();
+  await act(async () => { finish(makeApplication({ role: "Platform Engineer", version: 8 })); });
+  expect(within(cells[1]).queryByRole("textbox")).not.toBeInTheDocument();
+});
+
+test("serializes Company and Role saves using the first response version", async () => {
+  let finish!: (saved: typeof application) => void;
+  vi.mocked(updateApplication)
+    .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
+    .mockResolvedValueOnce(makeApplication({ company: "New company", role: "New role", version: 9 }));
+  const { cells } = renderGrid();
+  fireEvent.click(within(cells[0]).getByRole("button", { name: /^Edit Company:/ }));
+  const company = within(cells[0]).getByRole("textbox", { name: "Company" });
+  fireEvent.change(company, { target: { value: "New company" } });
+  fireEvent.keyDown(company, { key: "Tab" });
+  fireEvent.click(within(cells[1]).getByRole("button"));
+  const role = within(cells[1]).getByRole("textbox", { name: "Role" });
+  fireEvent.change(role, { target: { value: "New role" } });
+  fireEvent.keyDown(role, { key: "Enter" });
+  expect(updateApplication).toHaveBeenCalledTimes(1);
+  await act(async () => { finish(makeApplication({ company: "New company", version: 8 })); });
+  await waitFor(() => expect(updateApplication).toHaveBeenNthCalledWith(2, "app-1", {
+    expected_version: 8, role: "New role",
+  }));
+});
+
+test.each([409, 422, 503])("keeps the draft and error open after a %i save failure", async (status) => {
+  vi.mocked(updateApplication).mockRejectedValue(new ApiError(status, "Save rejected"));
+  const onSaveError = vi.fn();
+  const { cells } = renderGrid(application, onSaveError);
+  fireEvent.click(within(cells[1]).getByRole("button"));
+  const editor = within(cells[1]).getByRole("textbox", { name: "Role" });
+  fireEvent.change(editor, { target: { value: "Draft role" } });
+  fireEvent.keyDown(editor, { key: "Enter" });
+  await waitFor(() => expect(onSaveError).toHaveBeenCalledOnce());
+  // The sheet owns the visible message; the cell does not repeat it.
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(editor).toBeInTheDocument();
+  expect(editor).toHaveValue("Draft role");
+  expect(editor).toBeEnabled();
+});
+
+test.each([0, 1])("inline text cell %i limits pasted input to 200 characters", (index) => {
+  const { cells } = renderGrid();
+  fireEvent.click(within(cells[index]).getByRole("button", { name: index === 0 ? /^Edit Company:/ : /^Edit Role:/ }));
+  expect(within(cells[index]).getByRole("textbox")).toHaveAttribute("maxlength", "200");
+});
+
+test("after a conflict the open draft saves against the reloaded version", async () => {
+  vi.mocked(updateApplication)
+    .mockRejectedValueOnce(new ApiError(409, "Stale version"))
+    .mockResolvedValueOnce(makeApplication({ role: "Platform Engineer", version: 9 }));
+  const { cells, rerenderRow } = renderGrid();
+  fireEvent.click(within(cells[1]).getByRole("button"));
+  const editor = within(cells[1]).getByRole("textbox", { name: "Role" });
+  fireEvent.change(editor, { target: { value: "Platform Engineer" } });
+  fireEvent.keyDown(editor, { key: "Enter" });
+  expect(await screen.findByRole("alert")).toHaveTextContent("Changed elsewhere");
+  rerenderRow(makeApplication({ company: "Acme Corp", version: 8 }));
+  await waitFor(() => expect(editor).not.toBeDisabled());
+  fireEvent.keyDown(editor, { key: "Enter" });
+  await waitFor(() => expect(updateApplication).toHaveBeenLastCalledWith("app-1", {
+    expected_version: 8,
+    role: "Platform Engineer",
+  }));
 });

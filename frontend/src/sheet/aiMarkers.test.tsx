@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { ApiError, listAiChanges, undoAiChange } from "../api/client";
@@ -23,6 +23,24 @@ const latest = {
 };
 
 afterEach(() => vi.resetAllMocks());
+
+test("Escape dismisses the AI popover while the marker stays focused", async () => {
+  vi.mocked(listAiChanges).mockResolvedValue({ items: [latest], next_cursor: null });
+  render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" />);
+  const marker = await screen.findByRole("button", { name: "AI change for Status" });
+  expect(marker).toHaveAttribute("aria-expanded", "false");
+  act(() => marker.focus());
+  expect(marker).toHaveAttribute("aria-expanded", "true");
+  const popover = document.getElementById(marker.getAttribute("aria-controls")!);
+  expect(popover).toBeVisible();
+  fireEvent.keyDown(marker, { key: "Escape" });
+  expect(marker).toHaveFocus();
+  expect(marker).toHaveAttribute("aria-expanded", "false");
+  expect(popover).not.toBeVisible();
+  expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  fireEvent.click(marker);
+  expect(screen.getByRole("button", { name: "Undo" })).toBeVisible();
+});
 
 test("test_marker_shown_only_for_latest_ai_field", async () => {
   vi.mocked(listAiChanges).mockResolvedValue({ items: [latest, older], next_cursor: null });
@@ -55,7 +73,7 @@ test("test_hover_shows_open_email_and_undo", async () => {
   render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" />);
 
   const marker = await screen.findByRole("button", { name: "AI change for Status" });
-  marker.focus();
+  act(() => marker.focus());
   expect(screen.getByRole("link", { name: "Open email" })).toHaveAttribute("href", latest.source_url);
   expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
   expect(screen.getByText(/Oct 21, 2026/)).toBeInTheDocument();
@@ -67,7 +85,7 @@ test("marker undo reports a hand edit conflict", async () => {
   render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" />);
 
   const marker = await screen.findByRole("button", { name: "AI change for Status" });
-  marker.focus();
+  act(() => marker.focus());
   fireEvent.click(screen.getByRole("button", { name: "Undo" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("This cell changed after the AI set it.");
 });
@@ -76,7 +94,7 @@ test("created-row undo conflict names the row", async () => {
   vi.mocked(listAiChanges).mockResolvedValue({ items: [{ ...latest, action: "created" }], next_cursor: null });
   vi.mocked(undoAiChange).mockRejectedValue(new ApiError(409, "changed_since"));
   render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" />);
-  fireEvent.click(await screen.findByRole("button", { name: "Activity" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Activity(?: \(|$)/ }));
   fireEvent.click(screen.getByRole("tab", { name: /AI changes/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("This row changed after the AI added it.");

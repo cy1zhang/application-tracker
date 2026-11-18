@@ -198,3 +198,73 @@ test("stops applying after two minutes even if a settings request hangs", async 
     vi.useRealTimers();
   }
 });
+
+
+test("polls a waiting plan until Apply is available and stops after completion", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(getPlanReport).mockResolvedValueOnce({ ...report, waiting: 3 }).mockResolvedValue(report);
+    const view = renderSheet("plan");
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Review plan" }));
+    expect(screen.queryByRole("button", { name: "Apply" })).not.toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+    expect(screen.getByRole("button", { name: "Apply" })).toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(getPlanReport).toHaveBeenCalledTimes(2);
+    view.unmount();
+  } finally { vi.useRealTimers(); }
+});
+
+test("stops polling a waiting plan on unmount", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(getPlanReport).mockResolvedValue({ ...report, waiting: 3 });
+    const view = renderSheet("plan");
+    await act(async () => {});
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+    expect(getPlanReport).toHaveBeenCalledTimes(2);
+    view.unmount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(getPlanReport).toHaveBeenCalledTimes(2);
+  } finally { vi.useRealTimers(); }
+});
+
+test("retries a failed first plan report load", async () => {
+  vi.mocked(getPlanReport).mockRejectedValueOnce(new Error("Report unavailable")).mockResolvedValue(report);
+  renderSheet("plan");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Report unavailable");
+  fireEvent.click(screen.getByRole("button", { name: "Retry plan report" }));
+  expect(await screen.findByRole("button", { name: "Review plan" })).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+
+test.each(["on", "plan"] as const)("turning off %s tracking requires confirmation and updates the visible mode", async (mode) => {
+  vi.mocked(setAutoApplyMode).mockResolvedValue({ auto_apply_mode: "off" });
+  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  try {
+    renderSheet(mode);
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn off automatic tracking" }));
+    expect(setAutoApplyMode).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Turn off automatic tracking" }));
+    expect(await screen.findByRole("button", { name: "Start automatic tracking (plan first)" })).toBeInTheDocument();
+    expect(setAutoApplyMode).toHaveBeenCalledWith("off");
+    expect(screen.queryByRole("button", { name: "Turn off automatic tracking" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Review plan" })).not.toBeInTheDocument();
+  } finally { confirm.mockRestore(); }
+});
+
+test("failed turn off keeps automatic tracking enabled and offers retry", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  vi.mocked(setAutoApplyMode).mockRejectedValueOnce(new Error("Settings unavailable")).mockResolvedValue({ auto_apply_mode: "off" });
+  try {
+    renderSheet("on");
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Turn off automatic tracking" }));
+    expect(await screen.findByText("Settings unavailable")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Turn off automatic tracking" }));
+    expect(await screen.findByRole("button", { name: "Start automatic tracking (plan first)" })).toBeInTheDocument();
+  } finally { confirm.mockRestore(); }
+});

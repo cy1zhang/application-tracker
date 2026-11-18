@@ -18,6 +18,7 @@ function App({ email, onSignOut, onAccountDeleted }: AppProps) {
   const [errorSettingsOpen, setErrorSettingsOpen] = useState(false);
   const [applications, setApplications] = useState<Application[] | null>(null);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
+  const [reviewLoading, setReviewLoading] = useState(true);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [autoApplyMode, setAutoApplyMode] = useState<AutoApplyMode>("off");
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -60,6 +61,8 @@ function App({ email, onSignOut, onAccountDeleted }: AppProps) {
         if (error instanceof ApiError && error.status === 403) setAccessDenied(true);
         else setReviewError(error instanceof ApiError ? error.message : "Could not load reviews.");
       }
+    } finally {
+      if (load === latestReviewLoad.current) setReviewLoading(false);
     }
   }
 
@@ -129,6 +132,7 @@ function App({ email, onSignOut, onAccountDeleted }: AppProps) {
               reviews={reviews}
               onReload={refreshAfterReview}
               mode={autoApplyMode}
+              reviewLoading={reviewLoading}
               reviewError={reviewError}
             />
           ))}

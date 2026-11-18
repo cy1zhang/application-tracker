@@ -119,7 +119,7 @@ export function AiSettings() {
               {settings.key_status === "invalid" ? (
                 <p role="alert" className="error">Key rejected, replace it</p>
               ) : (
-                <p>Key status: working</p>
+                <p>Key saved (not yet verified by a provider call)</p>
               )}
               <p className="muted">
                 {settings.requests_today} of {settings.daily_limit} AI requests used today (UTC).

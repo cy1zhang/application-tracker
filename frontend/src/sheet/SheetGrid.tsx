@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 
-import { undoAiChange } from "../api/client";
-import type { AiChange, Application } from "../api/types";
+import { undoAiChange, updateApplication } from "../api/client";
+import type { AiChange, Application, ApplicationPatch } from "../api/types";
 import { UNKNOWN } from "../applications/labels";
 import { EditableCell, type EditableField } from "./EditableCell";
 import { RowMenu } from "./RowMenu";
@@ -39,10 +39,11 @@ function markerFor(application: Application, field: EditableField, markers?: Map
   return fields?.get(field);
 }
 
-function MarkedCell({ application, field, change, onReload, onAiChanged, onSaveError, onEditStart }: {
+function MarkedCell({ application, field, change, onSave, onReload, onAiChanged, onSaveError, onEditStart }: {
   application: Application;
   field: EditableField;
   change?: AiChange;
+  onSave: (snapshot: Application, patch: ApplicationPatch) => Promise<Application>;
   onReload: () => Promise<void> | void;
   onAiChanged?: () => Promise<void> | void;
   onSaveError?: Props["onSaveError"];
@@ -50,6 +51,9 @@ function MarkedCell({ application, field, change, onReload, onAiChanged, onSaveE
 }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [popoverOpen, setPopoverOpen] = useState(false);
+  const popoverId = useId();
+  const markerRef = useRef<HTMLButtonElement>(null);
   const label = COLUMNS.find((column) => column.key === field)?.label ?? "Cycle";
 
   async function undo() {
@@ -66,11 +70,22 @@ function MarkedCell({ application, field, change, onReload, onAiChanged, onSaveE
     }
   }
 
-  return <span className={change ? "sheet-ai-cell" : undefined}>
-    <EditableCell application={application} field={field} onSaved={onReload} onConflict={onReload} onSaveError={onSaveError} onEditStart={onEditStart} />
+  return <span className={change ? "sheet-value sheet-ai-cell" : "sheet-value"}
+    onMouseEnter={() => setPopoverOpen(true)} onMouseLeave={(event) => { if (!event.currentTarget.contains(document.activeElement)) setPopoverOpen(false); }}
+    onFocus={() => setPopoverOpen(true)}
+    onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPopoverOpen(false); }}
+    onKeyDown={(event) => {
+      if (change && event.key === "Escape" && popoverOpen) {
+        event.preventDefault();
+        event.stopPropagation();
+        markerRef.current?.focus();
+        setPopoverOpen(false);
+      }
+    }}>
+    <EditableCell application={application} field={field} onSave={onSave} onSaved={onReload} onConflict={onReload} onSaveError={onSaveError} onEditStart={onEditStart} />
     {change && <>
-      <button type="button" className="sheet-ai-marker" aria-label={`AI change for ${label}`} aria-haspopup="true" />
-      <span className="sheet-ai-popover">
+      <button ref={markerRef} type="button" className="sheet-ai-marker" aria-label={`AI change for ${label}`} aria-expanded={popoverOpen} aria-controls={popoverId} onClick={() => setPopoverOpen(true)} />
+      <span id={popoverId} className="sheet-ai-popover" hidden={!popoverOpen}>
         <span>{new Date(change.received_at).toLocaleDateString(undefined, { dateStyle: "medium" })}</span>
         {change.source_url && <a href={change.source_url} target="_blank" rel="noopener noreferrer">Open email</a>}
         <button type="button" disabled={busy} onClick={() => void undo()}>Undo</button>
@@ -81,6 +96,19 @@ function MarkedCell({ application, field, change, onReload, onAiChanged, onSaveE
 }
 
 export function SheetGrid({ applications, allApplications = applications, sortKey, direction, onSort, onSelect, onReload, markers, onAiChanged, onSaveError, onEditStart }: Props) {
+  const saves = useRef(new Map<string, Promise<Application>>());
+
+  function saveApplication(snapshot: Application, patch: ApplicationPatch) {
+    const previous = saves.current.get(snapshot.application_id);
+    const send = (latest?: Application) => updateApplication(snapshot.application_id, {
+      ...patch,
+      expected_version: Math.max(snapshot.version, latest?.version ?? snapshot.version),
+    });
+    const pending = previous ? previous.then(send, () => send()) : send();
+    saves.current.set(snapshot.application_id, pending);
+    return pending;
+  }
+
   return (
     <div className="sheet-grid-scroll" role="region" aria-label="Applications grid" tabIndex={0}>
       <table className="sheet-grid">
@@ -92,11 +120,11 @@ export function SheetGrid({ applications, allApplications = applications, sortKe
         <tbody>{applications.map((application) => (
           <tr key={application.application_id}>
             <td>
-              <MarkedCell application={application} field="company" change={markerFor(application, "company", markers)} onReload={onReload} onAiChanged={onAiChanged} onSaveError={onSaveError} onEditStart={onEditStart} />
+              <MarkedCell onSave={saveApplication} application={application} field="company" change={markerFor(application, "company", markers)} onReload={onReload} onAiChanged={onAiChanged} onSaveError={onSaveError} onEditStart={onEditStart} />
               <button type="button" className="sheet-detail-button" aria-label={`Open details for ${application.company ?? UNKNOWN}`} title="Open details" onClick={() => onSelect(application.application_id)} />
             </td>
             {(["role", "cycle", "status"] as EditableField[]).map((field) => (
-              <td key={field} data-status={field === "status" ? application.status : undefined}><MarkedCell application={application} field={field} change={markerFor(application, field, markers)} onReload={onReload} onAiChanged={onAiChanged} onSaveError={onSaveError} onEditStart={onEditStart} /></td>
+              <td key={field} data-status={field === "status" ? application.status : undefined}><MarkedCell onSave={saveApplication} application={application} field={field} change={markerFor(application, field, markers)} onReload={onReload} onAiChanged={onAiChanged} onSaveError={onSaveError} onEditStart={onEditStart} /></td>
             ))}
             <td><RowMenu application={application} candidates={allApplications.filter((item) => item.application_id !== application.application_id)} onChanged={onReload} /></td>
           </tr>

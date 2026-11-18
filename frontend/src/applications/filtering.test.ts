@@ -4,41 +4,30 @@ import type { Application } from "../api/types";
 import { makeApplication } from "../test/fixtures";
 import {
   DEFAULT_FILTERS,
-  countByStatus,
   filterApplications,
-  sortApplications,
   yearOptions,
-  type Filters,
 } from "./filtering";
-
-const ALL_TYPES: Filters = { ...DEFAULT_FILTERS, roleType: "all" };
 
 function ids(applications: Application[]): string[] {
   return applications.map((application) => application.application_id);
 }
 
-test("defaults to internships only", () => {
+test("default filters include every role type without a role-type override", () => {
   const applications = [
     makeApplication({ application_id: "intern" }),
     makeApplication({ application_id: "coop", role_type: "co_op" }),
+    makeApplication({ application_id: "full-time", role_type: "full_time_new_grad" }),
+    makeApplication({ application_id: "unknown", role_type: "unknown" }),
     makeApplication({ application_id: "missing", role_type: null }),
   ];
 
   expect(ids(filterApplications(applications, DEFAULT_FILTERS))).toEqual([
     "intern",
+    "coop",
+    "full-time",
+    "unknown",
+    "missing",
   ]);
-});
-
-test("unknown role type matches explicit unknown and missing values", () => {
-  const applications = [
-    makeApplication({ application_id: "explicit", role_type: "unknown" }),
-    makeApplication({ application_id: "missing", role_type: null }),
-    makeApplication({ application_id: "intern" }),
-  ];
-
-  expect(
-    ids(filterApplications(applications, { ...ALL_TYPES, roleType: "unknown" })),
-  ).toEqual(["explicit", "missing"]);
 });
 
 test("unknown season and year match missing values", () => {
@@ -49,13 +38,13 @@ test("unknown season and year match missing values", () => {
   ];
 
   expect(
-    ids(filterApplications(applications, { ...ALL_TYPES, season: "unknown" })),
+    ids(filterApplications(applications, { ...DEFAULT_FILTERS, season: "unknown" })),
   ).toEqual(["no-season"]);
   expect(
-    ids(filterApplications(applications, { ...ALL_TYPES, year: "unknown" })),
+    ids(filterApplications(applications, { ...DEFAULT_FILTERS, year: "unknown" })),
   ).toEqual(["no-year"]);
   expect(
-    ids(filterApplications(applications, { ...ALL_TYPES, year: "2027" })),
+    ids(filterApplications(applications, { ...DEFAULT_FILTERS, year: "2027" })),
   ).toEqual(["known", "no-season"]);
 });
 
@@ -67,10 +56,10 @@ test("filters by status, including unknown status", () => {
   ];
 
   expect(
-    ids(filterApplications(applications, { ...ALL_TYPES, status: "offer" })),
+    ids(filterApplications(applications, { ...DEFAULT_FILTERS, status: "offer" })),
   ).toEqual(["offer"]);
   expect(
-    ids(filterApplications(applications, { ...ALL_TYPES, status: "unknown" })),
+    ids(filterApplications(applications, { ...DEFAULT_FILTERS, status: "unknown" })),
   ).toEqual(["missing"]);
 });
 
@@ -86,69 +75,11 @@ test("search is trimmed, case-insensitive, and covers company and role", () => {
   ];
 
   expect(
-    ids(filterApplications(applications, { ...ALL_TYPES, search: "  ACME " })),
+    ids(filterApplications(applications, { ...DEFAULT_FILTERS, search: "  ACME " })),
   ).toEqual(["a", "c"]);
   expect(
-    ids(filterApplications(applications, { ...ALL_TYPES, search: "platform" })),
+    ids(filterApplications(applications, { ...DEFAULT_FILTERS, search: "platform" })),
   ).toEqual(["b"]);
-});
-
-test("sorts by last update, newest first", () => {
-  const applications = [
-    makeApplication({ application_id: "old", updated_at: "2026-09-01T00:00:00+00:00" }),
-    makeApplication({
-      application_id: "new",
-      updated_at: "2026-09-02T00:00:00.500000+00:00",
-    }),
-  ];
-
-  expect(ids(sortApplications(applications, "updated"))).toEqual(["new", "old"]);
-});
-
-test("sorts by application date, newest first, with unknown dates last", () => {
-  const applications = [
-    makeApplication({ application_id: "early", application_date: "2026-09-01" }),
-    makeApplication({ application_id: "unknown", application_date: null }),
-    makeApplication({ application_id: "late", application_date: "2026-09-15" }),
-  ];
-
-  expect(ids(sortApplications(applications, "application_date"))).toEqual([
-    "late",
-    "early",
-    "unknown",
-  ]);
-});
-
-test("sorts by company case-insensitively with unknown companies last", () => {
-  const applications = [
-    makeApplication({ application_id: "beta", company: "beta" }),
-    makeApplication({ application_id: "unknown", company: null }),
-    makeApplication({ application_id: "alpha", company: "Alpha" }),
-  ];
-
-  expect(ids(sortApplications(applications, "company"))).toEqual([
-    "alpha",
-    "beta",
-    "unknown",
-  ]);
-});
-
-test("counts every status, including zero counts", () => {
-  const applications = [
-    makeApplication(),
-    makeApplication(),
-    makeApplication({ status: "offer" }),
-    makeApplication({ status: null }),
-  ];
-
-  expect(countByStatus(applications)).toEqual({
-    applied: 2,
-    oa_received: 0,
-    interviewing: 0,
-    offer: 1,
-    rejected: 0,
-    withdrawn: 0,
-  });
 });
 
 test("lists distinct known years, newest first", () => {

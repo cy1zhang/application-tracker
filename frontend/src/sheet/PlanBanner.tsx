@@ -16,6 +16,8 @@ function expectedCounts(report: PlanReportResponse): PlanExpectedCounts {
 
 export function PlanBanner({ mode, onModeChange, onReload }: Props) {
   const [report, setReport] = useState<PlanReportResponse | null>(null);
+  const [reportRevision, setReportRevision] = useState(0);
+  const [reportError, setReportError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -25,12 +27,21 @@ export function PlanBanner({ mode, onModeChange, onReload }: Props) {
   useEffect(() => {
     if (mode !== "plan") return;
     let cancelled = false;
-    void getPlanReport().then(
-      (loaded) => { if (!cancelled) setReport(loaded); },
-      (caught: unknown) => { if (!cancelled) setError(caught instanceof Error ? caught.message : "Could not load plan report."); },
-    );
-    return () => { cancelled = true; };
-  }, [mode]);
+    let timer: number | undefined;
+    async function load() {
+      setReportError(null);
+      try {
+        const loaded = await getPlanReport();
+        if (cancelled) return;
+        setReport(loaded);
+        if (loaded.waiting > 0) timer = window.setTimeout(() => { void load(); }, 15_000);
+      } catch (caught) {
+        if (!cancelled) setReportError(caught instanceof Error ? caught.message : "Could not load plan report.");
+      }
+    }
+    void load();
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [mode, reportRevision]);
 
   useEffect(() => {
     if (!applying || mode !== "plan") return;
@@ -82,6 +93,7 @@ export function PlanBanner({ mode, onModeChange, onReload }: Props) {
       const current = await getPlanReport();
       if (current.waiting !== 0 || JSON.stringify(expectedCounts(current)) !== JSON.stringify(expectedCounts(report))) {
         setReport(current);
+        if (current.waiting > 0) setReportRevision((revision) => revision + 1);
         setError("The plan changed. Review the new counts.");
         return;
       }
@@ -90,7 +102,11 @@ export function PlanBanner({ mode, onModeChange, onReload }: Props) {
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 409 && caught.message === "plan_changed") {
         setError("The plan changed. Review the new counts.");
-        try { setReport(await getPlanReport()); }
+        try {
+          const current = await getPlanReport();
+          setReport(current);
+          if (current.waiting > 0) setReportRevision((revision) => revision + 1);
+        }
         catch { setError("The plan changed. Could not reload the new counts."); }
       } else setError(caught instanceof Error ? caught.message : "Could not apply plan.");
     } finally {
@@ -105,6 +121,7 @@ export function PlanBanner({ mode, onModeChange, onReload }: Props) {
   </div>;
 
   return <section className="sheet-plan" aria-label="AI plan">
+    {reportError && <div role="alert"><p>{reportError}</p><button type="button" onClick={() => setReportRevision((revision) => revision + 1)}>Retry plan report</button></div>}
     {report && <>
       <p>AI analyzed {report.analyzed} of {report.analyzed + report.waiting} emails</p>
       <button type="button" aria-expanded={open} onClick={() => setOpen((current) => !current)}>Review plan</button>

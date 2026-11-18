@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   ApiError,
@@ -15,7 +15,7 @@ import { navigateToGoogle } from "./navigation";
 const ACTIVE_POLL_MS = 15_000;
 const IDLE_POLL_MS = 60_000;
 
-export function GmailConnection() {
+export function GmailConnection({ onSyncFinished }: { onSyncFinished?: () => Promise<void> | void }) {
   const [status, setStatus] = useState<GmailConnectionStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -23,6 +23,17 @@ export function GmailConnection() {
   const [run, setRun] = useState<SyncRun | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncBusy, setSyncBusy] = useState(false);
+
+  const previousRun = useRef<SyncRun | null>(null);
+
+  useEffect(() => {
+    const previous = previousRun.current;
+    previousRun.current = run;
+    if ((previous?.status === "pending" || previous?.status === "running")
+      && run && run.status !== "pending" && run.status !== "running") {
+      void onSyncFinished?.();
+    }
+  }, [run, onSyncFinished]);
 
   async function loadSync() {
     try {
@@ -125,9 +136,9 @@ export function GmailConnection() {
           <p>Connected: <strong>{status.email}</strong></p>
         ) : status === null && error === null ? (
           <p>Loading Gmail status…</p>
-        ) : (
+        ) : status !== null ? (
           <p>Gmail is not connected.</p>
-        )}
+        ) : null}
         <p className="muted">
           In Google Testing mode, Gmail access may expire after seven days.
           Reconnect if access stops working.

@@ -165,6 +165,12 @@ export function ApplicationDetail({ applicationId, onBack, otherApplications = [
   );
 }
 
+function formatApplicationDate(iso: string | null): string {
+  if (iso === null) return UNKNOWN;
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, { dateStyle: "medium" });
+}
+
 function ApplicationFields({ application }: { application: Application }) {
   const rows: [string, string][] = [
     ["Company", application.company ?? UNKNOWN],
@@ -175,7 +181,7 @@ function ApplicationFields({ application }: { application: Application }) {
       "Status",
       application.status === null ? UNKNOWN : STATUS_LABELS[application.status],
     ],
-    ["Application date", application.application_date ?? UNKNOWN],
+    ["Application date", formatApplicationDate(application.application_date)],
     ["Last update", formatTimestamp(application.updated_at)],
   ];
   return (

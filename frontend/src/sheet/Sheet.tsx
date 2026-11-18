@@ -20,20 +20,21 @@ type Props = {
   reviews: ReviewItem[];
   onReload: () => Promise<void> | void;
   mode: AutoApplyMode | "live";
+  reviewLoading?: boolean;
   reviewError?: string | null;
 };
 
 const TAB_ORDER = ["applications", "reviews", "unparsed", "ai"] as const;
 type SheetTab = typeof TAB_ORDER[number];
 
-export function Sheet({ applications, reviews, onReload, mode, reviewError }: Props) {
+export function Sheet({ applications, reviews, onReload, mode, reviewError, reviewLoading = false }: Props) {
   const [autoApplyMode, setAutoApplyMode] = useState<AutoApplyMode>(mode === "live" ? "on" : mode);
   const [tab, setTab] = useState<SheetTab>("applications");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
-  const [filters, setFilters] = useState<Filters>({ ...DEFAULT_FILTERS, roleType: ALL });
+  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [sortKey, setSortKey] = useState<SortKey>("updated_at");
   const [direction, setDirection] = useState<"asc" | "desc">("desc");
   const [aiChanges, setAiChanges] = useState<AiChange[]>([]);
@@ -105,6 +106,7 @@ export function Sheet({ applications, reviews, onReload, mode, reviewError }: Pr
 
   function selectTab(next: SheetTab) {
     setTab(next);
+    if (next === "ai" && tab !== "ai") setAiRevision((current) => current + 1);
     if (next === "reviews" || next === "unparsed") void onReload();
   }
 
@@ -148,19 +150,19 @@ export function Sheet({ applications, reviews, onReload, mode, reviewError }: Pr
       ) : (
         <>
           <div className="sheet-toolbar">
-            <div><h1 id="applications-title">Applications</h1><p className="sheet-caption">{visible.length} of {applications.length} applications</p></div>
+            <div><h1 id="applications-title">Applications</h1>{tab === "applications" && <p className="sheet-caption">{visible.length} of {applications.length} applications</p>}</div>
             <div className="sheet-actions">
-              {tab === "applications" && <button type="button" className="primary" onClick={() => setCreating(true)}>New row</button>}
-              <button type="button" aria-expanded={activityOpen} onClick={() => { setActivityOpen((open) => !open); setTab("applications"); }}>Activity</button>
+              {tab === "applications" && <button type="button" className="primary" onClick={() => setCreating(true)}>New application</button>}
+              <button type="button" aria-label={reviews.length > 0 ? `Activity (${reviews.length} pending ${reviews.length === 1 ? "review" : "reviews"})` : "Activity"} aria-expanded={activityOpen} onClick={() => { setActivityOpen((open) => !open); setTab("applications"); }}>Activity{reviews.length > 0 ? ` (${reviews.length})` : ""}</button>
               <button type="button" aria-expanded={settingsOpen} onClick={() => setSettingsOpen((open) => !open)}>Settings</button>
             </div>
           </div>
-          {settingsOpen && <SettingsPanel autoApplyMode={autoApplyMode} onModeChange={setAutoApplyMode} />}
+          {settingsOpen && <SettingsPanel autoApplyMode={autoApplyMode} onModeChange={setAutoApplyMode} onSyncFinished={aiChanged} />}
           {autoApplyMode === "plan" && <PlanBanner mode={autoApplyMode} onModeChange={setAutoApplyMode} onReload={onReload} />}
           {activityOpen && <nav className="sheet-tabs" role="tablist" aria-label="Sheet tabs">
             <button id="sheet-tab-applications" type="button" role="tab" aria-selected={tab === "applications"} aria-controls="sheet-panel-applications" tabIndex={tab === "applications" ? 0 : -1} onClick={() => selectTab("applications")} onKeyDown={(event) => handleTabKeyDown(event, "applications")}>Applications ({applications.length})</button>
-            <button id="sheet-tab-reviews" type="button" role="tab" aria-selected={tab === "reviews"} aria-controls="sheet-panel-reviews" tabIndex={tab === "reviews" ? 0 : -1} onClick={() => selectTab("reviews")} onKeyDown={(event) => handleTabKeyDown(event, "reviews")}>Needs a look ({decisionReviews.length})</button>
-            <button id="sheet-tab-unparsed" type="button" role="tab" aria-selected={tab === "unparsed"} aria-controls="sheet-panel-unparsed" tabIndex={tab === "unparsed" ? 0 : -1} onClick={() => selectTab("unparsed")} onKeyDown={(event) => handleTabKeyDown(event, "unparsed")}>Unparsed mail ({unparsedReviews.length})</button>
+            <button id="sheet-tab-reviews" type="button" role="tab" aria-selected={tab === "reviews"} aria-controls="sheet-panel-reviews" tabIndex={tab === "reviews" ? 0 : -1} onClick={() => selectTab("reviews")} onKeyDown={(event) => handleTabKeyDown(event, "reviews")}>Needs a look ({reviewLoading ? "…" : decisionReviews.length})</button>
+            <button id="sheet-tab-unparsed" type="button" role="tab" aria-selected={tab === "unparsed"} aria-controls="sheet-panel-unparsed" tabIndex={tab === "unparsed" ? 0 : -1} onClick={() => selectTab("unparsed")} onKeyDown={(event) => handleTabKeyDown(event, "unparsed")}>Unparsed mail ({reviewLoading ? "…" : unparsedReviews.length})</button>
             <button id="sheet-tab-ai" type="button" role="tab" aria-selected={tab === "ai"} aria-controls="sheet-panel-ai" tabIndex={tab === "ai" ? 0 : -1} onClick={() => selectTab("ai")} onKeyDown={(event) => handleTabKeyDown(event, "ai")}>AI changes ({aiChanges.length})</button>
           </nav>}
           <div id="sheet-panel-applications" className="sheet-page" role="tabpanel" aria-labelledby={activityOpen ? "sheet-tab-applications" : "applications-title"} tabIndex={0} hidden={tab !== "applications"}>
@@ -174,9 +176,9 @@ export function Sheet({ applications, reviews, onReload, mode, reviewError }: Pr
               {visible.length === 0 ? <p className="empty">{applications.length === 0 ? "No applications yet." : "No applications match these filters."}</p> : <SheetGrid applications={visible} allApplications={applications} markers={markers} onAiChanged={aiChanged} sortKey={sortKey} direction={direction} onSort={sortBy} onSelect={setDetailId} onReload={onReload} onSaveError={recordSaveError} onEditStart={clearSaveError} />}
             </>}
           </div>
-          <div id="sheet-panel-reviews" role="tabpanel" aria-labelledby="sheet-tab-reviews" tabIndex={0} hidden={tab !== "reviews"}>{tab === "reviews" && (reviewError ? <div role="alert" className="error"><p>Could not load reviews: {reviewError}</p><button type="button" onClick={() => void onReload()}>Retry reviews</button></div> : <ReviewQueue reviews={decisionReviews} applications={applications} onResolved={async () => { await onReload(); }} onBack={() => setTab("applications")} showOllama={false} />)}</div>
-          <div id="sheet-panel-unparsed" role="tabpanel" aria-labelledby="sheet-tab-unparsed" tabIndex={0} hidden={tab !== "unparsed"}>{tab === "unparsed" && (reviewError ? <div role="alert" className="error"><p>Could not load unparsed mail: {reviewError}</p><button type="button" onClick={() => void onReload()}>Retry reviews</button></div> : <ReviewQueue reviews={unparsedReviews} applications={applications} onResolved={async () => { await onReload(); }} onBack={() => setTab("applications")} showOllama={false} title="Unparsed mail" emptyMessage="No unparsed emails to inspect." dismissLabel="Dismiss email" />)}</div>
-          <div id="sheet-panel-ai" role="tabpanel" aria-labelledby="sheet-tab-ai" tabIndex={0} hidden={tab !== "ai"}>{tab === "ai" && <AiChangesTab changes={aiChanges} applications={applications} loading={aiLoading} error={aiError} onChanged={aiChanged} />}</div>
+          <div id="sheet-panel-reviews" role="tabpanel" aria-labelledby="sheet-tab-reviews" tabIndex={0} hidden={tab !== "reviews"}>{tab === "reviews" && (reviewLoading ? <p role="status">Loading reviews…</p> : reviewError ? <div role="alert" className="error"><p>Could not load reviews: {reviewError}</p><button type="button" onClick={() => void onReload()}>Retry reviews</button></div> : <ReviewQueue reviews={decisionReviews} applications={applications} onResolved={async () => { await onReload(); }} />)}</div>
+          <div id="sheet-panel-unparsed" role="tabpanel" aria-labelledby="sheet-tab-unparsed" tabIndex={0} hidden={tab !== "unparsed"}>{tab === "unparsed" && (reviewLoading ? <p role="status">Loading reviews…</p> : reviewError ? <div role="alert" className="error"><p>Could not load unparsed mail: {reviewError}</p><button type="button" onClick={() => void onReload()}>Retry reviews</button></div> : <ReviewQueue reviews={unparsedReviews} applications={applications} onResolved={async () => { await onReload(); }} title="Unparsed mail" emptyMessage="No unparsed emails to inspect." dismissLabel="Dismiss email" />)}</div>
+          <div id="sheet-panel-ai" role="tabpanel" aria-labelledby="sheet-tab-ai" tabIndex={0} hidden={tab !== "ai"}>{tab === "ai" && <AiChangesTab changes={aiChanges} applications={applications} loading={aiLoading} error={aiError} onRetry={() => setAiRevision((current) => current + 1)} onChanged={aiChanged} />}</div>
 
         </>
       )}

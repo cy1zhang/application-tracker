@@ -11,6 +11,8 @@ import {
   listApplicationEvents,
   getAccountStatus,
   getGmailConnection,
+  getLatestSync,
+  listAiChanges,
   getPlanReport,
   getSettings,
 } from "./api/client";
@@ -29,6 +31,8 @@ vi.mock("./api/client", async (importOriginal) => {
     updateApplication: vi.fn(),
     getAccountStatus: vi.fn(),
     getGmailConnection: vi.fn(),
+    getLatestSync: vi.fn(),
+    listAiChanges: vi.fn(),
     getPlanReport: vi.fn(),
     getSettings: vi.fn(),
   };
@@ -49,6 +53,7 @@ afterEach(() => {
 
 beforeEach(() => {
   vi.mocked(listAllReviews).mockResolvedValue([]);
+  vi.mocked(listAiChanges).mockResolvedValue({ items: [], next_cursor: null });
   vi.mocked(getGmailConnection).mockResolvedValue({ connected: false, email: null });
   vi.mocked(getSettings).mockResolvedValue({
     available_providers: [], hugging_face_host: null, provider: null, key_hint: null, enabled: false,
@@ -124,16 +129,16 @@ test("shows a pending review count and opens the review queue", async () => {
   }]);
   render(<App />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Activity" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Activity(?: \(|$)/ }));
   fireEvent.click(await screen.findByRole("tab", { name: "Needs a look (1)" }));
-  expect(screen.getByRole("heading", { name: "Needs review" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Needs a look" })).toBeInTheDocument();
   expect(screen.getByText("Interview invitation")).toBeInTheDocument();
 });
 
 test("reloads reviews when the review queue is opened", async () => {
   vi.mocked(listAllApplications).mockResolvedValue([internship]);
   render(<App />);
-  await screen.findByRole("button", { name: "Activity" });
+  await screen.findByRole("button", { name: /^Activity(?: \(|$)/ });
   expect(listAllReviews).toHaveBeenCalledOnce();
 
   vi.mocked(listAllReviews).mockResolvedValue([{
@@ -150,7 +155,7 @@ test("reloads reviews when the review queue is opened", async () => {
     proposed_season: null,
     proposed_year: null,
   }]);
-  fireEvent.click(await screen.findByRole("button", { name: "Activity" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Activity(?: \(|$)/ }));
   fireEvent.click(screen.getByRole("tab", { name: "Needs a look (0)" }));
 
   expect(await screen.findByText("Offer discussion")).toBeInTheDocument();
@@ -165,7 +170,7 @@ test("retries a failed review load from the sheet", async () => {
     .mockResolvedValueOnce([]);
   render(<App />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Activity" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Activity(?: \(|$)/ }));
   fireEvent.click(await screen.findByRole("tab", { name: "Needs a look (0)" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Could not load reviews: Review service unavailable");
   fireEvent.click(screen.getByRole("button", { name: "Retry reviews" }));
@@ -196,7 +201,7 @@ test("shows access denied without tracker controls for an unapproved account", a
   expect(await screen.findByRole("heading", { name: "Access denied" })).toBeInTheDocument();
   expect(screen.getByText(/ask the app administrator to approve your account/i)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "New row" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "New application" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
 });
 
@@ -207,7 +212,7 @@ test("creates an application and opens its detail", async () => {
   vi.mocked(listApplicationEvents).mockResolvedValue([]);
   render(<App />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "New row" }));
+  fireEvent.click(await screen.findByRole("button", { name: "New application" }));
   fireEvent.change(screen.getByLabelText("Company"), { target: { value: "Acme" } });
   fireEvent.change(screen.getByLabelText("Role"), {
     target: { value: "Software Engineer Intern" },
@@ -338,4 +343,59 @@ test("a 410 from any call finishes sign-out", async () => {
   });
 
   expect(done).toHaveBeenCalledOnce();
+});
+
+
+test.each(["completed", "partial", "failed", "reconnect_required"] as const)("sync finishing as %s refreshes applications, review counts and AI changes through Settings", async (status) => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(listAllApplications).mockResolvedValueOnce([internship]).mockResolvedValue([coop]);
+    vi.mocked(listAllReviews).mockResolvedValueOnce([]).mockResolvedValue([{
+      message_id: "sync-review", reason: "unknown_stage", application_id: null,
+      evidence: "Synthetic sync evidence", received_at: null, thread_id: null, source_url: null,
+      subject: null, sender: null, proposed_status: null, proposed_season: null, proposed_year: null,
+    }]);
+    const change = {
+      message_id: "sync-change", received_at: "2026-10-21T12:00:00Z", action: "ignored" as const,
+      reason: "not_application:job_alert", application_id: null, changes: {},
+      subject: null, sender: null, source_url: null, undone_at: null,
+    };
+    vi.mocked(listAiChanges).mockResolvedValueOnce({ items: [], next_cursor: null })
+      .mockResolvedValue({ items: [change], next_cursor: null });
+    vi.mocked(getGmailConnection).mockResolvedValue({ connected: true, email: "owner@example.test" });
+    const run = { run_id: "sync-1", mode: "incremental" as const, status: "running" as const,
+      started_at: "2026-10-21T12:00:00Z", import_after: null, processed_count: 0, last_success_at: null };
+    vi.mocked(getLatestSync).mockResolvedValueOnce(run).mockResolvedValue({ ...run, status, processed_count: 1 });
+    const view = render(<App />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
+    await act(async () => {});
+    expect(screen.getByRole("cell", { name: "Acme" })).toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+    expect(screen.getByRole("cell", { name: "Globex" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Needs a look (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "AI changes (1)" })).toBeInTheDocument();
+    // A later poll of the same finished run must not trigger another reload.
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(listAllApplications).toHaveBeenCalledTimes(2);
+    view.unmount();
+  } finally { vi.useRealTimers(); }
+});
+
+test("Needs a look shows loading until the initial reviews request settles", async () => {
+  vi.mocked(listAllApplications).mockResolvedValue([internship]);
+  let finish!: (reviews: []) => void;
+  const pending = new Promise<[]>((resolve) => { finish = resolve; });
+  vi.mocked(listAllReviews).mockReturnValue(pending);
+  render(<App />);
+  await screen.findByRole("cell", { name: "Acme" });
+  fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
+  fireEvent.click(screen.getByRole("tab", { name: /Needs a look/ }));
+  expect(screen.getByText("Loading reviews…")).toBeInTheDocument();
+  expect(screen.queryByText("0 pending")).not.toBeInTheDocument();
+  expect(screen.queryByText("No emails need review.")).not.toBeInTheDocument();
+  expect(screen.queryByRole("tab", { name: "Needs a look (0)" })).not.toBeInTheDocument();
+  await act(async () => { finish([]); });
+  expect(screen.getByText("No emails need review.")).toBeInTheDocument();
 });

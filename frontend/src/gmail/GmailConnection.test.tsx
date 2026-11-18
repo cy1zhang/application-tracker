@@ -99,6 +99,8 @@ test("API errors leave the manual tracker available", async () => {
     "Could not load Gmail connection status.",
   );
   expect(screen.getByRole("button", { name: "Retry Gmail status" })).toBeInTheDocument();
+  expect(screen.queryByText("Gmail is not connected.")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Connect Gmail" })).not.toBeInTheDocument();
 });
 
 test("starts a sync and shows queued progress without claiming completion", async () => {

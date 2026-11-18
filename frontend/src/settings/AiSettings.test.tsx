@@ -98,6 +98,7 @@ test("saves the key then clears it from the form", async () => {
     }),
   );
   expect(await screen.findByText(/ends in 1234/)).toBeInTheDocument();
+  expect(screen.getByText("Key saved (not yet verified by a provider call)")).toBeInTheDocument();
   expect(screen.queryByDisplayValue(SECRET)).not.toBeInTheDocument();
   expect(document.body.innerHTML).not.toContain(SECRET);
 });
@@ -122,7 +123,7 @@ test("shows hint, status and usage, and never stores the key", async () => {
   render(<AiSettings />);
 
   expect(await screen.findByText(/ends in 1234/)).toBeInTheDocument();
-  expect(screen.getByText(/Key status: working/)).toBeInTheDocument();
+  expect(screen.getByText("Key saved (not yet verified by a provider call)")).toBeInTheDocument();
   expect(
     screen.getByText(/12 of 50 AI requests used today \(UTC\)\. This is a request cap, not a monetary cap; your provider bills you separately\./),
   ).toBeInTheDocument();
