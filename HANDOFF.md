@@ -3,6 +3,10 @@
 ## November 17, 2026 — review branch `claude/fable-review` (not deployed)
 
 - The automatic-tracking AI queue is now drained in the cloud by the owner's configured hosted provider within the daily limit of 50 requests (`backend/app/services/ai_queue_drain.py`). This supersedes the November 12 note that ambiguous mail waits for the removed local worker, **for this branch only**: the development deployment still has the old behavior until the owner deploys. Verified offline only, with fake providers; no live provider call has been made.
+- Drain triggers: a completed sync run, `PUT /settings/ai` with AI enabled, `PUT /settings/auto-apply` with `plan`, and the 15-minute recovery pass. Each job makes at most five provider calls and re-enqueues itself only after a full page that made progress. A per-owner lease prevents paying twice for one message. Results are discarded if the AI settings or the Gmail connection changed during the call. `GET /ai-queue/status` drives one line under the sheet toolbar ("N emails are waiting for AI analysis: …"). No template change was needed.
+- Also on this branch: the four merged `fable/*` fix branches (see `docs/superpowers/plans/2026-11-16-fable-review.md`) and three fixes from a whole-branch Codex review (two drain races, Tab navigation over the Cycle column hidden on phones).
+- Checks on asus at the final commit: backend 1,386 passed, ruff clean, evaluation gate exit 0; frontend 236 passed, lint/typecheck/build clean; 14 deploy tests passed. SAM lint and browser checks were not possible in WSL.
+- Before deploying: set `GEMINI_MODEL_ID` in `.env.deploy` (already recorded as `gemini-3.5-flash-lite`), save the Gemini key in Settings, then confirm one live drain (the status line count falls and AI changes appear). Until then, do not describe tracking as fully automatic.
 
 ## November 11, 2026 — current state
 

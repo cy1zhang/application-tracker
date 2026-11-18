@@ -95,3 +95,15 @@ Driver: Claude (Opus) running unattended on asus. Implemented directly, not hand
   - Ruling: in mode `on`, execution right after a guarded plan save is not re-checked against AI settings, the same as a saved plan that the apply worker executes later. Cost if wrong: a change made in the milliseconds between plan save and execute still applies.
 - [x] R2. Queue reservation not bound to the Gmail generation the prompt was built under (`reserve_queue_request`). Fixed: the reservation takes `generation` from `prepare` and conditions on it; a reconnect between fetch and reservation stops the drain before the provider call and spends nothing.
 - [x] R3. Tab from Role / Shift+Tab from Status focused the Cycle cell hidden at 560px and below (`EditableCell.focusAdjacent`). Fixed: navigation skips cells whose computed `display` is `none`; regression test fails on the old code. Not browser-checked (no Docker in WSL).
+- [x] Fix review: `codex exec review --commit 5c72e63` found no actionable regressions. Verdicts saved in `docs/superpowers/reviews-2026-11-16/codex-branch-review-2026-11-17.md`.
+
+## Status at end of the asus pass (2026-11-17)
+
+All findings above are fixed or carry a ruling; the cloud drain is implemented. Final checks on asus (WSL, Python 3.12.13, Node 22.23.3):
+
+- Backend: ruff clean; 1,386 passed (one existing asyncio warning); `evaluation.run --check` exit 0.
+- Frontend: 236 passed; lint, typecheck and build clean.
+- `python3 scripts/test_deploy.py -q`: 14 passed (it did not hang this time, despite the earlier note).
+- Not run: `sam validate --lint` (SAM CLI is not installed in WSL; `infra/template.yaml` is unchanged in this pass); browser checks (no Docker, so no local DynamoDB).
+
+Still unverified: no live provider call has been made, the drain has not run in AWS, and nothing was deployed, pushed or merged. The owner decides on pushing, merging to `main` and deploying.
