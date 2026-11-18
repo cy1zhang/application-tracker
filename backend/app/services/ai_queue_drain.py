@@ -151,7 +151,8 @@ def _drain(
             continue
         try:
             ai_settings.reserve_queue_request(
-                owner_id, settings_version=runtime.settings_version, now=clock(),
+                owner_id, generation=prepared.generation,
+                settings_version=runtime.settings_version, now=clock(),
             )
         except AiBudgetExhausted:
             return _finish(runtime, requests, "budget")
@@ -179,7 +180,11 @@ def _drain(
             service.submit(
                 owner_id, message_id, generation=prepared.generation,
                 model=runtime.model, raw=raw,
+                ai_settings_version=runtime.settings_version,
             )
+        except AiSettingsChanged:
+            # Disabled, deleted or replaced during the call; the message stays queued.
+            return _finish(runtime, requests, "settings_changed")
         except tuple(_STOP) as error:
             return _finish(runtime, requests, _stop_reason(error))
         except (*_SKIP_ITEM, LocalAiStale, InvalidExtraction):

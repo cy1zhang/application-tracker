@@ -246,7 +246,10 @@ def test_reserve_queue_request_after_begin_is_rejected(env) -> None:
     env.accounts.begin_deletion("owner-a", "name-a", NOW)
 
     with pytest.raises(AiQueueUnavailable):
-        env.ai.reserve_queue_request("owner-a", settings_version=version, now=NOW)
+        env.ai.reserve_queue_request(
+            "owner-a", generation=int(user(env)["generation"]["N"]),
+            settings_version=version, now=NOW,
+        )
 
     assert "ai_requests_today" not in user(env)
     assert "ai_usage_day" not in user(env)

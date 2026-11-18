@@ -99,6 +99,7 @@ class AiQueueService:
 
     def submit(
         self, owner_id: str, message_id: str, *, generation: int, model: str, raw: object,
+        ai_settings_version: int | None = None,
     ) -> PlanResult:
         mode = self._mode(owner_id)
         item = self._emails.get_event_item(owner_id, message_id)
@@ -136,6 +137,7 @@ class AiQueueService:
             self._emails.save_plan(
                 owner_id, message_id, extraction=extraction, model=model,
                 generation=generation, planned_at=self._clock(),
+                ai_settings_version=ai_settings_version,
             )
         except GmailConnectionChanged:
             raise LocalAiConnectionChanged from None

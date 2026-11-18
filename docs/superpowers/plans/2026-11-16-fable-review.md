@@ -91,6 +91,7 @@ Driver: Claude (Opus) running unattended on asus. Implemented directly, not hand
 
 `codex exec review -c sandbox_mode='"read-only"' --base codex/tracker-refresh` returned three P2 findings, all accepted:
 
-- [x] R1. Hosted result saved after the AI settings changed during the provider call (`ai_queue_drain.py` submit). Fixed: see below.
-- [x] R2. Queue reservation not bound to the Gmail generation the prompt was built under (`reserve_queue_request`). Fixed: see below.
+- [x] R1. Hosted result saved after the AI settings changed during the provider call (`ai_queue_drain.py` submit). Fixed: `submit` takes an optional `ai_settings_version` (the local CLI path passes nothing and is unchanged); `save_plan` then adds `ai_settings_version`, `ai_enabled` and `ai_key_status` to its Users condition check and raises `AiSettingsChanged`, which stops the drain and leaves the message queued without counting an attempt.
+  - Ruling: in mode `on`, execution right after a guarded plan save is not re-checked against AI settings, the same as a saved plan that the apply worker executes later. Cost if wrong: a change made in the milliseconds between plan save and execute still applies.
+- [x] R2. Queue reservation not bound to the Gmail generation the prompt was built under (`reserve_queue_request`). Fixed: the reservation takes `generation` from `prepare` and conditions on it; a reconnect between fetch and reservation stops the drain before the provider call and spends nothing.
 - [x] R3. Tab from Role / Shift+Tab from Status focused the Cycle cell hidden at 560px and below (`EditableCell.focusAdjacent`). Fixed: navigation skips cells whose computed `display` is `none`; regression test fails on the old code. Not browser-checked (no Docker in WSL).

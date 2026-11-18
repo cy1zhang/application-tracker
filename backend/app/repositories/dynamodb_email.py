@@ -9,6 +9,7 @@ from botocore.exceptions import ClientError
 from app.domain.ai import ApplicationKind
 from app.domain.applications import ApplicationStatus, RoleType, Season
 from app.repositories.dynamodb import APPLICATION_FIELDS, field_times_for
+from app.repositories.dynamodb_ai import AiSettingsChanged
 from app.repositories.dynamodb_reviews import (
     GmailConnectionChanged,
     InvalidReviewCursor,
@@ -356,8 +357,13 @@ class DynamoEmailRepository:
     def save_plan(
         self, owner_id: str, message_id: str, *, extraction: ValidatedExtraction,
         model: str, generation: int, planned_at: datetime,
+        ai_settings_version: int | None = None,
     ) -> None:
-        """Store the local AI's extraction on a queued item, once."""
+        """Store the AI's extraction on a queued item, once.
+
+        A hosted result passes `ai_settings_version`; the plan is then saved only
+        while those AI settings are still enabled and valid.
+        """
         users_table = self._users_table or self._plan_users_table
         plan = {
             **self._proposal(extraction),
@@ -383,17 +389,23 @@ class DynamoEmailRepository:
             }
         }]
         if users_table is not None:
+            condition = (
+                "generation = :generation AND attribute_exists(encrypted_token) "
+                "AND attribute_not_exists(deletion_state)"
+            )
+            values: dict[str, Any] = {":generation": generation}
+            if ai_settings_version is not None:
+                condition += (
+                    " AND ai_settings_version = :ai_version AND ai_enabled = :true "
+                    "AND ai_key_status = :ok"
+                )
+                values |= {":ai_version": ai_settings_version, ":true": True, ":ok": "ok"}
             items.append({
                 "ConditionCheck": {
                     "TableName": users_table,
                     "Key": self._encode({"owner_id": owner_id}),
-                    "ConditionExpression": (
-                        "generation = :generation AND attribute_exists(encrypted_token) "
-                        "AND attribute_not_exists(deletion_state)"
-                    ),
-                    "ExpressionAttributeValues": self._encode(
-                        {":generation": generation}
-                    ),
+                    "ConditionExpression": condition,
+                    "ExpressionAttributeValues": self._encode(values),
                 }
             })
         try:
@@ -414,6 +426,12 @@ class DynamoEmailRepository:
                     or "deletion_state" in user
                 ):
                     raise GmailConnectionChanged from None
+                if ai_settings_version is not None and not (
+                    user.get("ai_settings_version") == ai_settings_version
+                    and user.get("ai_enabled") is True
+                    and user.get("ai_key_status") == "ok"
+                ):
+                    raise AiSettingsChanged from None
             raise PlanConflict from None
 
     def list_ai_changes(

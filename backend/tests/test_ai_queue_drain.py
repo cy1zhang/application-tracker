@@ -72,9 +72,12 @@ class Fetch:
     def __init__(self):
         self.messages = {}
         self.calls = []
+        self.on_fetch = None
 
     def get_message(self, access_token, message_id):
         self.calls.append(message_id)
+        if self.on_fetch is not None:
+            self.on_fetch()
         return self.messages[message_id]
 
 
@@ -348,6 +351,49 @@ def test_deletion_during_the_drain_stops_before_another_request(env) -> None:
     assert len(env.provider.calls) == 1
     for message_id in ("m1", "m2"):
         assert "ai_plan" not in env.emails.get_event_item("user-a", message_id)
+
+
+@pytest.mark.parametrize("change", [
+    lambda e: e.ai.save("user-a", AiProvider.GEMINI, None, None, False, NOW),
+    lambda e: e.ai.save("user-a", AiProvider.GEMINI, AI_KEY, "1111", True, NOW),
+    lambda e: e.ai.delete("user-a"),
+])
+@pytest.mark.parametrize("mode", ["plan", "on"])
+def test_result_is_discarded_when_ai_settings_change_during_the_call(env, change, mode) -> None:
+    env.auto_apply.set_mode("user-a", mode)
+    queue(env, "m1", age_days=1)
+    queue(env, "m2")
+
+    def change_then_answer():
+        change(env)
+        return _output()
+
+    env.provider.results = [change_then_answer]
+
+    result = drain(env)
+
+    assert (result.requests, result.stopped) == (1, "settings_changed")
+    assert queued(env) == ["m1", "m2"]
+    assert "ai_attempts" not in env.emails.get_event_item("user-a", "m1")
+    assert created(env) == []
+
+
+def test_gmail_reconnect_after_fetch_stops_before_the_provider_call(env) -> None:
+    queue(env, "m1")
+
+    def reconnect():
+        env.fetch.on_fetch = None
+        env.connections.disconnect("user-a")
+        env.connections.save_connection("user-a", 2, "user-a@example.test", TOKEN, NOW)
+
+    env.fetch.on_fetch = reconnect
+
+    result = drain(env)
+
+    assert (result.requests, result.stopped) == (0, "gmail_unavailable")
+    assert env.provider.calls == []
+    assert requests_today(env) == 0
+    assert queued(env) == ["m1"]
 
 
 def test_full_page_with_progress_enqueues_one_more_drain(env) -> None:

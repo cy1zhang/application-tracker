@@ -36,7 +36,7 @@ class AiBudgetExhausted(Exception):
 
 
 class AiQueueUnavailable(Exception):
-    """Gmail is disconnected or the account is being deleted."""
+    """Gmail was disconnected or reconnected, or the account is being deleted."""
 
 
 _GUARD = (
@@ -44,7 +44,8 @@ _GUARD = (
     "AND attribute_exists(encrypted_token)"
 )
 _QUEUE_GUARD = (
-    "attribute_exists(encrypted_token) AND attribute_not_exists(deletion_state)"
+    "generation = :generation AND attribute_exists(encrypted_token) "
+    "AND attribute_not_exists(deletion_state)"
 )
 _AI_READY = (
     "ai_enabled = :true AND ai_key_status = :ok "
@@ -168,16 +169,22 @@ class DynamoAiSettingsRepository:
         )
 
     def reserve_queue_request(
-        self, owner_id: str, *, settings_version: int, now: datetime
+        self, owner_id: str, *, generation: int, settings_version: int, now: datetime
     ) -> None:
-        """Reserve one request for the AI queue drain, which has no sync run."""
+        """Reserve one request for the AI queue drain, which has no sync run.
+
+        `generation` is the Gmail connection the prompt was fetched under.
+        """
 
         def guard_holds(item: dict) -> bool:
-            return "encrypted_token" in item and "deletion_state" not in item
+            return (
+                item.get("generation") == generation
+                and "encrypted_token" in item and "deletion_state" not in item
+            )
 
         self._reserve(
-            owner_id, _QUEUE_GUARD, {}, guard_holds, AiQueueUnavailable,
-            settings_version, now,
+            owner_id, _QUEUE_GUARD, {":generation": generation}, guard_holds,
+            AiQueueUnavailable, settings_version, now,
         )
 
     def _reserve(
