@@ -114,6 +114,19 @@ test("test_keyboard_tab_moves_between_cells", () => {
   expect(within(cells[1]).getByRole("button")).toHaveFocus();
 });
 
+test("Tab and Shift+Tab skip a Cycle cell hidden by the phone layout", () => {
+  const { cells } = renderGrid();
+  cells[2].style.display = "none";
+  fireEvent.click(within(cells[1]).getByRole("button"));
+  fireEvent.keyDown(within(cells[1]).getByRole("textbox", { name: "Role" }), { key: "Tab" });
+  const status = within(cells[3]).getByRole("button");
+  expect(status).toHaveFocus();
+
+  fireEvent.keyDown(status, { key: "Enter" });
+  fireEvent.keyDown(within(cells[3]).getByRole("combobox"), { key: "Tab", shiftKey: true });
+  expect(within(cells[1]).getByRole("button")).toHaveFocus();
+});
+
 test("test_edit_uses_version_from_start_even_after_row_refresh", async () => {
   vi.mocked(updateApplication).mockRejectedValue(new ApiError(409, "Stale version"));
   const { cells, rerenderRow } = renderGrid();

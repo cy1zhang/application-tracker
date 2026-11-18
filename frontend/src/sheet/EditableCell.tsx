@@ -144,7 +144,8 @@ export function EditableCell({ application, field, onSave, onSaved, onConflict, 
     const cell = document.activeElement?.closest("td");
     const table = cell?.closest("table");
     if (!cell || !table) return false;
-    const cells = Array.from(table.querySelectorAll("tbody td")).filter((item) => item.querySelector("[data-sheet-cell]"));
+    // The phone layout hides Cycle with display: none; Tab must skip it.
+    const cells = Array.from(table.querySelectorAll("tbody td")).filter((item) => item.querySelector("[data-sheet-cell]") && getComputedStyle(item).display !== "none");
     const next = cells[cells.indexOf(cell) + (backward ? -1 : 1)];
     const button = next?.querySelector<HTMLButtonElement>("[data-sheet-cell] > button");
     if (!button) return false;

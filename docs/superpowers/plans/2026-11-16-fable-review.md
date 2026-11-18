@@ -86,3 +86,11 @@ Driver: Claude (Opus) running unattended on asus. Implemented directly, not hand
 - [x] `GET /ai-queue/status`: `waiting` (0 when auto-apply is `off`), `requests_today`, `daily_limit`, `provider_ready` (an enabled, valid key whose provider has a configured model). Listed in the deletion-guard route table.
 - [x] UI: one `role="status"` line under the sheet toolbar while automatic tracking is `on`/`plan` and mail is waiting: the count plus "add a working AI provider key in Settings", "today's limit … resumes tomorrow (UTC)", or today's usage. Hidden when the queue is empty or status fails to load. Reloads on mode change and after a sync (the existing AI revision). Covered by vitest only: no Docker in WSL, so no browser check was possible on asus.
   - Decision: it does not refresh right after a key is saved in Settings (no callback from `AiSettings`); the next sync or reload updates it. Cost if wrong: a stale "add a key" line until reload.
+
+## Whole-branch Codex review (asus, 2026-11-17)
+
+`codex exec review -c sandbox_mode='"read-only"' --base codex/tracker-refresh` returned three P2 findings, all accepted:
+
+- [x] R1. Hosted result saved after the AI settings changed during the provider call (`ai_queue_drain.py` submit). Fixed: see below.
+- [x] R2. Queue reservation not bound to the Gmail generation the prompt was built under (`reserve_queue_request`). Fixed: see below.
+- [x] R3. Tab from Role / Shift+Tab from Status focused the Cycle cell hidden at 560px and below (`EditableCell.focusAdjacent`). Fixed: navigation skips cells whose computed `display` is `none`; regression test fails on the old code. Not browser-checked (no Docker in WSL).
