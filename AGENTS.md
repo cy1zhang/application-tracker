@@ -4,44 +4,33 @@ Guidance for coding agents (Claude Code, Codex, etc.) working in this repository
 
 ## Project status
 
-Application Tracker is a job-application tracker that will eventually sync Gmail
-and classify recruiting email. It is built in milestones defined in
-`docs/IMPLEMENTATION_ROADMAP.md`; **build only the active milestone and do not
-scaffold later subsystems early.** Milestones 0–5 (foundation through Gmail
-connection) were implemented and verified in the development deployment.
-Milestone 6 deterministic email processing is complete offline and integrated
-locally. Milestone 7 review and reconciliation and Milestone 8 Gmail import,
-SQS sync, incremental history, daily dispatch, and recovery are deployed in
-development from `codex/milestone-8-resilient-sync`. The initial live Gmail
-import, empty incremental repeat, and scheduled recovery were verified;
-remaining Gmail and review-flow checks are pending. Milestone 9 BYOK AI
-escalation (OpenAI, Anthropic, and Gemini providers) is implemented on
-`milestone-9-byok-ai` and deployed in development with AI disabled (no model
-IDs configured); live provider checks are pending the owner's own key. Milestone 10
-(sanitized logging, account deletion, alarms, synthetic evaluation in CI) is
-implemented on `milestone-10-harden-evaluate` and deployed in development;
-owner-run deletion and revocation checks, live AI, and real-inbox quality are
-pending (`docs/VERIFICATION.md`). The milestone branches were consolidated onto
-`main` on 2026-11-03 with the owner's authorization. A Hugging Face provider
-integration is implemented
-on `codex/huggingface-provider` and deployed in development; live model
-verification is blocked by a Hugging Face credit-related HTTP 402 on the first
-synthetic request. A local Ollama review integration is on `codex/local-ollama-review`, and the
-automatic tracking milestone (local AI, spreadsheet) is on `claude/auto-apply-sheet`;
-both are included in `main`. The dashboard offers review,
-merge, sync, AI settings, and account deletion controls.
+Application Tracker syncs Gmail and tracks job applications in a spreadsheet
+dashboard with deterministic processing and manual review. It is built in
+milestones defined in `docs/IMPLEMENTATION_ROADMAP.md`; **build only the active
+milestone and do not scaffold later subsystems early.** Milestones 0–10 and the
+automatic-tracking implementation are included in `main` following the
+2026-11-03 consolidation. Historical branch names remain as markers; see
+`docs/superpowers/plans/2026-11-03-branch-consolidation.md`.
 
-All local branch tips through `claude/auto-apply-sheet` at `eee7951` are included
-in `main`. The old branch names remain as historical markers. See
-`docs/superpowers/plans/2026-11-03-branch-consolidation.md` for the branch map,
-verification results, and the outstanding npm audit finding. Older handoffs
-describe historical branch and deployment states; consolidation does not
-change the deployed stack or establish new live verification evidence.
+The tracker refresh on `codex/tracker-refresh` remains unmerged into `main`.
+Its matching fixes and UI/provider cleanup are deployed in development,
+according to the current snapshot in `HANDOFF.md`. Settings offer Gemini,
+OpenAI, and Anthropic; Hugging Face is excluded by the API allowlist. Live
+provider calls with the owner's keys remain unverified.
 
-Key docs: `docs/PRD.md` (product behavior), `docs/TECHNICAL_DESIGN.md` (target AWS
-architecture, tables, API surface, sync/classification rules),
-`docs/DEVELOPMENT.md` (local setup). Implementation plans live in
-`docs/superpowers/plans/`.
+The Ollama browser panel and Settings danger zone were removed. Application
+row actions still include history, merge, and **Delete row**; recovery for an
+account deletion already in progress remains functional. Automatic mode is
+`on` in the recorded development snapshot, but ambiguous mail queues for the
+removed local worker. Unattended cloud classification is pending; this is not
+fully automatic tracking. Owner-run account deletion and revocation checks
+and measured real-inbox quality remain pending (`docs/VERIFICATION.md`).
+
+Key docs: `HANDOFF.md` (current snapshot and verification boundaries),
+`docs/PRD.md` (product behavior), `docs/TECHNICAL_DESIGN.md` (target architecture),
+and `docs/DEVELOPMENT.md` (local setup). Implementation plans live in
+`docs/superpowers/plans/`. Historical handoffs do not override the current
+snapshot or establish new live verification evidence.
 
 ## Commands
 
