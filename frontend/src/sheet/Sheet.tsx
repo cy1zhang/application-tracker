@@ -8,6 +8,7 @@ import { ALL, DEFAULT_FILTERS, UNKNOWN_VALUE, filterApplications, yearOptions, t
 import { SEASON_LABELS, STATUS_LABELS, UNKNOWN } from "../applications/labels";
 import { ReviewQueue } from "../reviews/ReviewQueue";
 import { AiChangesTab } from "./AiChangesTab";
+import { AiQueueStatus } from "./AiQueueStatus";
 import { EDITABLE_FIELD_LABELS, type EditableField } from "./EditableCell";
 import { PlanBanner } from "./PlanBanner";
 import { SettingsPanel } from "./SettingsPanel";
@@ -157,6 +158,7 @@ export function Sheet({ applications, reviews, onReload, mode, reviewError, revi
               <button type="button" aria-expanded={settingsOpen} onClick={() => setSettingsOpen((open) => !open)}>Settings</button>
             </div>
           </div>
+          {autoApplyMode !== "off" && <AiQueueStatus key={autoApplyMode} revision={aiRevision} />}
           {settingsOpen && <SettingsPanel autoApplyMode={autoApplyMode} onModeChange={setAutoApplyMode} onSyncFinished={aiChanged} />}
           {autoApplyMode === "plan" && <PlanBanner mode={autoApplyMode} onModeChange={setAutoApplyMode} onReload={onReload} />}
           {activityOpen && <nav className="sheet-tabs" role="tablist" aria-label="Sheet tabs">

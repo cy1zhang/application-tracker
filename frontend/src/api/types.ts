@@ -176,6 +176,13 @@ export interface AiSettings {
   usage_day: string;
 }
 
+export interface AiQueueStatus {
+  waiting: number;
+  requests_today: number;
+  daily_limit: number;
+  provider_ready: boolean;
+}
+
 export interface AiSettingsUpdate {
   provider: AiProviderName;
   enabled: boolean;

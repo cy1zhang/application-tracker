@@ -1,14 +1,14 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { ApiError, getGmailConnection, getSettings, updateApplication } from "../api/client";
+import { ApiError, getAiQueueStatus, getGmailConnection, getSettings, updateApplication } from "../api/client";
 import type { ReviewItem } from "../api/types";
 import { makeApplication } from "../test/fixtures";
 import { Sheet } from "./Sheet";
 
 vi.mock("../api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api/client")>();
-  return { ...actual, getGmailConnection: vi.fn(), getSettings: vi.fn(), updateApplication: vi.fn() };
+  return { ...actual, getAiQueueStatus: vi.fn(), getGmailConnection: vi.fn(), getSettings: vi.fn(), updateApplication: vi.fn() };
 });
 
 const acme = makeApplication({ application_id: "a", company: "Acme" });
@@ -25,6 +25,7 @@ const unparsedReview: ReviewItem = {
 };
 
 beforeEach(() => {
+  vi.mocked(getAiQueueStatus).mockResolvedValue({ waiting: 0, requests_today: 0, daily_limit: 50, provider_ready: true });
   vi.mocked(getGmailConnection).mockResolvedValue({ connected: false, email: null });
   vi.mocked(getSettings).mockResolvedValue({
     available_providers: [], hugging_face_host: null, provider: null, key_hint: null, enabled: false,
@@ -33,6 +34,16 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.resetAllMocks());
+
+test("waiting AI mail is reported only while automatic tracking is on", async () => {
+  vi.mocked(getAiQueueStatus).mockResolvedValue({ waiting: 4, requests_today: 50, daily_limit: 50, provider_ready: true });
+  const { unmount } = render(<Sheet applications={[]} reviews={[]} onReload={vi.fn()} mode="off" />);
+  expect(getAiQueueStatus).not.toHaveBeenCalled();
+  unmount();
+
+  render(<Sheet applications={[]} reviews={[]} onReload={vi.fn()} mode="live" />);
+  expect(await screen.findByRole("status")).toHaveTextContent("4 emails are waiting for AI analysis: today's limit of 50 AI requests is used up");
+});
 
 test("new application action opens a consistently named form", () => {
   render(<Sheet applications={[]} reviews={[]} onReload={vi.fn()} mode="off" />);

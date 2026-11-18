@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { getApplication, listAiChanges, listApplicationEvents } from "../api/client";
+import { getAiQueueStatus, getApplication, listAiChanges, listApplicationEvents } from "../api/client";
 import type { ReviewItem } from "../api/types";
 import { makeApplication } from "../test/fixtures";
 import { Sheet } from "./Sheet";
@@ -10,6 +10,7 @@ vi.mock("../api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api/client")>();
   return {
     ...actual,
+    getAiQueueStatus: vi.fn(),
     getApplication: vi.fn(),
     listAiChanges: vi.fn(),
     listApplicationEvents: vi.fn(),
@@ -20,6 +21,7 @@ const acme = makeApplication({ application_id: "app/1", company: "Acme", role: "
 const globex = makeApplication({ application_id: "app-2", company: "Globex", role: "Engineer" });
 
 beforeEach(() => {
+  vi.mocked(getAiQueueStatus).mockResolvedValue({ waiting: 0, requests_today: 0, daily_limit: 50, provider_ready: true });
   vi.mocked(listAiChanges).mockResolvedValue({ items: [], next_cursor: null });
 });
 

@@ -1,5 +1,6 @@
 import type {
   AccountStatus,
+  AiQueueStatus,
   AiSettings,
   AiSettingsUpdate,
   AiChangePage,
@@ -202,6 +203,10 @@ export function startSync(): Promise<SyncRun> {
 export async function getSettings(): Promise<AiSettings> {
   const settings = await request<{ ai: AiSettings; auto_apply_mode: AutoApplyMode }>("/settings");
   return { ...settings.ai, auto_apply_mode: settings.auto_apply_mode };
+}
+
+export function getAiQueueStatus(): Promise<AiQueueStatus> {
+  return request<AiQueueStatus>("/ai-queue/status");
 }
 
 export function getPlanReport(): Promise<PlanReportResponse> {
