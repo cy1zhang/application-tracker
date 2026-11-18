@@ -1,3 +1,5 @@
+import json
+
 import boto3
 import pytest
 from fastapi import HTTPException
@@ -11,6 +13,7 @@ from app.api.dependencies import (
     get_credential_cipher,
     get_current_subject,
 )
+from app.api.settings import get_drain_publisher
 from app.domain.ai import AiProvider
 from app.main import app
 from app.repositories.dynamodb_ai import DynamoAiSettingsRepository
@@ -19,6 +22,17 @@ from app.repositories.dynamodb_tables import create_tables
 
 SECRET = "synthetic-secret-key-ABCD"
 BODY = {"provider": "openai", "api_key": SECRET, "enabled": True, "consent": True}
+
+
+class Publisher:
+    def __init__(self):
+        self.sent = []
+
+    def send_message(self, *, QueueUrl, MessageBody):
+        self.sent.append((QueueUrl, json.loads(MessageBody)))
+
+
+PUBLISHER = Publisher()
 
 
 class FakeCipher:
@@ -48,7 +62,10 @@ def setup(monkeypatch):
             AiProvider.OPENAI, AiProvider.GEMINI,
         ]
         app.dependency_overrides[get_current_subject] = lambda: "owner-a"
+        app.dependency_overrides[get_drain_publisher] = lambda: PUBLISHER
         monkeypatch.delenv("LOCAL_DEV_SUBJECT", raising=False)
+        monkeypatch.delenv("SYNC_QUEUE_URL", raising=False)
+        PUBLISHER.sent.clear()
         with TestClient(app) as api:
             yield api, repository
         app.dependency_overrides.clear()
@@ -254,3 +271,35 @@ def test_settings_disclose_hugging_face_model_host(setup, monkeypatch) -> None:
 
     ai = api.get("/settings").json()["ai"]
     assert ai["hugging_face_host"] == "deepinfra"
+
+
+def test_enabling_ai_or_automatic_tracking_starts_a_drain(setup, monkeypatch) -> None:
+    api, _ = setup
+    monkeypatch.setenv("SYNC_QUEUE_URL", "sync-queue")
+    drain = ("sync-queue", {"mode": "ai_drain", "owner_id": "owner-a"})
+
+    assert api.put("/settings/ai", json=BODY).status_code == 200
+    assert PUBLISHER.sent == [drain]
+    assert api.put("/settings/ai", json={**BODY, "enabled": False}).status_code == 200
+    assert api.put("/settings/auto-apply", json={"mode": "off"}).status_code == 200
+    assert PUBLISHER.sent == [drain]
+    assert api.put("/settings/auto-apply", json={"mode": "plan"}).status_code == 200
+    assert PUBLISHER.sent == [drain, drain]
+
+
+def test_drain_enqueue_failure_or_missing_queue_never_fails_settings(setup, monkeypatch) -> None:
+    from botocore.exceptions import ClientError
+
+    api, _ = setup
+    assert api.put("/settings/ai", json=BODY).status_code == 200
+    assert PUBLISHER.sent == []
+
+    class Failing:
+        def send_message(self, **kwargs):
+            raise ClientError({"Error": {"Code": "AccessDenied"}}, "SendMessage")
+
+    app.dependency_overrides[get_drain_publisher] = lambda: Failing()
+    monkeypatch.setenv("SYNC_QUEUE_URL", "sync-queue")
+
+    assert api.put("/settings/auto-apply", json={"mode": "plan"}).status_code == 200
+    assert api.put("/settings/ai", json=BODY).status_code == 200

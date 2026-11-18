@@ -7,9 +7,16 @@ from fastapi.testclient import TestClient
 from moto import mock_aws
 
 from app.api.ai_queue import get_ai_queue_service
-from app.api.dependencies import get_current_subject
+from app.api.dependencies import (
+    get_ai_settings_repository,
+    get_auto_apply_settings,
+    get_current_subject,
+    get_queue_email_repository,
+)
+from app.domain.ai import AiProvider
 from app.main import app
 from app.repositories.dynamodb import DynamoApplicationRepository
+from app.repositories.dynamodb_ai import DynamoAiSettingsRepository
 from app.repositories.dynamodb_auto_apply import DynamoAutoApplySettings
 from app.repositories.dynamodb_email import DynamoEmailRepository, extraction_from_plan
 from app.repositories.dynamodb_gmail import DynamoGmailRepository
@@ -523,3 +530,29 @@ def test_result_mode_switched_off_before_write_is_409_and_unexecuted(env, monkey
     assert response.json() == {"detail": "auto_apply_off"}
     assert env.applications.list(owner_id="user-a", limit=10, cursor=None).items == []
     assert "executed_at" not in item(env, "m1")["ai_plan"]
+
+
+def test_status_counts_waiting_mail_usage_and_provider_readiness(env, monkeypatch) -> None:
+    ai = DynamoAiSettingsRepository(client=env.client, users_table="Users")
+    app.dependency_overrides[get_queue_email_repository] = lambda: env.emails
+    app.dependency_overrides[get_auto_apply_settings] = lambda: env.settings
+    app.dependency_overrides[get_ai_settings_repository] = lambda: ai
+    monkeypatch.setenv("AI_MODEL_GEMINI", "gemini-test-model")
+    queue(env, "m1")
+    queue(env, "m2")
+    env.settings.set_mode("user-b", "plan")
+    queue(env, "b1", owner="user-b")
+
+    assert env.api.get("/ai-queue/status").json() == {
+        "waiting": 2, "requests_today": 0, "daily_limit": 50, "provider_ready": False,
+    }
+    ai.save("user-a", AiProvider.GEMINI, TOKEN, "0000", True, NOW)
+    assert env.api.get("/ai-queue/status").json()["provider_ready"] is True
+    monkeypatch.setenv("AI_MODEL_GEMINI", "")
+    assert env.api.get("/ai-queue/status").json()["provider_ready"] is False
+
+    env.owner = "user-b"
+    assert env.api.get("/ai-queue/status").json()["waiting"] == 1
+    env.owner = "user-a"
+    env.settings.set_mode("user-a", "off")
+    assert env.api.get("/ai-queue/status").json()["waiting"] == 0

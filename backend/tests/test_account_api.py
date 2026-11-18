@@ -247,6 +247,7 @@ GUARDED = [
     ("POST", "/ai-plan/apply", None),
     ("POST", "/ai-queue/backfill", None),
     ("GET", "/ai-queue", None),
+    ("GET", "/ai-queue/status", None),
     ("GET", "/ai-queue/m/input", None),
     ("POST", "/ai-queue/m/result", {}),
     ("GET", "/messages", None),

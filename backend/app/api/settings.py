@@ -1,6 +1,6 @@
 import os
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.exception_handlers import (
@@ -16,6 +16,7 @@ from app.api.dependencies import (
     get_auto_apply_settings,
     get_credential_cipher,
     get_current_subject,
+    get_sync_publisher,
 )
 from app.domain.account import AccountDeleting
 from app.domain.ai import AiProvider, AiSettingsResponse, AiSettingsUpdate
@@ -24,6 +25,7 @@ from app.repositories.dynamodb_auto_apply import (
     AutoApplyMode,
     DynamoAutoApplySettings,
 )
+from app.services.ai_queue_drain import enqueue_ai_drain
 from app.services.credential_crypto import AI_API_KEY, CredentialCipher, CredentialError
 
 router = APIRouter(tags=["settings"])
@@ -31,6 +33,14 @@ Owner = Annotated[str, Depends(get_current_subject)]
 Repository = Annotated[DynamoAiSettingsRepository, Depends(get_ai_settings_repository)]
 Providers = Annotated[list[AiProvider], Depends(get_ai_available_providers)]
 AutoApply = Annotated[DynamoAutoApplySettings, Depends(get_auto_apply_settings)]
+
+
+def get_drain_publisher() -> Any:
+    """None without a sync queue, so settings routes never depend on SQS locally."""
+    return get_sync_publisher() if os.getenv("SYNC_QUEUE_URL") else None
+
+
+Publisher = Annotated[Any, Depends(get_drain_publisher)]
 
 
 class AutoApplyUpdate(BaseModel):
@@ -95,6 +105,7 @@ def put_ai_settings(
     providers: Providers,
     auto_apply: AutoApply,
     cipher: Annotated[CredentialCipher, Depends(get_credential_cipher)],
+    publisher: Publisher,
 ) -> SettingsResponse:
     if body.provider not in providers:
         raise HTTPException(status_code=422, detail="Provider is not available")
@@ -115,6 +126,9 @@ def put_ai_settings(
         raise HTTPException(
             status_code=422, detail="An API key is required for this provider"
         ) from None
+    if body.enabled:
+        # Best effort: mail waiting for the AI can start now instead of at the next sync.
+        enqueue_ai_drain(publisher, os.getenv("SYNC_QUEUE_URL"), owner_id)
     return _response(repository, owner_id, providers, auto_apply)
 
 
@@ -125,11 +139,14 @@ def put_auto_apply(
     repository: Repository,
     providers: Providers,
     auto_apply: AutoApply,
+    publisher: Publisher,
 ) -> SettingsResponse:
     try:
         auto_apply.set_mode(owner_id, body.mode)
     except AccountDeleting:
         raise HTTPException(status_code=423, detail="account_deleting") from None
+    if body.mode != "off":
+        enqueue_ai_drain(publisher, os.getenv("SYNC_QUEUE_URL"), owner_id)
     return _response(repository, owner_id, providers, auto_apply)
 
 

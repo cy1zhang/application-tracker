@@ -69,7 +69,7 @@ def process_message(
             return repository.record_ignored(owner_id, message, f"filtered:{reason}")
     decision = classify_message(message, applications)
     if mode != "off" and decision.outcome != "applied":
-        # The local AI decides everything the rules don't; the hosted AI is not used.
+        # Everything the rules don't apply waits for the AI queue drain (ai_queue_drain).
         return repository.record_pending_ai(owner_id, message)
     if (
         escalator is not None

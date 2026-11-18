@@ -1,9 +1,11 @@
 import os
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.dependencies import (
+    get_ai_settings_repository,
     get_application_repository,
     get_auto_apply_settings,
     get_credential_cipher,
@@ -15,11 +17,13 @@ from app.api.dependencies import (
 )
 from app.domain.reviews import LocalAiSuggestionRequest
 from app.repositories.applications import ApplicationRepository
+from app.repositories.dynamodb_ai import DynamoAiSettingsRepository
 from app.repositories.dynamodb_auto_apply import DynamoAutoApplySettings
 from app.repositories.dynamodb_email import DynamoEmailRepository
 from app.repositories.gmail import GmailRepository
 from app.services.ai_extraction import InvalidExtraction
 from app.services.ai_queue import AiQueueService, AutoApplyOff, QueueUnavailable
+from app.services.ai_queue_drain import configured_models
 from app.services.credential_crypto import CredentialCipher
 from app.services.gmail_fetch import GmailFetchClient
 from app.services.google_oauth import GoogleOAuthClient
@@ -80,6 +84,24 @@ def _translate(call):
 @router.post("/backfill")
 def backfill(owner_id: Owner, service: Service) -> dict:
     return {"marked": _translate(lambda: service.backfill(owner_id))}
+
+
+@router.get("/status")
+def queue_status(
+    owner_id: Owner,
+    emails: Annotated[DynamoEmailRepository, Depends(get_queue_email_repository)],
+    settings: Annotated[DynamoAutoApplySettings, Depends(get_auto_apply_settings)],
+    ai_settings: Annotated[DynamoAiSettingsRepository, Depends(get_ai_settings_repository)],
+) -> dict:
+    """How much mail waits for the hosted AI, and whether it can be analyzed today."""
+    off = settings.get_mode(owner_id) == "off"
+    view = ai_settings.public_view(owner_id, datetime.now(UTC).date().isoformat())
+    return {
+        "waiting": 0 if off else len(emails.list_ai_queue(owner_id)),
+        "requests_today": view.requests_today,
+        "daily_limit": view.daily_limit,
+        "provider_ready": ai_settings.load_runtime(owner_id, configured_models()) is not None,
+    }
 
 
 @router.get("")
