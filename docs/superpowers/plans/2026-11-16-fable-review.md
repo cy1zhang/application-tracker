@@ -67,3 +67,9 @@ Status is filled in as each item lands; see the end-of-pass summary at the botto
 - `npm audit`: moderate findings are dev-only (`minimatch` through ESLint); no in-range fix.
 - The account-deletion start control is no longer reachable in the UI (only the resume screen); backend API remains.
 - Deterministic rules are deliberately narrow; recall depends on the AI path.
+
+## Cloud drain of the AI queue (asus pass, 2026-11-17)
+
+Driver: Claude (Opus) running unattended on asus. Implemented directly, not handed to Codex, so the budget, deletion and isolation paths are written and reviewed in one place.
+
+- [x] `reserve_queue_request`: the run-bound reservation body is shared through a private helper; the drain variant keeps the AI-ready, settings-version and daily-limit conditions and replaces the sync-run guard with "Gmail token present and no `deletion_state`". The run-bound variant keeps its exact conditions (existing tests unchanged).

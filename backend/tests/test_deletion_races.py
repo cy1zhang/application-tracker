@@ -10,7 +10,7 @@ from app.domain.ai import AiProvider
 from app.domain.applications import ApplicationCreate, ApplicationStatus
 from app.repositories.dynamodb import DynamoApplicationRepository
 from app.repositories.dynamodb_account import DynamoAccountRepository
-from app.repositories.dynamodb_ai import DynamoAiSettingsRepository
+from app.repositories.dynamodb_ai import AiQueueUnavailable, DynamoAiSettingsRepository
 from app.repositories.dynamodb_email import DynamoEmailRepository
 from app.repositories.dynamodb_gmail import DynamoGmailRepository
 from app.repositories.dynamodb_sync import (
@@ -234,6 +234,19 @@ def test_reserve_request_after_begin_is_rejected(env) -> None:
             "owner-a", generation=run.generation, run_id="run-1",
             settings_version=version, now=NOW,
         )
+
+    assert "ai_requests_today" not in user(env)
+    assert "ai_usage_day" not in user(env)
+
+
+
+def test_reserve_queue_request_after_begin_is_rejected(env) -> None:
+    connect(env, with_ai=True)
+    version = env.ai.get("owner-a").version
+    env.accounts.begin_deletion("owner-a", "name-a", NOW)
+
+    with pytest.raises(AiQueueUnavailable):
+        env.ai.reserve_queue_request("owner-a", settings_version=version, now=NOW)
 
     assert "ai_requests_today" not in user(env)
     assert "ai_usage_day" not in user(env)

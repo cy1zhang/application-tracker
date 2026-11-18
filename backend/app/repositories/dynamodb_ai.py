@@ -35,9 +35,16 @@ class AiBudgetExhausted(Exception):
     pass
 
 
+class AiQueueUnavailable(Exception):
+    """Gmail is disconnected or the account is being deleted."""
+
+
 _GUARD = (
     "generation = :generation AND active_run_id = :run "
     "AND attribute_exists(encrypted_token)"
+)
+_QUEUE_GUARD = (
+    "attribute_exists(encrypted_token) AND attribute_not_exists(deletion_state)"
 )
 _AI_READY = (
     "ai_enabled = :true AND ai_key_status = :ok "
@@ -148,10 +155,38 @@ class DynamoAiSettingsRepository:
         settings_version: int,
         now: datetime,
     ) -> None:
+        def guard_holds(item: dict) -> bool:
+            return (
+                item.get("generation") == generation
+                and item.get("active_run_id") == run_id
+                and "encrypted_token" in item
+            )
+
+        self._reserve(
+            owner_id, _GUARD, {":generation": generation, ":run": run_id},
+            guard_holds, StaleSyncRun, settings_version, now,
+        )
+
+    def reserve_queue_request(
+        self, owner_id: str, *, settings_version: int, now: datetime
+    ) -> None:
+        """Reserve one request for the AI queue drain, which has no sync run."""
+
+        def guard_holds(item: dict) -> bool:
+            return "encrypted_token" in item and "deletion_state" not in item
+
+        self._reserve(
+            owner_id, _QUEUE_GUARD, {}, guard_holds, AiQueueUnavailable,
+            settings_version, now,
+        )
+
+    def _reserve(
+        self, owner_id: str, guard: str, guard_values: dict, guard_holds,
+        guard_error: type[Exception], settings_version: int, now: datetime,
+    ) -> None:
         today = now.astimezone(UTC).date().isoformat()
         values = self._encode({
-            ":generation": generation,
-            ":run": run_id,
+            **guard_values,
             ":true": True,
             ":ok": "ok",
             ":version": settings_version,
@@ -162,14 +197,14 @@ class DynamoAiSettingsRepository:
         same_day = {
             "UpdateExpression": "ADD ai_requests_today :one",
             "ConditionExpression": (
-                f"{_GUARD} AND {_AI_READY} "
+                f"{guard} AND {_AI_READY} "
                 "AND ai_usage_day = :today AND ai_requests_today < :limit"
             ),
         }
         new_day = {
             "UpdateExpression": "SET ai_usage_day = :today, ai_requests_today = :one",
             "ConditionExpression": (
-                f"{_GUARD} AND {_AI_READY} "
+                f"{guard} AND {_AI_READY} "
                 "AND (attribute_not_exists(ai_usage_day) OR ai_usage_day <> :today)"
             ),
         }
@@ -178,10 +213,12 @@ class DynamoAiSettingsRepository:
         if self._try_update(owner_id, new_day, values):
             return
         # Another worker may have started today between the two attempts.
-        self._raise_for_failure(owner_id, generation, run_id, settings_version, today)
+        self._raise_for_failure(
+            owner_id, guard_holds, guard_error, settings_version, today
+        )
         if not self._try_update(owner_id, same_day, values):
             self._raise_for_failure(
-                owner_id, generation, run_id, settings_version, today, final=True
+                owner_id, guard_holds, guard_error, settings_version, today, final=True
             )
 
     def mark_key_invalid(self, owner_id: str, settings_version: int) -> None:
@@ -231,7 +268,7 @@ class DynamoAiSettingsRepository:
         return True
 
     def _raise_for_failure(
-        self, owner_id: str, generation: int, run_id: str, version: int,
+        self, owner_id: str, guard_holds, guard_error: type[Exception], version: int,
         today: str, *, final: bool = False,
     ) -> None:
         """Raise exactly one typed error, in a fixed precedence order.
@@ -239,12 +276,8 @@ class DynamoAiSettingsRepository:
         Returns only when the item looks reservable (a lost first-of-day race).
         """
         item = self._get_item(owner_id) or {}
-        if not (
-            item.get("generation") == generation
-            and item.get("active_run_id") == run_id
-            and "encrypted_token" in item
-        ):
-            raise StaleSyncRun
+        if not guard_holds(item):
+            raise guard_error
         if (
             "ai_encrypted_key" not in item
             or not item.get("ai_enabled", False)

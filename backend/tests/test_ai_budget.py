@@ -10,6 +10,7 @@ from app.repositories.dynamodb_ai import (
     DAILY_LIMIT,
     AiBudgetExhausted,
     AiKeyInvalid,
+    AiQueueUnavailable,
     AiSettingsChanged,
     DynamoAiSettingsRepository,
 )
@@ -354,3 +355,48 @@ def test_load_runtime_returns_runtime_only_when_usable(env) -> None:
     assert ai.load_runtime("owner-a", MODELS) is None
     ai.save("owner-a", AiProvider.OPENAI, None, None, True, NOW)
     assert ai.load_runtime("owner-a", MODELS).settings_version == 3
+
+
+def queue_ready(env, owner="owner-a"):
+    _, ai, gmail, _ = env
+    ai.save(owner, AiProvider.OPENAI, KEY, "1234", True, NOW)
+    gmail.save_connection(owner, 0, f"{owner}@example.test", TOKEN, NOW)
+
+
+def test_queue_reservation_needs_no_sync_run_and_shares_the_daily_limit(env) -> None:
+    client, ai, _, _ = env
+    run = ready(env)
+    reserve(ai, run)
+
+    for _ in range(DAILY_LIMIT - 1):
+        ai.reserve_queue_request("owner-a", settings_version=1, now=NOW)
+    with pytest.raises(AiBudgetExhausted):
+        ai.reserve_queue_request("owner-a", settings_version=1, now=NOW)
+    with pytest.raises(AiBudgetExhausted):
+        reserve(ai, run)
+
+    assert usage(client) == ("2026-10-20", 50)
+    ai.reserve_queue_request("owner-a", settings_version=1, now=NOW + timedelta(days=1))
+    assert usage(client) == ("2026-10-21", 1)
+
+
+def test_queue_reservation_checks_settings_key_and_gmail(env) -> None:
+    client, ai, gmail, _ = env
+    queue_ready(env)
+
+    with pytest.raises(AiSettingsChanged):
+        ai.reserve_queue_request("owner-a", settings_version=2, now=NOW)
+    ai.mark_key_invalid("owner-a", 1)
+    with pytest.raises(AiKeyInvalid):
+        ai.reserve_queue_request("owner-a", settings_version=1, now=NOW)
+    queue_ready(env, "owner-b")
+    gmail.disconnect("owner-b")
+    with pytest.raises(AiQueueUnavailable):
+        ai.reserve_queue_request("owner-b", settings_version=1, now=NOW)
+    ai.save("owner-c", AiProvider.OPENAI, KEY, "1234", False, NOW)
+    gmail.save_connection("owner-c", 0, "c@example.test", TOKEN, NOW)
+    with pytest.raises(AiSettingsChanged):
+        ai.reserve_queue_request("owner-c", settings_version=1, now=NOW)
+
+    for owner in ("owner-a", "owner-b", "owner-c"):
+        assert usage(client, owner) == (None, 0)
