@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { ApiError, updateApplication } from "../api/client";
-import type { Application, ApplicationValues, ApplicationStatus, RoleType, Season } from "../api/types";
+import type { Application, ApplicationPatch, ApplicationValues, ApplicationStatus, RoleType, Season } from "../api/types";
 import { buildPatch } from "../applications/ApplicationForm";
 import { ROLE_TYPE_LABELS, SEASON_LABELS, STATUS_LABELS, UNKNOWN, formatCycle } from "../applications/labels";
 
@@ -10,6 +10,7 @@ export type EditableField = "company" | "role" | "role_type" | "cycle" | "status
 type Props = {
   application: Application;
   field: EditableField;
+  onSave?: (snapshot: Application, patch: ApplicationPatch) => Promise<Application>;
   onSaved: (saved: Application) => Promise<void> | void;
   onConflict: () => Promise<void> | void;
   onSaveError?: (application: Application, field: EditableField, message: string) => void;
@@ -25,6 +26,8 @@ export const EDITABLE_FIELD_LABELS: Record<EditableField, string> = {
   application_date: "Applied",
 };
 
+const CONFLICT_MESSAGE = "Changed elsewhere. Latest loaded; press Enter to save your edit again";
+
 function displayValue(application: Application, field: EditableField): string {
   switch (field) {
     case "cycle": return formatCycle(application.season, application.year);
@@ -34,19 +37,24 @@ function displayValue(application: Application, field: EditableField): string {
   }
 }
 
-export function EditableCell({ application, field, onSaved, onConflict, onSaveError, onEditStart }: Props) {
+export function EditableCell({ application, field, onSave, onSaved, onConflict, onSaveError, onEditStart }: Props) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
   const [season, setSeason] = useState<Season | "">("");
   const [year, setYear] = useState("");
   const [error, setError] = useState<string | null>(null);
   const saving = useRef(false);
+  const [isSaving, setIsSaving] = useState(false);
   const cancelled = useRef(false);
   const original = useRef<Application | null>(null);
+  const conflicted = useRef(false);
   const restoreFocus = useRef(false);
   const editButton = useRef<HTMLButtonElement>(null);
   const seasonEditor = useRef<HTMLSelectElement>(null);
   const yearEditor = useRef<HTMLInputElement>(null);
+  const rowContext = field === "company" ? application.role ?? UNKNOWN
+    : field === "role" ? application.company ?? UNKNOWN
+    : `${application.company ?? UNKNOWN} · ${application.role ?? UNKNOWN}`;
 
   useLayoutEffect(() => {
     if (!editing && restoreFocus.current) {
@@ -55,7 +63,17 @@ export function EditableCell({ application, field, onSaved, onConflict, onSaveEr
     }
   }, [editing]);
 
+  // After a 409 the sheet reloads; rebase the open draft onto the latest row so
+  // pressing Enter again saves the edit instead of conflicting forever.
+  useEffect(() => {
+    if (editing && conflicted.current && original.current && application.version !== original.current.version) {
+      original.current = { ...application };
+      conflicted.current = false;
+    }
+  }, [application, editing]);
+
   function startEditing() {
+    conflicted.current = false;
     onEditStart?.(application, field);
     original.current = { ...application };
     cancelled.current = false;
@@ -97,27 +115,28 @@ export function EditableCell({ application, field, onSaved, onConflict, onSaveEr
       return;
     }
     saving.current = true;
+    setIsSaving(true);
+    setError(null);
     try {
-      const saved = await updateApplication(snapshot.application_id, patch);
+      const saved = await (onSave ? onSave(snapshot, patch) : updateApplication(snapshot.application_id, patch));
       restoreFocus.current = restoreFocusAfterSave;
       setEditing(false);
       setError(null);
       await onSaved(saved);
     } catch (caught) {
-      if (caught instanceof ApiError && caught.status === 409) {
-        setEditing(false);
-        if (onSaveError) onSaveError(snapshot, field, "Changed elsewhere. Reload latest");
-        else setError("Changed elsewhere. Reload latest");
+      const conflict = caught instanceof ApiError && caught.status === 409;
+      const message = conflict ? CONFLICT_MESSAGE
+        : caught instanceof ApiError ? caught.message : "Could not save the application.";
+      // The sheet shows its own persistent banner; show the message once.
+      if (onSaveError) onSaveError(snapshot, field, message);
+      else setError(message);
+      if (conflict) {
+        conflicted.current = true;
         await onConflict();
-      } else {
-        const message = caught instanceof ApiError ? caught.message : "Could not save the application.";
-        if (onSaveError) {
-          setEditing(false);
-          onSaveError(snapshot, field, message);
-        } else setError(message);
       }
     } finally {
       saving.current = false;
+      setIsSaving(false);
     }
   }
 
@@ -134,6 +153,7 @@ export function EditableCell({ application, field, onSaved, onConflict, onSaveEr
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLSpanElement>) {
+    if (saving.current) return;
     if (!editing) {
       if (event.key === "Enter") {
         event.preventDefault();
@@ -170,23 +190,23 @@ export function EditableCell({ application, field, onSaved, onConflict, onSaveEr
     }}>
       {editing ? field === "cycle" ? (
         <span className="sheet-cycle-editor">
-          <select ref={seasonEditor} aria-label="Season" value={season} onChange={(event) => setSeason(event.target.value as Season | "")} autoFocus>
+          <select disabled={isSaving} aria-busy={isSaving} ref={seasonEditor} aria-label="Season" value={season} onChange={(event) => setSeason(event.target.value as Season | "")} autoFocus>
             <option value="">{UNKNOWN}</option>
             {(Object.keys(SEASON_LABELS) as Season[]).map((option) => <option key={option} value={option}>{SEASON_LABELS[option]}</option>)}
           </select>
-          <input ref={yearEditor} aria-label="Year" type="number" step={1} value={year} onChange={(event) => setYear(event.target.value)} />
+          <input disabled={isSaving} aria-busy={isSaving} ref={yearEditor} aria-label="Year" type="number" step={1} value={year} onChange={(event) => setYear(event.target.value)} />
         </span>
       ) : field === "role_type" || field === "status" ? (
-        <select aria-label={EDITABLE_FIELD_LABELS[field]} value={value} onChange={(event) => setValue(event.target.value)} autoFocus>
+        <select disabled={isSaving} aria-busy={isSaving} aria-label={EDITABLE_FIELD_LABELS[field]} value={value} onChange={(event) => setValue(event.target.value)} autoFocus>
           {field === "status" && <option value="">{UNKNOWN}</option>}
           {field === "role_type"
             ? (Object.keys(ROLE_TYPE_LABELS) as RoleType[]).map((option) => <option key={option} value={option}>{ROLE_TYPE_LABELS[option]}</option>)
             : (Object.keys(STATUS_LABELS) as ApplicationStatus[]).map((option) => <option key={option} value={option}>{STATUS_LABELS[option]}</option>)}
         </select>
       ) : (
-        <input aria-label={EDITABLE_FIELD_LABELS[field]} type={field === "application_date" ? "date" : "text"} value={value} onChange={(event) => setValue(event.target.value)} autoFocus />
+        <input disabled={isSaving} aria-busy={isSaving} maxLength={field === "company" || field === "role" ? 200 : undefined} aria-label={EDITABLE_FIELD_LABELS[field]} type={field === "application_date" ? "date" : "text"} value={value} onChange={(event) => setValue(event.target.value)} autoFocus />
       ) : (
-        <button ref={editButton} type="button" className="sheet-cell-button" aria-label={field === "company" ? "Edit Company" : undefined} title={`Edit ${EDITABLE_FIELD_LABELS[field]}`} onClick={startEditing}>{displayValue(application, field)}</button>
+        <button ref={editButton} type="button" className="sheet-cell-button" aria-label={`Edit ${EDITABLE_FIELD_LABELS[field]}: ${displayValue(application, field)} (${rowContext})`} title={`Edit ${EDITABLE_FIELD_LABELS[field]}`} onClick={startEditing}>{displayValue(application, field)}</button>
       )}
       {error && <span role="alert" className="sheet-cell-error">{error}</span>}
     </span>

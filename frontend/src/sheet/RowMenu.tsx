@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { ApiError, deleteApplication } from "../api/client";
 import type { Application } from "../api/types";
@@ -15,6 +15,7 @@ type Props = {
 const MENU_OPEN_EVENT = "sheet-row-menu-open";
 
 export function RowMenu({ application, candidates = [], onChanged }: Props) {
+  const drawerTitleId = useId();
   const [open, setOpen] = useState(false);
   const [drawer, setDrawer] = useState<"history" | "merge" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -125,13 +126,14 @@ export function RowMenu({ application, candidates = [], onChanged }: Props) {
       <button type="button" disabled={busy} onClick={() => void remove()}>Delete row</button>
     </div>}
     {error && <span role="alert" className="sheet-cell-error">{error}</span>}
-    {drawer && <aside ref={drawerRef} className="sheet-row-drawer" aria-label={drawer === "history" ? "Application history" : "Merge duplicate"}>
+    {drawer && <section ref={drawerRef} className="sheet-row-drawer" role="dialog" aria-modal="true" aria-labelledby={drawerTitleId}>
       <button ref={closeRef} type="button" className="sheet-drawer-close" onClick={closeDrawer}>Close</button>
+      <span id={drawerTitleId} hidden>{drawer === "history" ? "Application history" : "Merge duplicate"}</span>
       {drawer === "history" ? (
         <ApplicationDetail applicationId={application.application_id} otherApplications={candidates} onMerged={async () => { await onChanged(); }} onBack={closeDrawer} />
       ) : (
         <MergeForm retained={application} candidates={candidates} onMerged={async () => { closeDrawer(); await onChanged(); }} onReload={async () => { await onChanged(); }} onCancel={closeDrawer} />
       )}
-    </aside>}
+    </section>}
   </div>;
 }

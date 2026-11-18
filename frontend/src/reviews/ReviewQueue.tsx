@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ApiError, getApplication, resolveReview } from "../api/client";
 import type {
@@ -11,7 +11,6 @@ import type {
 } from "../api/types";
 import { ApplicationForm, buildPatch } from "../applications/ApplicationForm";
 import { ROLE_TYPE_LABELS, SEASON_LABELS, STATUS_LABELS, formatCycle, formatTimestamp } from "../applications/labels";
-import { LocalOllamaPanel } from "./LocalOllamaPanel";
 
 const REASONS: Record<string, string> = {
   ambiguous_application: "The email could match more than one application.",
@@ -67,20 +66,19 @@ function prefillFromReview(review: ReviewItem): Partial<ApplicationValues> {
   };
 }
 
-type ActiveAction = { messageId: string; kind: "edit" | "attach" | "create" };
+type ActiveAction = { messageId: string; kind: "edit" | "attach" | "create"; application?: Application };
 
 interface ReviewQueueProps {
   reviews: ReviewItem[];
   applications: Application[];
   onResolved: () => Promise<void>;
-  onBack: () => void;
-  showOllama?: boolean;
+  onBack?: () => void;
   title?: string;
   emptyMessage?: string;
   dismissLabel?: string;
 }
 
-export function ReviewQueue({ reviews, applications, onResolved, onBack, showOllama = true, title = "Needs review", emptyMessage = "No emails need review.", dismissLabel = "Reject proposal" }: ReviewQueueProps) {
+export function ReviewQueue({ reviews, applications, onResolved, onBack, title = "Needs a look", emptyMessage = "No emails need review.", dismissLabel = "Reject proposal" }: ReviewQueueProps) {
   const [visibleCount, setVisibleCount] = useState(20);
   const [active, setActive] = useState<ActiveAction | null>(null);
   const [attachId, setAttachId] = useState("");
@@ -88,15 +86,8 @@ export function ReviewQueue({ reviews, applications, onResolved, onBack, showOll
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [linkedApplications, setLinkedApplications] = useState<Record<string, Application>>({});
-  const [showLocalAi, setShowLocalAi] = useState(false);
-  const localFailedIds = useRef(new Set<string>());
-  const [localSuggestions, setLocalSuggestions] = useState<Record<string, ReviewItem>>({});
-  const displayedReviews = reviews.map((review) => localSuggestions[review.message_id] ?? review);
-
-  const suggested = displayedReviews.filter((review) => review.ai_proposal);
-  const orderedReviews = [...suggested, ...displayedReviews.filter((review) => !review.ai_proposal)];
-
-  useEffect(() => { setLocalSuggestions({}); }, [reviews]);
+  const suggested = reviews.filter((review) => review.ai_proposal);
+  const orderedReviews = [...suggested, ...reviews.filter((review) => !review.ai_proposal)];
 
   useEffect(() => {
     const missingIds = [...new Set(reviews.map((review) => review.application_id).filter(
@@ -137,8 +128,8 @@ export function ReviewQueue({ reviews, applications, onResolved, onBack, showOll
     }
   }
 
-  function start(messageId: string, kind: ActiveAction["kind"]) {
-    setActive({ messageId, kind });
+  function start(messageId: string, kind: ActiveAction["kind"], application?: Application) {
+    setActive({ messageId, kind, application: application && { ...application } });
     setAttachId("");
     setError(null);
     setNotice(null);
@@ -164,13 +155,11 @@ export function ReviewQueue({ reviews, applications, onResolved, onBack, showOll
 
   return (
     <section className="page" aria-labelledby="reviews-title">
-      <button type="button" className="link" onClick={onBack}>← Back to applications</button>
+      {onBack && <button type="button" className="link" onClick={onBack}>← Back to applications</button>}
       <div className="page-header">
         <h1 id="reviews-title">{title}</h1>
         <span className="review-count">{reviews.length} pending</span>
       </div>
-      {showOllama && reviews.length > 0 && <button type="button" onClick={() => setShowLocalAi((shown) => !shown)}>Analyze with Ollama</button>}
-      {showOllama && showLocalAi && <LocalOllamaPanel reviews={displayedReviews} failedIds={localFailedIds.current} onSuggested={(review) => setLocalSuggestions((current) => ({ ...current, [review.message_id]: review }))} onFinished={onResolved} />}
       {error && <p role="alert" className="review-error">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {suggested.length > 0 && <p className="muted">{suggested.length} {suggested.length === 1 ? "review has" : "reviews have"} AI suggestions (shown first)</p>}
@@ -220,13 +209,13 @@ export function ReviewQueue({ reviews, applications, onResolved, onBack, showOll
                 {application && (review.proposed_status || review.proposed_season || review.proposed_year) && (
                   <button type="button" disabled={busy} onClick={() => void resolve(review.message_id, { action: "accept", expected_version: application.version, expected_review_version: review.review_version ?? 0 })}>Accept proposal</button>
                 )}
-                {application && <button type="button" disabled={busy} onClick={() => start(review.message_id, "edit")}>Edit and apply</button>}
+                {application && <button type="button" disabled={busy} onClick={() => start(review.message_id, "edit", application)}>Edit and apply</button>}
                 <button type="button" disabled={busy} onClick={() => start(review.message_id, "attach")}>Attach to application</button>
                 <button type="button" disabled={busy} onClick={() => start(review.message_id, "create")}>Create application</button>
                 <button type="button" disabled={busy} onClick={() => void resolve(review.message_id, { action: "reject" })}>{dismissLabel}</button>
               </div>
-              {action === "edit" && application && (
-                <ApplicationForm initial={application} submitLabel="Save review changes" onSubmit={(values) => edit(review, application, values)} onCancel={() => setActive(null)} />
+              {action === "edit" && active?.application && (
+                <ApplicationForm initial={active.application} submitLabel="Save review changes" onSubmit={(values) => edit(review, active.application!, values)} onCancel={() => setActive(null)} />
               )}
               {action === "create" && (
                 <ApplicationForm allowUnknownStatus prefill={prefillFromReview(review)} submitLabel="Create from email" onSubmit={(values) => create(review, values)} onCancel={() => setActive(null)} />

@@ -10,6 +10,7 @@ type Props = {
   applications: Application[];
   loading: boolean;
   error: string | null;
+  onRetry: () => void;
   onChanged: () => Promise<void> | void;
 };
 
@@ -30,7 +31,7 @@ function summary(change: AiChange, applications: Application[]): string {
   return `${company} → ${field ? formatFieldValue(field, value.after) : UNKNOWN}`;
 }
 
-export function AiChangesTab({ changes, applications, loading, error, onChanged }: Props) {
+export function AiChangesTab({ changes, applications, loading, error, onRetry, onChanged }: Props) {
   const [visibleCount, setVisibleCount] = useState(50);
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -53,7 +54,7 @@ export function AiChangesTab({ changes, applications, loading, error, onChanged 
 
   return <div className="ai-changes">
     {actionError && <p role="alert" className="error">{actionError}</p>}
-    {error && <p role="alert" className="error">Could not load AI changes: {error}</p>}
+    {error && <div role="alert" className="error"><p>Could not load AI changes: {error}</p><button type="button" disabled={loading} onClick={onRetry}>Retry AI changes</button></div>}
     {changes.length === 0 && <p className="empty">{loading ? "Loading AI changes…" : "No AI changes yet."}</p>}
     <ul className="ai-change-list">{changes.slice(0, visibleCount).map((change) => (
       <li key={change.message_id}>

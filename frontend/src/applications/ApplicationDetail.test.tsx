@@ -51,6 +51,14 @@ function renderDetail() {
   render(<ApplicationDetail applicationId="app-1" onBack={vi.fn()} />);
 }
 
+test("application date uses the local calendar day rather than UTC parsing", async () => {
+  vi.mocked(getApplication).mockResolvedValue(makeApplication({ application_date: "2026-09-01" }));
+  vi.mocked(listApplicationEvents).mockResolvedValue([]);
+  renderDetail();
+  await screen.findByRole("heading", { name: "Acme · Software Engineer Intern" });
+  expect(screen.getByText("Application date").nextElementSibling).toHaveTextContent("Sep 1, 2026");
+});
+
 async function startEditingStatus(value: string) {
   fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
   fireEvent.change(screen.getByLabelText("Status"), { target: { value } });

@@ -91,12 +91,14 @@ test("test_history_opens_drawer", async () => {
 
   openRowMenu();
   fireEvent.click(screen.getByRole("button", { name: "History" }));
-  const drawer = await screen.findByRole("complementary", { name: "Application history" });
+  const drawer = await screen.findByRole("dialog", { name: "Application history" });
+  expect(drawer).toHaveAttribute("aria-modal", "true");
+  expect(drawer).toHaveAttribute("aria-labelledby");
   expect(within(drawer).getByRole("button", { name: "Close" })).toHaveFocus();
   expect(within(drawer).getByText("Company: Acme")).toBeInTheDocument();
   expect(screen.getByRole("table")).toBeInTheDocument();
   fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
-  expect(screen.queryByRole("complementary", { name: "Application history" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog", { name: "Application history" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Row actions for Acme · Engineer" })).toHaveFocus();
 });
 
@@ -107,10 +109,10 @@ test("Escape closes the history drawer and restores focus to its row action", as
 
   openRowMenu();
   fireEvent.click(screen.getByRole("button", { name: "History" }));
-  const drawer = await screen.findByRole("complementary", { name: "Application history" });
+  const drawer = await screen.findByRole("dialog", { name: "Application history" });
   fireEvent.keyDown(drawer, { key: "Escape" });
 
-  expect(screen.queryByRole("complementary", { name: "Application history" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog", { name: "Application history" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Row actions for Acme · Engineer" })).toHaveFocus();
 });
 
@@ -121,7 +123,7 @@ test("Tab and Shift+Tab stay inside the history drawer", async () => {
 
   openRowMenu();
   fireEvent.click(screen.getByRole("button", { name: "History" }));
-  const drawer = await screen.findByRole("complementary", { name: "Application history" });
+  const drawer = await screen.findByRole("dialog", { name: "Application history" });
   const close = within(drawer).getByRole("button", { name: "Close" });
   const last = within(drawer).getByRole("button", { name: "Edit" });
   expect(close).toHaveFocus();
@@ -141,7 +143,7 @@ test("test_merge_opens_existing_form", () => {
 
   openRowMenu();
   fireEvent.click(screen.getByRole("button", { name: "Merge duplicate" }));
-  const drawer = screen.getByRole("complementary", { name: "Merge duplicate" });
+  const drawer = screen.getByRole("dialog", { name: "Merge duplicate" });
   expect(within(drawer).getByRole("heading", { name: "Merge duplicate" })).toBeInTheDocument();
   expect(within(drawer).getByRole("option", { name: "Globex · Engineer" })).toBeInTheDocument();
   expect(screen.getByRole("table")).toBeInTheDocument();
@@ -186,9 +188,9 @@ test("test_needs_a_look_tab_shows_review_queue", () => {
   };
   render(<Sheet applications={[acme]} reviews={[review]} onReload={vi.fn()} mode="live" />);
 
-  fireEvent.click(screen.getByRole("button", { name: "Activity" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
   fireEvent.click(screen.getByRole("tab", { name: "Needs a look (1)" }));
-  expect(screen.getByRole("heading", { name: "Needs review" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Needs a look" })).toBeInTheDocument();
   expect(screen.getByText("Synthetic evidence")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Accept proposal" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Open email" })).toHaveAttribute("href", "https://example.test/email");
