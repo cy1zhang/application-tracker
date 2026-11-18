@@ -221,6 +221,44 @@ class DynamoAiSettingsRepository:
                 owner_id, guard_holds, guard_error, settings_version, today, final=True
             )
 
+    def claim_queue_drain(
+        self, owner_id: str, lease_id: str, *, now: datetime, seconds: int
+    ) -> bool:
+        """Hold the owner's drain lease so two drains never pay for one message."""
+        try:
+            self._client.update_item(
+                TableName=self._users_table,
+                Key=self._encode({"owner_id": owner_id}),
+                UpdateExpression="SET ai_drain_lease = :lease, ai_drain_until = :until",
+                ConditionExpression=(
+                    "attribute_exists(owner_id) AND attribute_not_exists(deletion_state) "
+                    "AND (attribute_not_exists(ai_drain_until) OR ai_drain_until < :now)"
+                ),
+                ExpressionAttributeValues=self._encode({
+                    ":lease": lease_id,
+                    ":until": int(now.timestamp()) + seconds,
+                    ":now": int(now.timestamp()),
+                }),
+            )
+        except ClientError as error:
+            if error.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            raise
+        return True
+
+    def release_queue_drain(self, owner_id: str, lease_id: str) -> None:
+        try:
+            self._client.update_item(
+                TableName=self._users_table,
+                Key=self._encode({"owner_id": owner_id}),
+                UpdateExpression="REMOVE ai_drain_lease, ai_drain_until",
+                ConditionExpression="ai_drain_lease = :lease",
+                ExpressionAttributeValues=self._encode({":lease": lease_id}),
+            )
+        except ClientError as error:
+            if error.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
+
     def mark_key_invalid(self, owner_id: str, settings_version: int) -> None:
         try:
             self._client.update_item(

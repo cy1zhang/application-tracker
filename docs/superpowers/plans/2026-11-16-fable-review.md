@@ -73,3 +73,11 @@ Status is filled in as each item lands; see the end-of-pass summary at the botto
 Driver: Claude (Opus) running unattended on asus. Implemented directly, not handed to Codex, so the budget, deletion and isolation paths are written and reviewed in one place.
 
 - [x] `reserve_queue_request`: the run-bound reservation body is shared through a private helper; the drain variant keeps the AI-ready, settings-version and daily-limit conditions and replaces the sync-run guard with "Gmail token present and no `deletion_state`". The run-bound variant keeps its exact conditions (existing tests unchanged).
+- [x] `ai_queue_drain.drain_ai_queue_page`: oldest first, up to 5 provider calls per page, each preceded by `reserve_queue_request`; `AiQueueService.prepare`/`submit` do the Gmail fetch, validation, plan save and (mode `on`) execution. Stops on budget, invalid key (marked), rate limit, provider outage, settings change, Gmail problems, auto-apply off, or a failed apply-plan enqueue. Skips a message on invalid output, not-found, unavailable or stale.
+  - Decision: a provider `invalid_output` (non-JSON, oversized) counts through `record_invalid_output` like a schema failure, so one bad message reaches review after three tries instead of retrying daily. Cost if wrong: such a message reaches review sooner.
+  - Decision: provider outages are not retried within the page (the sync-time escalator retries once). The 15-minute recovery pass and the next sync retry. Cost if wrong: a short delay.
+  - Decision: a per-owner drain lease (`ai_drain_lease`/`ai_drain_until` on the Users item, 600 s, the worker timeout) prevents a recovery-triggered drain and a re-enqueued one from paying twice for the same message out of a 50-a-day budget. Released before re-enqueueing. Cost if wrong: a crashed drain delays the next one by at most 10 minutes.
+  - Decision: an up-front budget check skips the Gmail fetch when the day's limit is already spent.
+  - Decision: re-enqueue only after a full page that made at least one request and has unexamined items; the daily limit bounds the chain.
+  - Known cost: `prepare` and `submit` each fetch the message from Gmail (existing service behavior); not changed.
+- [x] `sync_handler`: `{"mode": "ai_drain"}` jobs run one drain page; a sync page that completes its run enqueues one drain when auto-apply is not `off`.

@@ -209,7 +209,7 @@ def test_worker_failure_log_carries_class_name_only(worker, caplog, capfd) -> No
 
 
 def test_worker_page_completion_is_logged_without_content(worker, caplog) -> None:
-    run = SimpleNamespace(mode="import", processed_count=7)
+    run = SimpleNamespace(mode="import", processed_count=7, status="running")
     worker.setattr(sync_handler, "process_sync_page", lambda **kwargs: run)
     with caplog.at_level(logging.DEBUG):
         assert sync_handler.handler(delivery(), None) == {"batchItemFailures": []}

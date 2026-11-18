@@ -9,6 +9,8 @@ LOG_EVENTS = frozenset({
     "plan_apply_invalid_create",
     "dispatch_summary",
     "ai_escalation_failed",
+    "ai_drain_page",
+    "ai_drain_enqueue_failed",
     "api_unhandled_error",
     "deletion_revoke_failed",
     "deletion_job_failed",

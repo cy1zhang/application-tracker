@@ -94,3 +94,67 @@ def test_apply_plan_message_runs_apply_page_without_a_sync_run(setup) -> None:
 
     assert sync_handler.handler(event, None) == {"batchItemFailures": []}
     assert calls == ["owner-a"]
+
+
+def test_ai_drain_message_runs_one_drain_page_without_a_sync_run(setup) -> None:
+    _, monkeypatch = setup
+    calls = []
+    monkeypatch.setattr(
+        sync_handler, "_ai_drain_page", lambda dependencies, owner_id: calls.append(owner_id)
+    )
+    monkeypatch.setattr(sync_handler, "process_sync_page", lambda **kwargs: 1 / 0)
+    event = {"Records": [{
+        "messageId": "sqs-1",
+        "body": json.dumps({"mode": "ai_drain", "owner_id": "owner-a"}),
+        "attributes": {"ApproximateReceiveCount": "1"},
+    }]}
+
+    assert sync_handler.handler(event, None) == {"batchItemFailures": []}
+    assert calls == ["owner-a"]
+
+
+class FakeAutoApply:
+    def __init__(self, mode):
+        self.mode = mode
+
+    def get_mode(self, owner_id):
+        assert owner_id == "owner-a"
+        return self.mode
+
+
+class FakePublisher:
+    def __init__(self):
+        self.sent = []
+
+    def send_message(self, *, QueueUrl, MessageBody):
+        self.sent.append((QueueUrl, json.loads(MessageBody)))
+
+
+class Run:
+    def __init__(self, status):
+        self.status = status
+        self.mode = "incremental"
+        self.processed_count = 3
+
+
+@pytest.mark.parametrize("status, mode, drains", [
+    ("completed", "on", 1),
+    ("completed", "plan", 1),
+    ("completed", "off", 0),
+    ("running", "on", 0),
+])
+def test_completed_sync_run_enqueues_one_ai_drain(monkeypatch, status, mode, drains) -> None:
+    for key in ("APPLICATIONS_TABLE", "EVENTS_TABLE", "USERS_TABLE"):
+        monkeypatch.setenv(key, key)
+    monkeypatch.setenv("SYNC_QUEUE_URL", "sync-queue")
+    publisher = FakePublisher()
+    monkeypatch.setattr(sync_handler, "_dependencies", lambda: {
+        "client": object(), "syncs": FakeSyncs(), "publisher": publisher,
+        "auto_apply": FakeAutoApply(mode),
+    })
+    monkeypatch.setattr(sync_handler, "process_sync_page", lambda **kwargs: Run(status))
+
+    assert sync_handler.handler(delivery(), None) == {"batchItemFailures": []}
+    assert publisher.sent == [
+        ("sync-queue", {"mode": "ai_drain", "owner_id": "owner-a"})
+    ] * drains
