@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from app.domain.ai import ApplicationKind
 from app.domain.applications import Application, ApplicationStatus, Season
 from app.services.ai_extraction import ValidatedExtraction
 from app.services.ai_reconcile import (
@@ -73,6 +74,7 @@ def _extraction(**overrides):
         "requisition_id": None,
         "evidence": {"status": "invite you to interview"},
         "status_in_subject_only": False,
+        "kind": ApplicationKind.APPLICATION_UPDATE,
     }
     values.update(overrides)
     return ValidatedExtraction(**values)
@@ -503,3 +505,16 @@ def test_high_impact_rule_status_on_ai_path_goes_to_review():
     assert result.reason == "ai_proposal"
     assert result.application_id == "app-1"
     assert result.status == ApplicationStatus.OFFER
+
+
+@pytest.mark.parametrize(
+    "kind", ["recruiter_outreach", "job_alert", "newsletter_or_event", "other", None]
+)
+def test_non_application_kind_cannot_advance_linked_application(kind):
+    result = reconcile_extraction(
+        _rule(),
+        _extraction(kind=ApplicationKind(kind) if kind else None),
+        _message(),
+        [_candidate(threads={"thread-1"})],
+    )
+    assert result.outcome == "review_required"

@@ -135,10 +135,7 @@ def match_application(
         )
     ]
     email_role = normalize_role(role) if role else ""
-    if not email_role:
-        return _outcome(same_company) or NoMatch()
-
-    result = _outcome(
+    named = (
         [
             c
             for c in same_company
@@ -147,5 +144,12 @@ def match_application(
             and _compatible(c.application.season, season)
             and _compatible(c.application.year, year)
         ]
+        if email_role else same_company
     )
-    return result or NoMatch()
+    if requisition and any(
+        c.requisition_ids
+        and requisition not in {r.strip().lower() for r in c.requisition_ids}
+        for c in named
+    ):
+        return Ambiguous(len(named))
+    return _outcome(named) or NoMatch()

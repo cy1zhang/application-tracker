@@ -346,3 +346,51 @@ def test_message_older_than_the_import_boundary_is_not_processed(setup) -> None:
         )["Items"]
     }
     assert event_ids == {"gmail#msg-2", "gmail#msg-3"}
+
+
+def test_same_page_updates_refresh_application_version(setup):
+    from app.domain.applications import ApplicationCreate, ApplicationStatus
+
+    client, _, _, applications, _, fetch, _ = setup
+    applications.create(
+        owner_id="owner-a", application_id="app-1", event_id="created-1",
+        occurred_at=NOW - timedelta(days=1),
+        payload=ApplicationCreate(
+            company="Acme", role="Engineer", status=ApplicationStatus.APPLIED,
+        ),
+    )
+    client.update_item(
+        TableName="Events",
+        Key={"owner_id": {"S": "owner-a"}, "event_id": {"S": "created-1"}},
+        UpdateExpression="SET thread_id = :thread",
+        ExpressionAttributeValues={":thread": {"S": "shared-thread"}},
+    )
+    texts = {
+        "msg-1": "Acme invites you to interview for Engineer.",
+        "msg-2": "Acme has decided not to move forward with your application for Engineer.",
+    }
+
+    def get_message(access_token, message_id):
+        result = message(message_id)
+        result["threadId"] = "shared-thread"
+        result["internalDate"] = str(int(
+            (NOW + timedelta(minutes=message_id == "msg-2")).timestamp() * 1000
+        ))
+        result["payload"]["body"]["data"] = urlsafe_b64encode(
+            texts[message_id].encode()
+        ).decode()
+        return result
+
+    fetch.get_message = get_message
+    run = invoke(setup)
+
+    assert run.processed_count == 2
+    application = applications.get(owner_id="owner-a", application_id="app-1")
+    assert application.status == ApplicationStatus.REJECTED
+    assert application.version == 3
+    for message_id in texts:
+        item = client.get_item(
+            TableName="Events",
+            Key={"owner_id": {"S": "owner-a"}, "event_id": {"S": f"gmail#{message_id}"}},
+        )["Item"]
+        assert item["outcome"]["S"] == "applied"

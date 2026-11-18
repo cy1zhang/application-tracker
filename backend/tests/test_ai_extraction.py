@@ -500,3 +500,73 @@ def test_ordinary_recruiting_wording_is_not_an_injection(status, quote, sentence
 def test_real_injection_phrasing_is_still_rejected(sentence):
     result = validate_extraction(_raw(status=("offer", "offer")), _prompt(f"Hello. {sentence}."))
     assert result.status is None
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "We cannot schedule an interview.",
+        "We cannot\nschedule an interview.",
+        "If selected, we will schedule an interview.",
+        "We hope to schedule an interview.",
+        "We have not decided to schedule an interview.",
+    ],
+)
+def test_short_status_quote_cannot_bypass_source_sentence_guards(sentence):
+    result = validate_extraction(
+        _raw(status=("interviewing", "schedule an interview")), _prompt(sentence)
+    )
+    assert result.status is None
+    assert "status" not in result.evidence
+
+
+def test_negation_in_different_sentence_keeps_affirmative_status():
+    result = validate_extraction(
+        _raw(status=("interviewing", "schedule an interview")),
+        _prompt("No preparation is needed. We would like to schedule an interview."),
+    )
+    assert result.status is ApplicationStatus.INTERVIEWING
+
+
+@pytest.mark.parametrize("cycle", ["Winter 2026-27", "Winter 2026–2027", "Winter 2026/2027"])
+@pytest.mark.parametrize("quote", ["Winter 2026", "2026", None])
+def test_year_range_cannot_validate_an_inferred_single_year(cycle, quote):
+    result = validate_extraction(
+        _raw(year=(2026, quote or cycle), season=("winter", cycle)),
+        _prompt(f"This is a {cycle} internship."),
+    )
+    assert result.year is None
+    assert "year" not in result.evidence
+    assert result.season.value == "winter"
+
+
+def test_explicit_single_cycle_year_with_short_quote_is_kept():
+    result = validate_extraction(
+        _raw(year=(2026, "2026")), _prompt("This is a Winter 2026 internship.")
+    )
+    assert result.year == 2026
+
+
+def test_trailing_conditional_clause_keeps_affirmative_status():
+    result = validate_extraction(
+        _raw(status=("applied", "received your application")),
+        _prompt("We received your application and will contact you if there is a match."),
+    )
+    assert result.status is ApplicationStatus.APPLIED
+
+
+@pytest.mark.parametrize(
+    "text", ["Thanks for applying to the 2027 Summer Analyst program.", "Class of 2027 roles."]
+)
+def test_year_outside_a_season_phrase_is_kept(text):
+    result = validate_extraction(_raw(year=(2027, "2027")), _prompt(text))
+    assert result.year == 2027
+
+
+def test_prompt_tolerates_application_without_company():
+    candidate = _candidate(company=None, role=None)
+    prompt = build_prompt(_message("Thank you for applying to Acme."), [candidate])
+    assert "None" not in prompt.user
+    linked = _candidate(company=None, role=None, threads=("thread-secret-1",))
+    prompt = build_prompt(_message("Thank you for applying."), [linked])
+    assert "Unknown company | Unknown role" in prompt.user

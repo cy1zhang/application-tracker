@@ -311,7 +311,7 @@ def test_new_requisition_without_known_rejection_time_stays_in_review():
         candidates=[candidate(status=ApplicationStatus.REJECTED,
                               requisition_ids=["R-OLD"])],
     )
-    assert (d.action, d.reason) == ("needs_look", "status_regression")
+    assert (d.action, d.reason) == ("needs_look", "ambiguous_match")
 
 
 def test_new_requisition_without_role_stays_in_review():
@@ -322,7 +322,7 @@ def test_new_requisition_without_role_stays_in_review():
                               requisition_ids=["R-OLD"],
                               last_status_event_at=NOW - timedelta(hours=1))],
     )
-    assert (d.action, d.reason) == ("needs_look", "status_regression")
+    assert (d.action, d.reason) == ("needs_look", "ambiguous_match")
 
 
 def test_older_distinct_requisition_stays_in_review():
@@ -333,7 +333,7 @@ def test_older_distinct_requisition_stays_in_review():
                               requisition_ids=["R-OLD"],
                               last_status_event_at=NOW + timedelta(hours=1))],
     )
-    assert (d.action, d.reason) == ("needs_look", "status_regression")
+    assert (d.action, d.reason) == ("needs_look", "ambiguous_match")
 
 
 def test_would_regress_none_to_applied_is_false():
@@ -368,7 +368,7 @@ def test_thread_match_with_conflicting_cycle_creates_separate_row():
     assert (d.action, d.reason) == ("create", "ai_create")
 
 
-def test_requisition_match_with_conflicting_cycle_creates_separate_row():
+def test_requisition_match_with_conflicting_cycle_needs_look():
     c = ApplicationCandidate(
         application=candidate().application,
         requisition_ids=frozenset({"R-1"}),
@@ -378,7 +378,9 @@ def test_requisition_match_with_conflicting_cycle_creates_separate_row():
         message_ref=MessageRef("m1", None, NOW),
         candidates=[c],
     )
-    assert (d.action, d.reason) == ("create", "ai_create")
+    assert (d.action, d.reason) == ("needs_look", "cycle_conflict")
+
+    assert d.fields == {}
 
 
 def test_update_does_not_overwrite_existing_company_or_role():
@@ -467,3 +469,12 @@ def test_same_requisition_retains_match_despite_different_role_wording():
         candidates=[candidate(thread_ids=["t1"], requisition_ids=["R-1"])],
     )
     assert (d.action, d.application_id) == ("ignore", "app-1")
+
+
+def test_assessment_with_conflicting_requisition_needs_look():
+    d = decide(
+        extraction(status=ApplicationStatus.OA_RECEIVED, requisition_id="R-NEW"),
+        message_ref=MessageRef("m2", "new-thread", NOW),
+        candidates=[candidate(requisition_ids=["R-OLD"], thread_ids=["old-thread"])],
+    )
+    assert (d.action, d.fields) == ("needs_look", {})

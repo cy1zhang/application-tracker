@@ -3,6 +3,7 @@ from base64 import b64decode
 from binascii import Error as Base64Error
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from email.message import Message
 from html.parser import HTMLParser
 
 MAX_TEXT = 16_384
@@ -96,15 +97,17 @@ def parse_gmail_message(message: dict) -> ParsedGmailMessage:
             and isinstance(header.get("name"), str)
             and isinstance(header.get("value"), str)
         }
-        plain_parts: list[str] = []
-        html_parts: list[str] = []
+        plain_parts: list[tuple[str, str]] = []
+        html_parts: list[tuple[str, str]] = []
         _collect_text(payload, plain_parts, html_parts)
-        plain = next((_decode_part(value) for value in plain_parts if value), "")
+        plain = next(
+            (_decode_part(value, charset) for value, charset in plain_parts if value), ""
+        )
         if plain.strip():
             text = plain
         elif html_parts:
             parser = _VisibleHTML()
-            parser.feed(_decode_part(html_parts[0]))
+            parser.feed(_decode_part(*html_parts[0]))
             text = parser.visible_text()
         else:
             raise ValueError
@@ -130,7 +133,7 @@ def parse_gmail_message(message: dict) -> ParsedGmailMessage:
 
 
 def _collect_text(
-    root: dict, plain_parts: list[str], html_parts: list[str]
+    root: dict, plain_parts: list[tuple[str, str]], html_parts: list[tuple[str, str]]
 ) -> None:
     pending = [(root, 0)]
     seen = 0
@@ -164,7 +167,19 @@ def _collect_text(
                 value = body["data"]
                 if not isinstance(value, str) or len(value) > MAX_ENCODED_PART:
                     raise ValueError
-                (plain_parts if mime_type == "text/plain" else html_parts).append(value)
+                mime = Message()
+                for header in headers:
+                    if (
+                        isinstance(header, dict)
+                        and str(header.get("name", "")).lower() == "content-type"
+                        and isinstance(header.get("value"), str)
+                    ):
+                        mime["Content-Type"] = header["value"]
+                        break
+                charset = mime.get_content_charset() or "utf-8"
+                (plain_parts if mime_type == "text/plain" else html_parts).append(
+                    (value, charset)
+                )
         children = part.get("parts", [])
         if not isinstance(children, list):
             raise TypeError
@@ -186,7 +201,12 @@ def _strip_quoted_reply(text: str) -> str:
     return "\n".join(retained).strip()
 
 
-def _decode_part(value: str) -> str:
-    return b64decode(
+def _decode_part(value: str, charset: str) -> str:
+    data = b64decode(
         value + "=" * (-len(value) % 4), altchars=b"-_", validate=True
-    ).decode("utf-8", errors="replace")[: MAX_TEXT * 2]
+    )
+    try:
+        text = data.decode(charset)
+    except (LookupError, UnicodeError, ValueError):
+        text = data.decode("utf-8", errors="replace")
+    return text[: MAX_TEXT * 2]

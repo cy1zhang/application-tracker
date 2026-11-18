@@ -243,3 +243,20 @@ def test_roleless_internship_email_matches_only_internship_row():
     assert _match([full_time], company="Acme", role="Internship") == NoMatch()
     both = _match([intern, full_time], company="Acme", role="Internship")
     assert both == Matched(intern)
+
+
+def test_name_match_does_not_override_conflicting_requisition():
+    target = _candidate(thread_ids={"old-thread"}, requisition_ids={"R-OLD"})
+    result = _match(
+        [target], thread_id="new-thread", requisition_id="R-NEW",
+        company="Acme", role="Software Engineering Intern",
+    )
+    assert result == Ambiguous(1)
+
+
+def test_roleless_name_match_does_not_override_conflicting_requisition():
+    result = _match(
+        [_candidate(requisition_ids={"R-OLD"})],
+        requisition_id="R-NEW", company="Acme",
+    )
+    assert result == Ambiguous(1)

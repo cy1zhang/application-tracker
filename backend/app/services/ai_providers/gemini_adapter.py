@@ -18,7 +18,8 @@ BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 def _is_invalid_key(body: dict) -> bool:
     # Gemini reports a bad key as HTTP 400 INVALID_ARGUMENT with an ErrorInfo
     # detail whose reason is API_KEY_INVALID.
-    details = body.get("error", {}).get("details", [])
+    error = body.get("error")
+    details = error.get("details", []) if isinstance(error, dict) else []
     return isinstance(details, list) and any(
         isinstance(item, dict) and item.get("reason") == "API_KEY_INVALID"
         for item in details

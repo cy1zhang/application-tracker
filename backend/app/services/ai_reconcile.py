@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from app.domain.ai import ApplicationKind
 from app.domain.applications import ApplicationStatus
 from app.services.ai_extraction import ValidatedExtraction
 from app.services.email_rules import (
@@ -76,7 +77,8 @@ def reconcile_extraction(
     )
     application = matched.application
     if (
-        status not in AUTO_APPLY_STATUSES
+        extraction.kind != ApplicationKind.APPLICATION_UPDATE
+        or status not in AUTO_APPLY_STATUSES
         or rule_decision.reason not in AUTO_APPLY_REASONS
         or _status_conflict(rule_decision, extraction)
         or extraction.status_in_subject_only
