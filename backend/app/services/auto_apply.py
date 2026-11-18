@@ -82,6 +82,15 @@ def _new_requisition_for_same_role(
     ]
     if not same_role or any(not candidate.requisition_ids for candidate in same_role):
         return False
+    if any(
+        candidate.application.status == ApplicationStatus.REJECTED
+        and (
+            candidate.last_status_event_at is None
+            or message_ref.received_at <= candidate.last_status_event_at
+        )
+        for candidate in same_role
+    ):
+        return False
     same_ids = {candidate.application.application_id for candidate in same_role}
     if message_ref.thread_id and any(
         message_ref.thread_id in candidate.thread_ids
@@ -125,6 +134,10 @@ def decide(
             and extraction.requisition_id.strip().casefold()
             in {value.strip().casefold() for value in match.candidate.requisition_ids}
         )
+        if same_requisition and _cycle_conflicts(match.candidate, extraction):
+            return AutoDecision(
+                "needs_look", "cycle_conflict", current.application_id, {}
+            )
         identity_conflict = not same_requisition and any(
             have and want and normalize(have) != normalize(want)
             for have, want, normalize in (

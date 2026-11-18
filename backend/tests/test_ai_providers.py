@@ -134,7 +134,7 @@ def category(provider) -> str:
 
 COMMON_ERRORS = [
     (http_error(401), "invalid_key"),
-    (http_error(403), "invalid_key"),
+    (http_error(403), "provider_unavailable"),
     (http_error(429), "rate_limited"),
     (http_error(500), "provider_unavailable"),
     (http_error(503), "provider_unavailable"),
@@ -483,3 +483,26 @@ def test_gemini_other_400_is_unavailable(body) -> None:
 def test_gemini_blocked_or_unusable_generation_is_invalid_output(response) -> None:
     provider, _ = make("gemini", response)
     assert category(provider) == "invalid_output"
+
+
+def test_gemini_service_disabled_403_is_unavailable(caplog):
+    body = {"error": {
+        "status": "PERMISSION_DENIED",
+        "message": "SYNTHETIC-PRIVATE-RESPONSE",
+        "details": [{"reason": "SERVICE_DISABLED"}],
+    }}
+    provider, _ = make("gemini", http_error(403, body))
+    assert category(provider) == "provider_unavailable"
+    assert "SYNTHETIC-PRIVATE-RESPONSE" not in caplog.text
+
+
+@pytest.mark.parametrize("name", ADAPTERS)
+def test_unexplained_403_does_not_invalidate_key(name):
+    provider, _ = make(name, http_error(403))
+    assert category(provider) == "provider_unavailable"
+
+
+def test_gemini_explicit_invalid_key_403_is_invalid_key():
+    body = {"error": {"details": [{"reason": "API_KEY_INVALID"}]}}
+    provider, _ = make("gemini", http_error(403, body))
+    assert category(provider) == "invalid_key"

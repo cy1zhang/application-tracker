@@ -80,16 +80,23 @@ def _status_category(
     error: HTTPError, is_invalid_key_400: Callable[[dict], bool] | None
 ) -> str:
     code = error.code
-    if code in (401, 403):
+    if code == 401:
         return "invalid_key"
     if code == 429:
         return "rate_limited"
-    if code == 400 and is_invalid_key_400 is not None:
+    if code == 403 or (code == 400 and is_invalid_key_400 is not None):
         # The body is read only to classify it and is discarded.
         try:
             body = json.loads(error.read(MAX_RESPONSE_BYTES))
-            if isinstance(body, dict) and is_invalid_key_400(body):
-                return "invalid_key"
+            if isinstance(body, dict):
+                if is_invalid_key_400 is not None and is_invalid_key_400(body):
+                    return "invalid_key"
+                detail = body.get("error")
+                if code == 403 and isinstance(detail, dict) and (
+                    detail.get("code") == "invalid_api_key"
+                    or detail.get("type") == "authentication_error"
+                ):
+                    return "invalid_key"
         except (OSError, ValueError, http.client.HTTPException):
             pass
     return "provider_unavailable"

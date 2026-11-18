@@ -117,7 +117,8 @@ def test_proposal_only_reason_stores_ai_proposal_review(env) -> None:
     assert item["rule_reason"] == "nonaffirmative_event"
     assert item["application_id"] == "app-1"
     assert item["proposed_status"] == "interviewing"
-    assert item["ai_proposal"]["status"] == "interviewing"
+    assert "status" not in item["ai_proposal"]
+    assert "status" not in item["ai_proposal"]["evidence"]
 
 
 def test_rule_only_items_are_unchanged_in_shape(env) -> None:

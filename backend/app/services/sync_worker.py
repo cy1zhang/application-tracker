@@ -78,6 +78,8 @@ def process_sync_page(
         )
         if outcome.outcome == "retryable":
             raise RetryableSyncOutcome
+        if outcome.outcome == "applied":
+            candidates = load_candidates(owner_id, applications)
         processed += 1
 
     if end < len(page.message_ids):

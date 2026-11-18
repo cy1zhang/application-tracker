@@ -207,3 +207,23 @@ def test_oversized_text_is_capped_before_classification() -> None:
     message = _message(_part("x" * 20_000))
 
     assert len(parse_gmail_message(message).text) == 16_384
+
+
+@pytest.mark.parametrize("mime_type", ["text/plain", "text/html"])
+def test_each_mime_part_uses_its_declared_charset(mime_type):
+    text = "Nestlé invites you to interview."
+    body = f"<p>{text}</p>" if mime_type == "text/html" else text
+    part = {
+        "mimeType": mime_type,
+        "headers": [{"name": "cOnTeNt-TyPe", "value": f'{mime_type}; charset="ISO-8859-1"'}],
+        "body": {"data": urlsafe_b64encode(body.encode("iso-8859-1")).decode()},
+    }
+    message = _message({"mimeType": "multipart/mixed", "parts": [part]})
+    assert parse_gmail_message(message).text == text
+
+
+@pytest.mark.parametrize("charset", ["unknown-charset", "base64_codec", "utf-16"])
+def test_invalid_charset_falls_back_to_utf8(charset):
+    part = _part("Nestlé invites you to interview.")
+    part["headers"] = [{"name": "Content-Type", "value": f'text/plain; charset="{charset}"'}]
+    assert parse_gmail_message(_message(part)).text == "Nestlé invites you to interview."

@@ -572,3 +572,27 @@ def test_single_year_cycle_before_punctuation_is_still_extracted() -> None:
 
     assert decision.season == Season.SUMMER
     assert decision.year == 2026
+
+
+def test_ordinary_words_are_not_requisition_ids():
+    decision = classify_message(
+        _message(
+            "Please review the requirements. Your request was received. "
+            "We have decided not to move forward with your application for "
+            "Software Engineer Intern at Acme."
+        ),
+        [_candidate()],
+    )
+    assert decision.reason != "conflicting_requisitions"
+    assert decision.requisition_id is None
+
+
+def test_thank_you_for_applying_is_not_a_second_role():
+    decision = classify_message(
+        _message(
+            "Thank you for applying. Thank you for your interest in Acme. "
+            "We would like to schedule an interview for Software Engineer Intern."
+        ),
+        [_candidate()],
+    )
+    assert decision.reason != "conflicting_roles"

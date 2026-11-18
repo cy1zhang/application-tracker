@@ -62,14 +62,21 @@ _CYCLE = re.compile(
     r"\b(summer|fall|spring|winter)\s+(20\d{2})\b(?!\s?[-–/]\s?\d{2,4})",
     re.IGNORECASE,
 )
+# "req"/"requisition" must be whole words and the ID must contain a digit, so
+# "requirements" or "Requisition for the role" do not yield an ID.
 _REQUISITION = re.compile(
-    r"\b(?:req(?:uisition)?\s*(?:id|#)?|job\s*id)\s*[:#-]?\s*"
-    r"([a-z0-9][a-z0-9-]{2,})\b",
+    r"\b(?:req(?:uisition)?\b\s*(?:id|#)?|job\s*id)\s*[:#-]?\s*"
+    r"((?=[a-z0-9-]*\d)[a-z0-9][a-z0-9-]{2,})\b",
     re.IGNORECASE,
+)
+# Stock courtesy phrases after "for" are not role names.
+_NOT_ROLE = (
+    r"(?!(?:applying|your\s+(?:interest|application|time|patience|consideration)"
+    r"|the\s+opportunity|taking|submitting|considering)\b)"
 )
 _ROLE = (
     re.compile(
-        r"\bfor\s+(?P<role>[a-z0-9 /+&-]{3,80}?)"
+        rf"\bfor\s+{_NOT_ROLE}(?P<role>[a-z0-9 /+&-]{{3,80}}?)"
         r"(?=\s+(?:at|with|in\s+(?:summer|fall|spring|winter)\b)|[.,;!?]|$)",
         re.IGNORECASE,
     ),

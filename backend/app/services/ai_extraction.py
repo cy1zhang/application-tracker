@@ -116,9 +116,12 @@ def build_prompt(
         linked = message.thread_id in candidate.thread_ids or any(
             req.lower() in haystack for req in candidate.requisition_ids
         )
-        if not linked and app.company.lower() not in haystack:
+        # Company may be cleared by the owner; such rows are listed only when linked.
+        if not linked and (not app.company or app.company.lower() not in haystack):
             continue
-        line = _normalize(f"{app.company} | {app.role}")[:MAX_CANDIDATE_LINE]
+        line = _normalize(
+            f"{app.company or 'Unknown company'} | {app.role or 'Unknown role'}"
+        )[:MAX_CANDIDATE_LINE]
         lines.append(f"- {clean(line)}")
         if len(lines) == MAX_CANDIDATES:
             break
@@ -158,7 +161,11 @@ def validate_extraction(raw: object, prompt_input: PromptInput) -> ValidatedExtr
             continue
         if not _supports(field, value, quote):
             continue
-        if field == "status" and _in_instruction(quote, found, prompt_input.sections):
+        if field == "year" and not _single_year(value, quote, found, sections):
+            continue
+        if field == "status" and _unsafe_status_context(
+            value, quote, found, prompt_input.sections
+        ):
             continue
         kept[field] = value
         quotes[field] = quote
@@ -178,17 +185,57 @@ def validate_extraction(raw: object, prompt_input: PromptInput) -> ValidatedExtr
     )
 
 
-def _in_instruction(
-    quote: str, found: set[str], sections: tuple[tuple[str, str], ...]
+def _unsafe_status_context(
+    status: ApplicationStatus,
+    quote: str,
+    found: set[str],
+    sections: tuple[tuple[str, str], ...],
 ) -> bool:
-    """True when the sentence holding the quote contains meta-instruction language."""
+    """Check the source sentence so a short quote cannot hide unsafe context.
+
+    Hedges and negations are checked from the sentence start through the end of
+    the quote, so a trailing clause ("... and will contact you if there is a
+    match") does not discard an affirmative status. Lines are joined first
+    because plain-text email is often hard-wrapped mid-sentence.
+    """
     for name, text in sections:
         if name not in found:
             continue
-        sentences = (_normalize(part) for part in re.split(r"[.!?;\n]", text))
+        sentences = (part.strip() for part in re.split(r"[.!?;]", _normalize(text)))
         containing = [part for part in sentences if quote in part]
         if any(_INJECTION.search(part) for part in containing or [quote]):
             return True
+        if any(
+            not _supports("status", status, part[: part.index(quote) + len(quote)])
+            for part in containing
+        ):
+            return True
+    return False
+
+
+_RANGE_AFTER = re.compile(r"\s?[-–/]\s?\d{2,4}")
+_RANGE_BEFORE = re.compile(r"\d{2,4}\s?[-–/]\s?$")
+
+
+def _single_year(
+    year: int, quote: str, found: set[str], sections: dict[str, str]
+) -> bool:
+    """True when the quoted year appears in the source as a single year.
+
+    "Winter 2026-27" names no single year, so neither 2026 nor 2027 is kept,
+    while "2027 Summer Analyst" or "Class of 2027" keep the year.
+    """
+    token = re.compile(rf"(?<!\d){year}(?!\d)")
+    for name in found:
+        text = sections[name]
+        for occurrence in re.finditer(re.escape(quote), text):
+            for hit in token.finditer(occurrence.group(0)):
+                start = occurrence.start() + hit.start()
+                end = occurrence.start() + hit.end()
+                if not _RANGE_AFTER.match(text, end) and not _RANGE_BEFORE.search(
+                    text[max(0, start - 8):start]
+                ):
+                    return True
     return False
 
 
