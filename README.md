@@ -6,6 +6,7 @@ deterministic email processing, and manual review for uncertain matches.
 See [local development](docs/DEVELOPMENT.md) for setup and checks, and the
 [current handoff](HANDOFF.md) for branch state and recorded verification.
 
-Automatic tracking still queues ambiguous mail for the removed local worker;
-unattended cloud classification is pending. Live AI provider calls with the
-owner's keys remain unverified.
+Automatic tracking queues the mail its rules cannot apply, and the owner's
+configured hosted AI provider drains that queue within the daily limit of 50
+requests. This is verified offline only, with fake providers; live AI provider
+calls with the owner's keys remain unverified.

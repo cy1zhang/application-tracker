@@ -94,9 +94,16 @@ Manual corrections record a per-field correction timestamp and provenance rather
 
 ## Automatic tracking (auto-apply)
 
-The AI queue currently depends on the local worker. That worker was removed
-from the owner's machine, so ambiguous mail remains queued; unattended cloud
-classification is pending (see `HANDOFF.md`).
+Messages the rules cannot apply are queued (`pending_ai`). The sync worker
+drains the queue with the owner's configured hosted provider
+(`backend/app/services/ai_queue_drain.py`): oldest first, at most five provider
+calls per job, each reserved against the shared daily limit (50) before it is
+made. A drain starts when a sync run completes, after AI or automatic tracking
+is enabled in Settings, and from the 15-minute recovery pass; a per-owner lease
+stops two drains paying for the same message. Invalid output is retried at most
+three times before the message goes to review. `GET /ai-queue/status` reports
+the waiting count. This is verified offline only, with fake providers (see
+`HANDOFF.md`).
 
 A per-owner mode `auto_apply_mode` (`off` | `plan` | `on`, default `off`) is stored on the Users item; `PUT /settings/auto-apply` accepts only `off` or `plan`, and `on` is reached only through plan approval. When `off`, behavior is unchanged. Messages that rules cannot resolve go to an AI queue; the AI output is validated, then collected into a dry-run plan that the owner approves once. Apply creates or updates applications through the normal audited repository transactions with origin `ai`, and every applied change can be undone. Full design: `docs/superpowers/specs/2026-10-24-auto-apply-sheet-design.md`.
 

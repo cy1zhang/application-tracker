@@ -177,8 +177,8 @@ with stub providers: `uv run pytest tests/test_ai_*.py tests/test_settings_api.p
 
 The **Analyze with Ollama** browser control was removed from the current UI.
 Its former browser setup instructions no longer apply. The separate local
-worker was also removed from the owner's machine; ambiguous mail remains
-queued (see `../HANDOFF.md`).
+worker was also removed from the owner's machine; the sync worker now drains
+the queue with the configured hosted provider (see `../HANDOFF.md`).
 
 ### Model-ID parameters
 

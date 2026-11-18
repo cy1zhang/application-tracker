@@ -21,10 +21,12 @@ provider calls with the owner's keys remain unverified.
 The Ollama browser panel and Settings danger zone were removed. Application
 row actions still include history, merge, and **Delete row**; recovery for an
 account deletion already in progress remains functional. Automatic mode is
-`on` in the recorded development snapshot, but ambiguous mail queues for the
-removed local worker. Unattended cloud classification is pending; this is not
-fully automatic tracking. Owner-run account deletion and revocation checks
-and measured real-inbox quality remain pending (`docs/VERIFICATION.md`).
+`on` in the recorded development snapshot. On `claude/fable-review` (not yet
+deployed), the configured hosted provider drains the queued mail within the
+daily limit; this is verified offline only with fake providers, so do not call
+it fully automatic tracking until a live run is recorded. Owner-run account
+deletion and revocation checks and measured real-inbox quality remain pending
+(`docs/VERIFICATION.md`).
 
 Key docs: `HANDOFF.md` (current snapshot and verification boundaries),
 `docs/PRD.md` (product behavior), `docs/TECHNICAL_DESIGN.md` (target architecture),

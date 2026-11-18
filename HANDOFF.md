@@ -1,5 +1,9 @@
 # Handoff: tracker refresh
 
+## November 17, 2026 — review branch `claude/fable-review` (not deployed)
+
+- The automatic-tracking AI queue is now drained in the cloud by the owner's configured hosted provider within the daily limit of 50 requests (`backend/app/services/ai_queue_drain.py`). This supersedes the November 12 note that ambiguous mail waits for the removed local worker, **for this branch only**: the development deployment still has the old behavior until the owner deploys. Verified offline only, with fake providers; no live provider call has been made.
+
 ## November 11, 2026 — current state
 
 - Working branch: `codex/tracker-refresh` in the managed tracker-refresh worktree. Main remains unmerged. UI commit `8911316`; matching fix `11f42bb`.
