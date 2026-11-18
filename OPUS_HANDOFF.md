@@ -1,74 +1,68 @@
-# Handoff: finish the full review and fix pass
+# Handoff: finish the review and fix pass (unattended agent on asus)
 
-Written 2026-11-17 by Claude (Fable), who ran out of usage mid-pass. You (Opus) are taking over as driver. Read this file, then `docs/superpowers/plans/2026-11-16-fable-review.md` (numbered findings and rulings), then `AGENTS.md`.
+Updated 2026-11-17 by Claude (Opus) on the owner's Mac. The next driver is a Claude Code agent running headless in WSL on the asus machine, in `~/projects/application-tracker`, while the owner's Mac is off. Read this file, then `docs/superpowers/plans/2026-11-16-fable-review.md` (numbered findings and rulings), then `AGENTS.md`.
 
 ## What the owner asked for
 
-A full review of code, UI and flow, with Codex (`codex exec`) used as reviewer and implementer, and the driver reviewing everything Codex produces because Codex misses things. Owner decisions:
+A full review and fix pass on code, UI and flow. Decisions already made by the owner:
 
-- Scope: bugs, UX problems, cleanup. Polish the current UI; no redesign. No new features except the one below.
-- Local verification only. Do not deploy. Do not merge to `main`.
-- Codex may write code in worktrees. The read-only-reviewer and one-editor rules were removed from `AGENTS.md` at the owner's request.
-- **Wire the automatic-tracking AI queue to the hosted BYOK provider** (owner wants the free Gemini tier, about 50 calls a day, which matches `AI_DAILY_LIMIT = 50`). The owner believed this already worked. It does not: see "Not started" below.
+- Scope: bugs, UX problems, cleanup. Polish the current UI, no redesign. No new features except the cloud queue drain below.
+- **Do not deploy, do not touch AWS, do not merge to `main`, do not push to GitHub.** Commit on `claude/fable-review` only. The owner reviews and merges.
+- **Connect the automatic-tracking AI queue to the hosted BYOK provider.** The owner wants the free Gemini tier, about 50 calls a day, which matches `AI_DAILY_LIMIT = 50`. The owner believed this already worked; it does not (see below).
 
-## Where everything is
+## Current state (all on `claude/fable-review`, head `e67604d` or later)
 
-Main checkout is on `claude/fable-review`, branched from `codex/tracker-refresh` (`53b7af4`, 7 commits ahead of `main`, the deployed state). Fix work is in four worktrees under `.worktrees/` (ignored through `.git/info/exclude`). Nothing has been merged into `claude/fable-review` yet.
+Done, reviewed and merged (merge commits `7458bc8`, `b5dc7f6`, `604415d`, `e67604d`):
 
-| Worktree / branch | State | What to do |
-|---|---|---|
-| `.worktrees/infra-docs` / `fable/infra-docs` | **Done.** Reviewed, committed `ce9cb2c`. SAM lint, 14 deploy tests, infra tests pass. | Merge. Docs sentences about the "removed local worker" must be updated once the cloud drain exists. |
-| `.worktrees/backend` / `fable/backend` | **Reviewed, committed `a307e1d`.** Diff is small and correct. Ruff clean. A full pytest run exited 0 but I did not capture its summary line. | Rerun `uv run pytest -q` once, then merge. |
-| `.worktrees/pipeline` / `fable/pipeline` | **Committed as `wip(pipeline)` `7f4a636`, review found two problems (below).** Codex reports 1,307 passed plus 17 sandbox-only failures. | Fix the two problems, add my three own fixes, rerun suite and `evaluation.run --check`, recommit with a real message. |
-| `.worktrees/frontend` / `fable/frontend` | `wip(fe1)` cleanup and `wip(fe2)` state fixes committed. `fe3` (accessibility and polish) finished after I stopped and is committed as `wip(fe3)`; its report is `fe3.report.md`. I have not reviewed it. | Review all three, apply the fixes below, verify in the browser, squash into real commits. |
+- `fable/infra-docs`: adds a Lambda error alarm for the API, runs `npm audit` in its own CI job, enforces the Node pin with `frontend/.npmrc`, and refreshes the docs.
+- `fable/backend`: fences plan writes during account deletion, blocks undo across merges, removes resolved backfilled reviews from the AI queue, and bounds the deletion scans by their deadline.
+- `fable/pipeline`: fixes requisition and cycle conflicts in matching, checks AI status evidence against its sentence prefix, keeps years unless they are part of a range, requires the `application_update` kind before reconciling, decodes MIME charsets, treats only real credential errors as an invalid key, and refreshes sync-page candidates. It also fixes the `build_prompt` crash on applications without a company, requisition IDs captured from words like "requirements", and stock phrases ("for applying") being read as roles.
+- `fable/frontend`: removes dead code; fixes review edit snapshots, inline save state, the 200-character limit and per-row save ordering; rebases the draft after a 409; refreshes data after sync; makes the plan banner poll and retry; refreshes and retries AI changes; shows a loading state for reviews. It also fixes key-status wording, accessible names, the drawer as a modal dialog, Escape on AI popovers, the phone layout (Status visible, Cycle hidden, words not split), naming, the Activity count, the Settings heading and explanation, a "Turn off automatic tracking" control, the Gmail status error and date formatting. The browser was checked on the Mac at 1440px and 375px.
 
-Review inputs and Codex reports are saved in `docs/superpowers/reviews-2026-11-16/`: `*.out.md` are the five read-only reviews, `*.txt` are the briefs I gave Codex, `*.report.md` are Codex's own reports. `drain.txt` is the ready-to-send brief for the cloud queue work. Decide before merging to `main` whether to keep that folder in Git.
+Verified on asus at `e67604d`: ruff clean; backend 1,344 passed (one existing asyncio warning); `evaluation.run --check` exit 0; frontend 229 passed; lint, typecheck and build clean. `python3 scripts/test_deploy.py -q` passed on the Mac (14 tests) but **hangs in WSL**; do not block on it. SAM CLI is not installed in WSL.
 
-## Required changes to Codex's work (from my review)
+The `fable/*` branches are fully merged and can be deleted after the owner agrees.
 
-Pipeline branch (`backend/app/services/ai_extraction.py`):
+## Your tasks, in order
 
-1. **Status guard is now too strict.** `_unsafe_status_context` applies the hedge and negation checks to the whole sentence and collapses newlines before splitting, so "We received your application and will contact you if there is a match" loses its Applied status. An earlier over-strict validator cut recall to about 9% (see `HANDOFF.md`). Change it to check only the text from the sentence start through the end of the quote (the same idea as `_is_hypothetical` in `email_rules.py`), and split on `[.!?;\n]` of the raw text as the original code did. The new tests `test_short_status_quote_cannot_bypass_source_sentence_guards` and `test_negation_in_different_sentence_keeps_affirmative_status` must still pass; add one for a trailing "if" clause keeping the status.
-2. **Year check is now too strict.** It accepts a year only inside a `Season YYYY` match, so "2027 Summer Analyst" and "Class of 2027" lose the year. Replace it with: reject only when the quoted year is part of a range in the source (followed by `-`, `–` or `/` and 2-4 digits, or the tail of such a range).
-3. Note, not a blocker: `sync_worker.py` now reloads all candidates after every applied message (one history query per application). Acceptable at about 400 applications; listed with the scale follow-ups.
+### 1. Cloud drain of the AI queue (the main remaining item)
 
-Frontend branch:
+With automatic tracking `on` or `plan`, `backend/app/services/email_processing.py:71` records every message the rules cannot apply as `pending_ai`. Only the removed local Ollama worker read that queue, so those emails reach neither Applications nor Needs a look. The full design is in `docs/superpowers/reviews-2026-11-16/drain.txt`. In short:
 
-4. `sheet/EditableCell.tsx`: after a 409 the editor now stays open, but `original.current` keeps the stale snapshot, so every retry conflicts again. When the `application` prop changes while the editor is open after a conflict, rebase `original.current` to it so pressing Enter again saves the edit against the latest version.
-5. Errors now show both in the cell and in the sheet banner (`onSaveError`). Pick one while the editor is open.
-6. Delete `frontend/src/cleanup.test.ts` (asserts files do not exist; brittle).
-7. Not yet reviewed by me: the `PlanBanner`, `GmailConnection`, `Sheet`, `App` parts of `fe2`, and all of `fe3`. Review the diff, then check in the browser at 1440px and 375px: inline edit width, cycle editor, Status visible on phone, New application form, Activity count, Settings heading and the new "Turn off automatic tracking" control, drawer as dialog, AI popover Escape.
+- New `backend/app/services/ai_queue_drain.py`. Per queued message (oldest first, small page), it reserves one request against the daily budget, calls `AiQueueService.prepare` to get the prompt, calls the hosted provider, then calls `AiQueueService.submit`. Submit already validates evidence, saves the plan, executes it when the mode is `on`, and sends a message to review after three invalid outputs.
+- The existing `reserve_request` is bound to a sync run. Add the smallest variant that keeps the AI-ready, settings-version, deletion-state and daily-limit conditions without the sync-run guard. Do not weaken the existing one.
+- Stop the drain on: budget exhausted, invalid key (also mark it), rate limit or provider unavailable, settings changed, Gmail connection problems, or auto-apply off. Skip to the next message on: invalid output, or the message being unavailable, stale or not found.
+- New SQS job mode `ai_drain`, handled next to `apply_plan` in `sync_handler.py`. Trigger it when a sync run completes, from the recovery pass in `sync_dispatch.py`, and best-effort after `PUT /settings/ai` (enabled) and `PUT /settings/auto-apply`. Re-enqueue only when the page made progress and items remain.
+- Add `GET /ai-queue/status` returning waiting count, requests today, daily limit and provider readiness. Add one line of UI near the Activity/Settings controls showing how many emails are waiting and why (no key, or daily limit reached).
+- Check `infra/template.yaml`: the API function needs `sqs:SendMessage` and `SYNC_QUEUE_URL` (probably already present).
+- Never log email content, prompts, model output or keys. Cover with tests (moto plus a fake provider, synthetic data only): budget exhaustion, invalid key, `plan` versus `on`, mode `off` and no provider, a second owner left untouched, deletion state, the re-enqueue rule, handler dispatch and the status endpoint.
+- Update the "removed local worker" sentences in `README.md`, `AGENTS.md`, `HANDOFF.md` and `docs/TECHNICAL_DESIGN.md`: the queue is drained by the configured hosted provider within the daily limit, **verified offline only with fake providers**.
 
-Codex's tests: my brief forced a regression test per item, which produced some doc-wording and file-absence tests. I removed those on the infra branch; do the same wherever they appear.
+You may implement it yourself or hand it to Codex and review the diff closely (budget reservation, deletion fencing, cross-owner isolation, logging). Codex on asus is logged in at `~/.codex/packages/app-server-daemon/releases/0.167.0-x86_64-unknown-linux-musl/bin/codex` (not on PATH). Pass `</dev/null` and prefix the prompt with "YOUR TASK, to perform now without asking questions:". Commit in small steps with conventional prefixes.
 
-## My own findings, verified, not yet fixed
+### 2. Whole-branch review
 
-All reproduced with a Python one-liner; fix on the pipeline branch with tests.
+Run a read-only Codex review of the branch against the deployed base: `<codex> exec review -c sandbox_mode='"read-only"' --base codex/tracker-refresh </dev/null`. Triage every finding: fix it, or record a ruling in the plan file.
 
-- **`build_prompt` crashes when any application has a null company** (`ai_extraction.py`, `app.company.lower()`), raising `AttributeError`. `Application.company` is nullable and the grid lets users clear Company, so one such row breaks AI extraction for the whole account. Skip candidates without a company unless linked by thread or requisition, and do not print `None | None` lines.
-- **Requisition regex captures ordinary words** (`email_rules.py` `_REQUISITION`): "requirements" gives `uirements`, "request" gives `uest`, "Requisition for" gives `for`. Two such words in one email produce a false `conflicting_requisitions` review. Require a word boundary after `req`/`requisition` and at least one digit in the captured ID.
-- **"Thank you for applying." yields a role named `applying`** (`_ROLE` first pattern), and "Thank you for your interest in Acme." yields `your interest in acme`, producing false `conflicting_roles` reviews. Exclude these stock phrases.
-- UX: the grid's Status select saves only on blur or Enter. Consider committing on change.
+### 3. Finish
 
-## Not started
+- Run the full check set in "Commands" below.
+- Update the plan file's status, `HANDOFF.md` (current-state section) and this file with what was done and what is still unverified.
+- Leave a clean, committed tree on `claude/fable-review`. Stop there; the owner decides on pushing, merging and deploying.
 
-**Cloud drain of the AI queue (plan item 1, the top finding).** With automatic tracking `on` or `plan`, `email_processing.py:71` records every message the rules cannot apply as `pending_ai`. Only the removed local Ollama worker read that queue, so those emails reach neither Applications nor Needs a look. The design is in `docs/superpowers/reviews-2026-11-16/drain.txt`: a new `ai_queue_drain.py` that, per queued message, reserves one request against the daily budget, calls `AiQueueService.prepare`, the hosted provider, then `AiQueueService.submit`; an `ai_drain` SQS job handled in `sync_handler.py`; triggers on sync completion, daily recovery, and settings changes; a `GET /ai-queue/status` endpoint. Send that brief to Codex after the backend and pipeline branches are merged together (both touch `dynamodb_email.py`), then review it closely: budget reservation, deletion fencing, cross-owner isolation, and no email content in logs. It can only be tested offline with fake providers; say so in the docs. Afterwards add a small UI line showing how many emails are waiting and why (no key, or daily limit reached), using the status endpoint.
+## Commands in WSL on asus
 
-## Finishing steps
+```bash
+export PATH="$HOME/.local/bin:$PATH"; . ~/.nvm/nvm.sh   # uv and Node 22.23.3
+cd ~/projects/application-tracker/backend
+uv run ruff check . && uv run pytest -q && uv run python -m evaluation.run --check
+cd ../frontend && npm test && npm run lint && npm run typecheck && npm run build
+```
 
-1. Fix and commit pipeline and frontend branches as above.
-2. Merge `fable/infra-docs`, `fable/backend`, `fable/pipeline`, `fable/frontend` into `claude/fable-review` (expect small conflicts only in docs).
-3. Run the cloud-drain task, review, commit.
-4. Full check set from `AGENTS.md`. Frontend needs Node 22.23.3; this machine defaults to Node 23, which crashes in `undici`. I used `PATH=/Users/alexz/.npm/_npx/d18f28baf1132559/node_modules/.bin:$PATH` (from `npx -y -p node@22.23.3`). Baseline before changes: backend 1,289 passed, frontend 233 passed.
-5. Ask Codex for a read-only review of the whole branch: `codex exec review -c sandbox_mode='"read-only"' --base codex/tracker-refresh </dev/null`.
-6. Update the plan file with final status, update `HANDOFF.md`, remove the worktrees, and ask the owner before merging to `main` or deploying.
-
-## Practical notes
-
-- Running Codex as a writer: `.worktrees/` plus the script pattern in my scratchpad was `codex exec -s workspace-write -c model_reasoning_effort='"high"' -o <report> "<brief>" </dev/null`, run from inside the worktree. Codex's sandbox cannot commit (git metadata is outside the worktree), cannot use `uv` (no network), and cannot bind local ports, so 17 tests in `test_answer_key_score.py` and `test_local_tools_auth.py` fail only inside it. Tell it to use `.venv/bin/python -m pytest` and `.venv/bin/ruff`. Prefix the prompt with "YOUR TASK, to perform now without asking questions:"; one run without it answered with a question instead of working.
-- Local app: `docker compose up -d dynamodb`; the owner's `.env` is stale (missing `USERS_TABLE`, `SYNC_RUNS_TABLE`, `OAUTH_STATES_TABLE`) and I did not touch it, so run the backend with `--env-file ../.env.example`. `.claude/launch.json` (ignored) has `backend` and `frontend` preview configs. DynamoDB Local holds 42 synthetic applications I seeded.
-- The backend `.venv` in the main checkout was rebuilt (`uv venv --clear`) because its scripts pointed at an old path.
+No Docker in WSL, so the local app (DynamoDB Local) cannot run here and browser checks are not possible. Say so in your notes for any UI change, and keep UI changes small and covered by tests.
 
 ## Reported to the owner, not to be changed without asking
 
-Listed at the bottom of the plan file: scale of queue/plan/history reads, sync recovery bypassing the DLQ, discarded identity links on "no change", half-retired Hugging Face, `backend/local_tools`, `npm audit` moderate findings, unreachable account-deletion start control.
+Listed at the bottom of the plan file: scale of queue/plan/history reads, sync recovery bypassing the DLQ, discarded identity links on "no change", half-retired Hugging Face, `backend/local_tools`, `npm audit` moderate findings, unreachable account-deletion start control. Also: the grid's Status select saves only on blur or Enter.
+
+Review inputs and Codex reports are in `docs/superpowers/reviews-2026-11-16/`. The owner should decide before merging to `main` whether that folder stays in Git.
