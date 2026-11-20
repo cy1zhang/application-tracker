@@ -1,6 +1,13 @@
 # Handoff: tracker refresh
 
-## November 17, 2026 — review branch `claude/fable-review` (not deployed)
+## November 20, 2026 — `claude/fable-review` deployed to development
+
+- Deployed `a19c9de` with `./scripts/deploy.sh` on the owner's request. CloudFormation `app-tracker-dev` `UPDATE_COMPLETE` at 15:48 UTC; all four Lambda packages (API, sync worker, dispatcher, account deletion) verified to contain `ai_queue_drain.py`. API health `ok`; `/ai-queue/status` without a token returns 401. Hosted app serves the verified build (`index-C9aPzKaH.js`, `index-C8Vr4Xtr.css`). SAM lint and 14 deploy tests passed on the Mac before deploying.
+- Model IDs unchanged: Gemini `gemini-3.5-flash-lite`, OpenAI and Anthropic set, Hugging Face blank. Alarm email is off (`ALARM_NOTIFICATIONS` unset in `.env.deploy`).
+- Not yet verified live: no Gemini key is saved, so no drain has run and no provider call has been made. Next: the owner saves the Gemini key in Settings with AI enabled; a drain starts immediately and the recovery pass retries every 15 minutes. Confirm the "waiting for AI analysis" count falls and entries appear under AI changes.
+- `main` is unchanged and nothing is pushed to GitHub.
+
+## November 17, 2026 — review branch `claude/fable-review`
 
 - The automatic-tracking AI queue is now drained in the cloud by the owner's configured hosted provider within the daily limit of 50 requests (`backend/app/services/ai_queue_drain.py`). This supersedes the November 12 note that ambiguous mail waits for the removed local worker, **for this branch only**: the development deployment still has the old behavior until the owner deploys. Verified offline only, with fake providers; no live provider call has been made.
 - Drain triggers: a completed sync run, `PUT /settings/ai` with AI enabled, `PUT /settings/auto-apply` with `plan`, and the 15-minute recovery pass. Each job makes at most five provider calls and re-enqueues itself only after a full page that made progress. A per-owner lease prevents paying twice for one message. Results are discarded if the AI settings or the Gmail connection changed during the call. `GET /ai-queue/status` drives one line under the sheet toolbar ("N emails are waiting for AI analysis: …"). No template change was needed.

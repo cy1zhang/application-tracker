@@ -107,3 +107,9 @@ All findings above are fixed or carry a ruling; the cloud drain is implemented. 
 - Not run: `sam validate --lint` (SAM CLI is not installed in WSL; `infra/template.yaml` is unchanged in this pass); browser checks (no Docker, so no local DynamoDB).
 
 Still unverified: no live provider call has been made, the drain has not run in AWS, and nothing was deployed, pushed or merged. The owner decides on pushing, merging to `main` and deploying.
+
+## Development deployment (2026-11-20)
+
+- [x] Owner approved deploying to development. Deployed `a19c9de`; stack `UPDATE_COMPLETE`, all four Lambda packages contain the drain, API health `ok`, unauthenticated status route 401, hosted assets match the build. Alarm email off because `ALARM_NOTIFICATIONS` is unset in `.env.deploy` (the script always passes it).
+- [ ] Live drain with the owner's Gemini key (waits on the owner saving the key).
+
