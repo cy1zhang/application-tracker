@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>C · Inspector — Grouped table</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F5F2EC}
+a{color:#1F5C55;text-underline-offset:2px}a:hover{color:#123C38}
+button{font:inherit;color:inherit;cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+.serif{font-family:'Newsreader',Georgia,serif}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+.tr{display:grid;grid-template-columns:176px minmax(220px,1fr) 176px 60px 52px 56px;column-gap:14px;align-items:center;height:36px;padding:0 20px;border-bottom:1px solid #ECE7DF;font-size:13px;cursor:pointer}
+.tr:hover{background:#FAF8F4}
+.td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:10px;font-size:12px;font-weight:500;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border:1px solid #DCD5CA;border-radius:15px;background:#fff;font-size:13px;color:#2A2722}
+.pg{display:inline-block;margin-left:6px;padding:0 4px;height:15px;line-height:15px;border-radius:3px;background:#E3EEEA;color:#174A44;font:500 9.5px 'IBM Plex Mono',monospace;vertical-align:1px}
+.btn{height:30px;padding:0 12px;border-radius:6px;border:1px solid #D6CFC3;background:#fff;font-size:13px;font-weight:500;color:#1F1D1A}
+.ghost{background:none;border:0;padding:0}
+.lbl{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#5F5A52;font-weight:500;margin-bottom:5px}
+.field{width:100%;box-sizing:border-box;min-height:32px;border:1px solid #DCD5CA;border-radius:6px;background:#fff;padding:6px 10px;font:inherit;font-size:13px;color:#1F1D1A;text-align:left}
+.set{height:20px;padding:0 7px;border:1px dashed #8E867A;border-radius:4px;background:#fff;font-size:11.5px;font-weight:500;color:#1F5C55}
+</style>
+</helmet>
+<div style="width:100%;min-height:1720px;font-family:'IBM Plex Sans',system-ui,sans-serif;color:#1F1D1A;background:#F5F2EC">
+
+  <header style="display:flex;flex-wrap:wrap;align-items:center;gap:20px;padding:0 24px;min-height:56px;background:#FFFFFF;border-bottom:1px solid #E4DED4">
+    <div class="serif" style="font-size:20px;font-weight:600;letter-spacing:-.01em">Application Tracker</div>
+    <nav aria-label="Primary" style="display:flex;gap:4px;font-size:13.5px">
+      <a href="#" aria-current="page" style="padding:18px 10px 16px;color:#1F1D1A;text-decoration:none;font-weight:600;border-bottom:2px solid #1F1D1A">Applications</a>
+      <a href="#" style="padding:18px 10px;color:#3D3A35;text-decoration:none;display:flex;align-items:center;gap:7px">Needs you <span class="num" style="background:#1F5C55;color:#fff;border-radius:9px;padding:0 7px;font-size:11.5px;font-weight:600;line-height:18px">6</span></a>
+      <a href="#" style="padding:18px 10px;color:#3D3A35;text-decoration:none">Changes</a>
+      <a href="#" style="padding:18px 10px;color:#3D3A35;text-decoration:none">Settings</a>
+    </nav>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:10px;height:32px;padding:0 4px 0 12px;border:1px solid #E7C9B0;background:#FBF0E6;border-radius:16px;font-size:12.5px;color:#7A3510">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#9A4512" stroke-width="1.6"><rect x="4" y="3" width="2.5" height="10" rx=".5"></rect><rect x="9.5" y="3" width="2.5" height="10" rx=".5"></rect></svg>
+      <span><b style="font-weight:600">Sync paused</b> — Gmail access expired Nov 27</span>
+      <button style="height:24px;padding:0 10px;border-radius:12px;border:0;background:#8A3D10;color:#fff;font-size:12px;font-weight:600">Reconnect</button>
+    </div>
+  </header>
+
+  <div role="status" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 24px;background:#FBF0E6;border-bottom:1px solid #EFD9C6;font-size:13px;color:#6E2F0D">
+    <span>Mail since <b style="font-weight:600">Nov 27, 4:12 PM</b> hasn’t been read, so statuses may be 9 days out of date. Nothing is lost: that mail is processed as soon as you reconnect.</span>
+    <a href="#" style="color:#6E2F0D;font-weight:600">What’s affected</a>
+  </div>
+
+  <div style="display:flex;flex-wrap:wrap;align-items:flex-start">
+    <main style="flex:1 1 640px;min-width:0;padding:28px 24px 40px">
+      <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px">
+        <div>
+          <h1 class="serif" style="margin:0;font-size:36px;font-weight:500;letter-spacing:-.015em;line-height:1.1">Applications</h1>
+          <p style="margin:6px 0 0;font-size:13.5px;color:#5F5A52"><span class="num">398</span> rows · <span class="num">17</span> active · <a href="#"><span class="num">9</span> changes since your visit on Nov 24</a></p>
+        </div>
+        <div role="tablist" aria-label="View" style="margin-left:auto;display:flex;padding:3px;background:#EAE5DC;border-radius:8px">
+          <button role="tab" aria-selected="true" style="height:28px;padding:0 14px;border:0;border-radius:6px;background:#fff;font-size:13px;font-weight:600;box-shadow:0 1px 2px rgba(31,29,26,.12)">Table</button>
+          <button role="tab" aria-selected="false" style="height:28px;padding:0 14px;border:0;border-radius:6px;background:none;font-size:13px;color:#3D3A35">Journey</button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;margin-top:22px;border-top:1px solid #DCD5CA;border-bottom:1px solid #DCD5CA">
+        <sc-for list="{{counts}}" as="c" hint-placeholder-count="7">
+          <button class="ghost" style="flex:1 1 110px;text-align:left;padding:12px 14px 12px 0;border-right:1px solid #E7E1D7">
+            <span class="serif num" style="{{c.numStyle}}">{{c.n}}</span>
+            <span style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12.5px;color:#4A463F"><span style="{{c.dot}}"></span>{{c.label}}</span>
+          </button>
+        </sc-for>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0 14px">
+        <button class="chip" aria-pressed="false">Active <b class="num" style="font-weight:600">17</b></button>
+        <button class="chip" aria-pressed="false">Changed since Nov 24 <b class="num" style="font-weight:600">9</b></button>
+        <button class="chip" aria-pressed="false" style="border-style:dashed;border-color:#9A9286">Missing cycle <b class="num" style="font-weight:600">156</b></button>
+        <button class="chip" aria-pressed="false" style="background:#1F5C55;border-color:#1F5C55;color:#fff">Needs you <b class="num" style="font-weight:600">6</b></button>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:8px;height:32px;width:260px;padding:0 10px;border:1px solid #DCD5CA;border-radius:6px;background:#fff">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#5F5A52" stroke-width="1.6"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5 14 14"></path></svg>
+          <input type="search" aria-label="Search applications" placeholder="Search company, role, email" style="border:0;outline:0;flex:1;min-width:0;font:inherit;font-size:13px;background:none">
+        </div>
+        <button class="btn">Group: Status</button>
+        <button class="btn">Columns</button>
+      </div>
+
+      <div style="overflow-x:auto;background:#fff;border:1px solid #E4DED4;border-radius:8px">
+        <div style="min-width:820px">
+          <div class="tr" role="row" style="position:sticky;top:0;z-index:2;height:34px;background:#fff;border-bottom:1px solid #DCD5CA;cursor:default;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:#5F5A52;font-weight:500">
+            <div>Company</div><div>Role</div><div>Cycle</div><div>Applied</div>
+            <div style="color:#1F1D1A">Updated <span aria-hidden="true">↓</span></div><div>Source</div>
+          </div>
+          <sc-for list="{{groups}}" as="g" hint-placeholder-count="7">
+            <div style="display:flex;align-items:center;gap:10px;height:40px;padding:0 20px 0 12px;background:#F8F6F1;border-bottom:1px solid #E4DED4">
+              <button class="ghost" onClick="{{g.toggle}}" aria-expanded="{{g.open}}" aria-label="{{g.toggleLabel}}" style="width:22px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:4px">
+                <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#3D3A35" stroke-width="1.6" style="{{g.caret}}"><path d="M4 2.5 7.5 6 4 9.5"></path></svg>
+              </button>
+              <span class="pill" style="{{g.pill}}">{{g.label}}</span>
+              <span class="num" style="font-size:13px;color:#3D3A35;font-weight:600">{{g.count}}</span>
+              <span style="margin-left:auto;font-size:12.5px;color:#5F5A52">{{g.summary}}</span>
+            </div>
+            <sc-if value="{{g.open}}" hint-placeholder-val="{{ true }}">
+              <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="4">
+                <div class="tr" role="row" onClick="{{r.pick}}" style="{{r.rowStyle}}">
+                  <div class="td" style="{{r.coStyle}}">{{r.co}}<sc-if value="{{r.review}}" hint-placeholder-val="{{ false }}"><span style="margin-left:8px;padding:0 6px;border-radius:3px;background:#1F5C55;color:#fff;font-size:10.5px;font-weight:600;line-height:16px;display:inline-block">Review</span></sc-if></div>
+                  <div class="td" title="{{r.role}}" style="color:#2E2B27">{{r.role}}<sc-if value="{{r.gRole}}" hint-placeholder-val="{{ false }}"><span class="pg" title="{{r.gTitle}}">{{r.glyph}}</span></sc-if></div>
+                  <div class="td">
+                    <sc-if value="{{r.cyFull}}" hint-placeholder-val="{{ true }}"><span>{{r.cy}}</span><sc-if value="{{r.gCy}}" hint-placeholder-val="{{ false }}"><span class="pg" title="{{r.gTitle}}">{{r.glyph}}</span></sc-if></sc-if>
+                    <sc-if value="{{r.cyPartial}}" hint-placeholder-val="{{ false }}"><span style="color:#4A463F">{{r.cy}} · <i>{{r.missing}}</i></span> <button class="set" aria-label="{{r.setLabel}}">Set</button></sc-if>
+                    <sc-if value="{{r.cyUnknown}}" hint-placeholder-val="{{ false }}"><span style="color:#5F5A52;font-style:italic">Unknown</span> <button class="set">Set cycle</button></sc-if>
+                  </div>
+                  <div class="td num" style="color:#3D3A35">{{r.ap}}</div>
+                  <div class="td num" style="color:#3D3A35">{{r.up}}<sc-if value="{{r.gUp}}" hint-placeholder-val="{{ false }}"><span class="pg" title="{{r.gTitle}}">{{r.glyph}}</span></sc-if></div>
+                  <div class="td" style="font-size:12px;color:#5F5A52">{{r.src}}</div>
+                </div>
+              </sc-for>
+              <sc-if value="{{g.hasMore}}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;align-items:center;gap:12px;height:36px;padding:0 20px 0 44px;border-bottom:1px solid #ECE7DF;font-size:12.5px;color:#5F5A52">
+                  <span>{{g.moreText}}</span><button class="ghost" style="color:#1F5C55;font-weight:600;text-decoration:underline;text-underline-offset:2px">{{g.moreBtn}}</button>
+                </div>
+              </sc-if>
+            </sc-if>
+          </sc-for>
+        </div>
+      </div>
+      <p style="margin:12px 2px 0;font-size:12px;color:#5F5A52">Small tags like <span class="pg" style="margin:0">R</span> mark cells changed since your last visit — R rules, AI, You. Select a row to see its full history.</p>
+    </main>
+
+    <aside aria-label="Inspector" style="flex:0 1 440px;min-width:0;box-sizing:border-box;align-self:stretch;background:#FFFFFF;border-left:1px solid #E4DED4;padding:24px 24px 40px">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="pill" style="{{sel.pill}}">{{sel.status}}</span>
+        <span style="font-size:12.5px;color:#5F5A52">{{sel.cy}}</span>
+        <button class="ghost" aria-label="More actions" style="margin-left:auto;width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="#3D3A35"><circle cx="3.5" cy="8" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="12.5" cy="8" r="1.3"></circle></svg></button>
+        <button class="ghost" aria-label="Close inspector" style="width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#3D3A35" stroke-width="1.6"><path d="M3 3l8 8M11 3l-8 8"></path></svg></button>
+      </div>
+      <h2 class="serif" style="margin:12px 0 4px;font-size:28px;font-weight:500;letter-spacing:-.01em;line-height:1.15">{{sel.co}}</h2>
+      <p style="margin:0;font-size:14px;line-height:1.45;color:#3D3A35">{{sel.role}}</p>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 12px;margin-top:20px;padding:16px;background:#FAF8F4;border:1px solid #ECE7DF;border-radius:8px">
+        <div style="grid-column:1 / -1"><label class="lbl" for="f-role">Role</label><textarea id="f-role" class="field" rows="2" style="resize:vertical;line-height:1.4">{{sel.role}}</textarea></div>
+        <div><span class="lbl">Status</span><button class="field" aria-haspopup="listbox" style="display:flex;align-items:center;justify-content:space-between"><span class="pill" style="{{sel.pill}}">{{sel.status}}</span><span aria-hidden="true" style="color:#5F5A52">▾</span></button></div>
+        <div><span class="lbl">Role type</span><button class="field" aria-haspopup="listbox" style="display:flex;justify-content:space-between"><span>{{sel.rt}}</span><span aria-hidden="true" style="color:#5F5A52">▾</span></button></div>
+        <div><span class="lbl">Season</span><button class="field" aria-haspopup="listbox" style="{{sel.seasonStyle}}">{{sel.season}}</button></div>
+        <div><span class="lbl">Year</span><button class="field" aria-haspopup="listbox" style="{{sel.yearStyle}}">{{sel.year}}</button></div>
+        <div><label class="lbl" for="f-ap">Applied</label><input id="f-ap" class="field num" value="{{sel.apFull}}"></div>
+        <div><span class="lbl">Source</span><div style="font-size:13px;line-height:32px;color:#3D3A35">{{sel.srcLong}}</div></div>
+      </div>
+
+      <div style="display:flex;align-items:baseline;margin:28px 0 14px">
+        <h3 class="serif" style="margin:0;font-size:20px;font-weight:500">History</h3>
+        <span class="num" style="margin-left:10px;font-size:12.5px;color:#5F5A52">{{sel.histCount}}</span>
+        <a href="#" style="margin-left:auto;font-size:12.5px">Merge with another row</a>
+      </div>
+
+      <ol style="list-style:none;margin:0;padding:0;position:relative">
+        <sc-if value="{{sel.pending}}" hint-placeholder-val="{{ true }}">
+          <li style="display:grid;grid-template-columns:28px 1fr;gap:12px;padding-bottom:18px">
+            <div style="display:flex;flex-direction:column;align-items:center"><span style="width:24px;height:24px;border-radius:12px;border:1.5px dashed #1F5C55;background:#fff;display:flex;align-items:center;justify-content:center;color:#1F5C55;font:600 12px 'IBM Plex Sans'">?</span><span style="flex:1;width:1px;background:#DCD5CA;margin-top:4px"></span></div>
+            <div style="padding:12px 14px;border:1px solid #B5D3C9;background:#F1F7F4;border-radius:8px">
+              <div style="display:flex;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;font-weight:600;color:#174A44"><span>Needs your decision</span><span class="num" style="margin-left:auto;letter-spacing:0;text-transform:none;font-weight:500">Nov 26</span></div>
+              <p style="margin:6px 0 8px;font-size:14.5px;font-weight:600;line-height:1.35">This email might be a rejection for this row.</p>
+              <div style="display:flex;align-items:center;gap:6px;font-size:12.5px;margin-bottom:8px"><span class="pill" style="{{pills.oa}}">OA received</span><span aria-hidden="true" style="color:#5F5A52">→</span><span class="pill" style="{{pills.rej}}">Rejected</span></div>
+              <p style="margin:0;font-size:12.5px;color:#3D3A35">“Update on your candidacy” · <span class="mono" style="font-size:11.5px">careers@tessellate-ai.example</span></p>
+              <p class="serif" style="margin:6px 0 10px;font-size:14px;font-style:italic;color:#3D3A35;line-height:1.4">“…we’ve decided not to move forward with your application for the Backend Intern role.”</p>
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+                <button class="btn" style="background:#1F5C55;border-color:#1F5C55;color:#fff">Confirm rejection</button>
+                <button class="btn">Not this row</button>
+                <a href="#" style="font-size:12.5px;margin-left:4px">Open email</a>
+              </div>
+            </div>
+          </li>
+        </sc-if>
+        <sc-for list="{{sel.hist}}" as="h" hint-placeholder-count="3">
+          <li style="display:grid;grid-template-columns:28px 1fr;gap:12px;padding-bottom:18px">
+            <div style="display:flex;flex-direction:column;align-items:center"><span class="mono" style="{{h.mkStyle}}">{{h.mk}}</span><span style="{{h.line}}"></span></div>
+            <div style="padding-top:2px">
+              <div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:13.5px;font-weight:600">{{h.title}}</span><span class="num" style="margin-left:auto;font-size:12.5px;color:#5F5A52;white-space:nowrap">{{h.date}}</span></div>
+              <sc-if value="{{h.diff}}" hint-placeholder-val="{{ true }}">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-size:12.5px"><span style="{{h.fromStyle}}">{{h.from}}</span><span aria-hidden="true" style="color:#5F5A52">→</span><span style="{{h.toStyle}}">{{h.to}}</span></div>
+              </sc-if>
+              <p style="margin:6px 0 0;font-size:12.5px;line-height:1.45;color:#4A463F">{{h.meta}}</p>
+              <sc-if value="{{h.hasNote}}" hint-placeholder-val="{{ false }}"><p style="margin:4px 0 0;font-size:12px;line-height:1.45;color:#5F5A52">{{h.note}}</p></sc-if>
+              <div style="display:flex;gap:14px;margin-top:6px;font-size:12.5px">
+                <sc-if value="{{h.email}}" hint-placeholder-val="{{ true }}"><a href="#">Open email</a></sc-if>
+                <sc-if value="{{h.undo}}" hint-placeholder-val="{{ true }}"><button class="ghost" style="color:#3D3A35;text-decoration:underline;text-underline-offset:2px">Undo</button></sc-if>
+              </div>
+            </div>
+          </li>
+        </sc-for>
+      </ol>
+      <div style="margin-top:12px;padding-top:16px;border-top:1px solid #ECE7DF;display:flex;justify-content:flex-end">
+        <button class="ghost" style="font-size:12.5px;color:#8A3424">Delete row</button>
+      </div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const selId = st.sel || 'tess';
+    const S = {
+      Offer: ['#1F5C55', '#FFFFFF', '#1F5C55', 'solid'],
+      Interviewing: ['#D5E8E1', '#174A44', '#B5D3C9', 'solid'],
+      'OA received': ['#F4E6C4', '#644406', '#E2CB92', 'solid'],
+      Applied: ['#EEEAE3', '#46423B', '#DCD5CA', 'solid'],
+      Rejected: ['#F6E7E3', '#863222', '#EBCFC7', 'solid'],
+      Withdrawn: ['transparent', '#514C45', '#A39B8F', 'dashed'],
+      Unknown: ['#FFFFFF', '#514C45', '#8E867A', 'dotted']
+    };
+    const pill = s => { const c = S[s]; return 'background:' + c[0] + ';color:' + c[1] + ';border:1px ' + c[3] + ' ' + c[2] + (s === 'Unknown' ? ';font-style:italic' : ''); };
+    const dot = s => { const c = S[s]; return 'width:9px;height:9px;border-radius:5px;background:' + (c[0] === 'transparent' || c[0] === '#FFFFFF' ? '#fff' : c[0]) + ';border:1.5px ' + c[3] + ' ' + (s === 'Offer' ? c[0] : c[2]); };
+    const day = d => new Date(2026, 11, 6 - d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const mail = co => 'careers@' + co.toLowerCase().replace(/ & /g, '-').replace(/[^a-z]+/g, '-') + '.example';
+    const GLY = { Rules: 'R', AI: 'AI', Manual: 'You' };
+    const BY = { Rules: 'by rules', AI: 'by AI', Manual: 'by you' };
+    const STAT = { offer: 'Offer', int: 'Interviewing', oa: 'OA received', unk: 'Unknown', app: 'Applied', rej: 'Rejected', wd: 'Withdrawn' };
+    // id, group, company, role, cycle, kind(f|p|u), applied, days since update, source, recently changed cell (up|role|cy), role type
+    const R = [
+      ['vant', 'offer', 'Vantage Orbital', 'Flight Software Engineering Intern – Summer 2027', 'Summer 2027', 'f', 'Sep 12', 15, 'Rules', '', 'Internship'],
+      ['halc', 'int', 'Halcyon Bio', 'Computational Biology Software Intern (Summer 2027) – Req 24-1187', 'Summer 2027', 'f', 'Sep 3', 11, 'AI', 'up', 'Internship'],
+      ['copp', 'int', 'Copperline Trading', 'Quant Developer Intern', 'Summer 2027', 'f', 'Aug 28', 12, 'Rules', 'up', 'Internship'],
+      ['nwr', 'int', 'Northwind Robotics', '2027 Summer Intern, BS/MS, Software Engineering – Perception', 'Summer 2027', 'f', 'Sep 9', 14, 'Rules', '', 'Internship'],
+      ['mer', 'int', 'Meridian Grid', 'Software Engineer Intern, Grid Optimization Platform', '2027', 'p', 'Sep 18', 16, 'AI', '', 'Internship'],
+      ['kes', 'int', 'Kestrel Security', 'Security Engineering Intern – Detection & Response', 'Summer 2027', 'f', 'Sep 22', 17, 'Manual', '', 'Internship'],
+      ['pine', 'int', 'Pinecrest Games', 'Gameplay Engineer Intern (C++) – Summer 2027', 'Summer 2027', 'f', 'Oct 1', 18, 'Rules', '', 'Internship'],
+      ['fern', 'int', 'Fernhill Systems', 'Embedded Firmware Intern', '', 'u', 'Oct 4', 22, 'AI', '', 'Internship'],
+      ['jun', 'int', 'Juniper Mobility', 'SWE Co-op – Spring 2027', 'Spring 2027', 'f', 'Sep 30', 24, 'Rules', '', 'Co-op'],
+      ['stone', 'int', 'Stonebridge Analytics', 'Data Platform Engineering Intern – Summer 2027 (Hybrid)', 'Summer 2027', 'f', 'Sep 15', 26, 'Rules', '', 'Internship'],
+      ['orb', 'int', 'Orbital Freight', 'Backend Engineer Intern, Routing', 'Summer 2027', 'f', 'Sep 26', 28, 'AI', '', 'Internship'],
+      ['alder', 'int', 'Alder & Finch', 'Technology Analyst Intern – Software Engineering Track', 'Summer', 'p', 'Sep 6', 31, 'Manual', '', 'Internship'],
+      ['bright', 'int', 'Brightwater Health', 'Software Engineering Intern – Clinical Data Platform – R-20931', 'Summer 2027', 'f', 'Aug 30', 38, 'Rules', '', 'Internship'],
+      ['tess', 'oa', 'Tessellate AI', 'Software Engineer Intern (Backend) – Summer 2027', 'Summer 2027', 'f', 'Oct 2', 29, 'AI', '', 'Internship'],
+      ['quar', 'oa', 'Quarry Labs', 'Infrastructure Software Intern – Summer 2027', 'Summer 2027', 'f', 'Oct 9', 19, 'Rules', '', 'Internship'],
+      ['salt', 'oa', 'Saltmarsh Energy', 'Software Developer Intern – Grid Analytics (Summer)', 'Summer', 'p', 'Oct 11', 20, 'AI', '', 'Internship'],
+      ['cob', 'oa', 'Cobalt Ridge', 'Quantitative Research Intern', '', 'u', 'Oct 13', 23, 'Rules', '', 'Internship'],
+      ['lum', 'unk', 'Lumen Fabrication', 'Manufacturing Software Intern', '', 'u', '—', 32, 'AI', '', 'Unknown'],
+      ['river', 'app', 'Riverbend Logistics', 'Software Engineer Intern – Summer 2027', 'Summer 2027', 'f', 'Nov 25', 11, 'AI', 'up', 'Internship'],
+      ['lark', 'app', 'Larkspur Capital', 'Software Engineer Intern, Trading Systems – Summer 2027 (NYC)', 'Summer 2027', 'f', 'Nov 24', 12, 'Rules', 'up', 'Internship'],
+      ['nwr2', 'app', 'Northwind Robotics', '2027 Summer Intern, BS/MS, Software Engineering – Motion Planning', 'Summer 2027', 'f', 'Nov 23', 13, 'Rules', '', 'Internship'],
+      ['halc2', 'app', 'Halcyon Bio', 'Machine Learning Intern – Protein Design', '2027', 'p', 'Nov 22', 14, 'AI', '', 'Internship'],
+      ['vant2', 'app', 'Vantage Orbital', 'Ground Software Engineering Intern', '', 'u', 'Nov 21', 15, 'AI', '', 'Internship'],
+      ['mer2', 'app', 'Meridian Grid', 'New Grad Software Engineer – 2027 Start', '2027', 'p', 'Nov 20', 10, 'Manual', 'cy', 'New grad full-time'],
+      ['lark2', 'rej', 'Larkspur Capital', 'Quant Developer Intern', 'Summer 2027', 'f', 'Sep 2', 10, 'Rules', 'up', 'Internship'],
+      ['pine2', 'rej', 'Pinecrest Games', 'Tools Engineer Intern – Summer 2027', 'Summer 2027', 'f', 'Sep 19', 11, 'AI', 'up', 'Internship'],
+      ['cob2', 'rej', 'Cobalt Ridge', 'Software Engineer Intern – Risk Platform', 'Summer 2027', 'f', 'Sep 8', 12, 'Rules', '', 'Internship'],
+      ['salt2', 'rej', 'Saltmarsh Energy', 'Controls Software Co-op – Fall 2027', 'Fall 2027', 'f', 'Sep 25', 14, 'AI', '', 'Co-op'],
+      ['jun2', 'wd', 'Juniper Mobility', 'Mobile Engineer Intern (iOS) – Summer 2027', 'Summer 2027', 'f', 'Sep 4', 33, 'Manual', '', 'Internship'],
+      ['river2', 'wd', 'Riverbend Logistics', 'Data Engineering Intern', '', 'u', 'Sep 10', 40, 'Manual', '', 'Internship'],
+      ['quar2', 'wd', 'Quarry Labs', 'Developer Tools Intern', 'Summer 2027', 'f', 'Sep 14', 45, 'Manual', '', 'Internship']
+    ];
+    const rows = R.map(a => {
+      const [id, g, co, role, cy, k, ap, d, src, ch, rt] = a;
+      const picked = id === selId;
+      const what = ch === 'up' ? (g === 'app' ? 'Row created' : 'Status changed') : ch === 'role' ? 'Role changed' : 'Cycle changed';
+      return {
+        id, g, co, role, k, ap, d, src, rt, status: STAT[g],
+        cy: k === 'u' ? 'Unknown' : cy,
+        cyFull: k === 'f', cyPartial: k === 'p', cyUnknown: k === 'u',
+        missing: k === 'p' ? (/^\d/.test(cy) ? 'season unknown' : 'year unknown') : '',
+        setLabel: 'Set ' + (/^\d/.test(cy) ? 'season' : 'year') + ' for ' + co,
+        up: d + 'd',
+        glyph: GLY[src], gUp: ch === 'up', gRole: ch === 'role', gCy: ch === 'cy',
+        gTitle: what + ' ' + day(d) + ' · ' + BY[src],
+        review: id === 'tess',
+        coStyle: 'font-weight:' + (picked ? '600' : '500'),
+        rowStyle: picked ? 'background:#E9F1EE;box-shadow:inset 0 0 0 1px #B5D3C9' : '',
+        pick: () => this.setState({ sel: id })
+      };
+    });
+    const G = [['offer', 1, true], ['int', 12, true], ['oa', 4, true], ['unk', 1, true], ['app', 281, true], ['rej', 96, false], ['wd', 3, false]];
+    const groups = G.map(([k, n, def]) => {
+      const key = 'o_' + k;
+      const open = st[key] === undefined ? def : st[key];
+      const gr = rows.filter(r => r.g === k);
+      const partial = gr.length < n;
+      return {
+        label: STAT[k], count: n, open, pill: pill(STAT[k]),
+        toggleLabel: (open ? 'Collapse ' : 'Expand ') + STAT[k],
+        caret: open ? 'transform:rotate(90deg)' : '',
+        summary: open ? (partial ? 'Most recent first' : (k === 'unk' ? 'Status unclear from email — set it when you know' : '')) : n + ' rows · latest ' + day(gr[0].d),
+        rows: gr, hasMore: open && partial,
+        moreText: 'Showing ' + gr.length + ' of ' + n, moreBtn: 'Show all ' + n,
+        toggle: () => this.setState({ [key]: !open })
+      };
+    });
+    const counts = [['Offer', 1], ['Interviewing', 12], ['OA received', 4], ['Applied', 281], ['Rejected', 96], ['Withdrawn', 3], ['Unknown', 1]]
+      .map(([s, n]) => ({ label: s, n, dot: dot(s), numStyle: 'display:block;font-size:28px;line-height:1;font-weight:500;color:' + (s === 'Offer' || s === 'Interviewing' || s === 'OA received' ? '#174A44' : '#2E2B27') }));
+
+    const r = rows.find(x => x.id === selId) || rows[13];
+    const MK = {
+      AI: 'width:24px;height:24px;border-radius:12px;background:#1F1D1A;color:#fff;font-size:9.5px;font-weight:500;display:flex;align-items:center;justify-content:center',
+      Rules: 'width:22px;height:22px;border-radius:12px;border:1px solid #1F1D1A;background:#fff;color:#1F1D1A;font-size:10px;font-weight:500;display:flex;align-items:center;justify-content:center',
+      Manual: 'width:22px;height:22px;border-radius:12px;border:1px solid #B5D3C9;background:#E3EEEA;color:#174A44;font-size:9px;font-weight:500;display:flex;align-items:center;justify-content:center'
+    };
+    const LINE = 'flex:1;width:1px;background:#DCD5CA;margin-top:4px';
+    const ev = (src, title, date, o) => Object.assign({ mk: GLY[src], mkStyle: MK[src], title, date, diff: false, from: '', to: '', fromStyle: '', toStyle: '', meta: '', note: '', hasNote: false, email: src !== 'Manual', undo: src !== 'Manual', line: LINE }, o || {});
+    const sd = (a, b) => ({ diff: true, from: a, to: b, fromStyle: 'display:inline-flex;' + pill(a) + ';height:20px;align-items:center;padding:0 8px;border-radius:10px;font-weight:500', toStyle: 'display:inline-flex;' + pill(b) + ';height:20px;align-items:center;padding:0 8px;border-radius:10px;font-weight:500' });
+    const full = s => s === '—' ? 'Unknown' : s + ', 2026';
+    let hist;
+    if (r.id === 'tess') {
+      hist = [
+        ev('Manual', 'You edited Role', 'Nov 7, 2026', { diff: true, from: 'Software Engineer Intern – Summer 2027', to: 'Software Engineer Intern (Backend) – Summer 2027', fromStyle: 'text-decoration:line-through;color:#5F5A52', toStyle: 'color:#1F1D1A;font-weight:500', meta: 'Edited in the table.' }),
+        ev('Rules', 'Status changed', 'Nov 6, 2026', Object.assign(sd('Applied', 'OA received'), { meta: 'By rules · from “Next steps: Online assessment” · noreply@tessellate-ai.example' })),
+        ev('AI', 'Created by AI', 'Oct 2, 2026', { meta: 'From “Your application to Tessellate AI” · careers@tessellate-ai.example. Set company, role, cycle Summer 2027, status Applied, applied Oct 2.', note: 'Undo would skip Role: this cell changed after the AI set it.', hasNote: true, line: '' })
+      ];
+    } else {
+      const created = r.src === 'Manual'
+        ? ev('Manual', 'You added this row', full(r.ap), { meta: 'Added by hand in the table.', line: '' })
+        : ev(r.src, 'Created ' + BY[r.src], full(r.ap), { meta: 'From “Your application to ' + r.co + '” · ' + mail(r.co) + (r.k === 'f' ? '' : '. Cycle left ' + (r.k === 'u' ? 'Unknown' : 'partial') + ': the email didn’t say.'), line: '' });
+      const subj = { Interviewing: 'Interview availability – ' + r.co, 'OA received': 'Next steps: Online assessment', Rejected: 'Update on your candidacy', Offer: 'Your offer from ' + r.co };
+      hist = [];
+      if (r.status === 'Offer') {
+        hist.push(ev(r.src, 'Status changed', day(r.d) + ', 2026', Object.assign(sd('Interviewing', 'Offer'), { meta: 'By rules · from “Your offer from ' + r.co + '” · ' + mail(r.co) })));
+        hist.push(ev(r.src, 'Status changed', 'Oct 20, 2026', Object.assign(sd('Applied', 'Interviewing'), { meta: 'By rules · from “Interview availability – ' + r.co + '”' })));
+      } else if (r.status === 'Withdrawn') {
+        hist.push(ev('Manual', 'You changed Status', day(r.d) + ', 2026', Object.assign(sd('Applied', 'Withdrawn'), { meta: 'Edited in the table.' })));
+      } else if (r.status === 'Unknown') {
+        created.note = 'Status left Unknown: the email confirmed an application but not its stage.'; created.hasNote = true;
+      } else if (subj[r.status]) {
+        hist.push(ev(r.src === 'Manual' ? 'Rules' : r.src, 'Status changed', day(r.d) + ', 2026', Object.assign(sd('Applied', r.status), { meta: (r.src === 'AI' ? 'By AI' : 'By rules') + ' · from “' + subj[r.status] + '” · ' + mail(r.co) })));
+      }
+      hist.push(created);
+    }
+    const yr = r.k === 'f' ? r.cy.split(' ')[1] : (r.k === 'p' && /^\d/.test(r.cy) ? r.cy : 'Unknown');
+    const se = r.k === 'f' ? r.cy.split(' ')[0] : (r.k === 'p' && !/^\d/.test(r.cy) ? r.cy : 'Unknown');
+    const needs = 'border-style:dashed;border-color:#8E867A;color:#1F5C55;font-weight:500';
+    const sel = {
+      co: r.co, role: r.role, status: r.status, pill: pill(r.status), rt: r.rt,
+      cy: r.k === 'p' ? r.cy + ' · ' + r.missing : r.cy,
+      season: se === 'Unknown' ? 'Unknown — set season' : se, year: yr === 'Unknown' ? 'Unknown — set year' : yr,
+      seasonStyle: se === 'Unknown' ? needs : '', yearStyle: yr === 'Unknown' ? needs : '',
+      apFull: full(r.ap),
+      srcLong: r.src === 'Manual' ? 'Added by you' : 'Created ' + BY[r.src],
+      pending: r.id === 'tess', hist, histCount: (hist.length + (r.id === 'tess' ? 1 : 0)) + ' events'
+    };
+    return { counts, groups, sel, pills: { oa: pill('OA received'), rej: pill('Rejected') } };
+  }
+}
+</script>
+</body>
+</html>

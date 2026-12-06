@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>B · Command center — Overview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&display=swap">
+<style>
+body{margin:0;background:#F4F3EF}
+*{box-sizing:border-box}
+a{color:#2456c4}a:hover{color:#1a3f8f}
+button,input{font:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid #2346B8;outline-offset:2px}
+.nv{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:#C9D2CE;text-decoration:none;font-size:13.5px;font-weight:500}
+.nv:hover{background:#1A2321;color:#fff}
+.chip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:5px;font-size:12px;font-weight:500;white-space:nowrap}
+.gr{display:grid;align-items:center;min-height:36px;border-bottom:1px solid #EEECE6;font-size:13px}
+.gr>div{padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn{height:32px;padding:0 12px;border-radius:7px;border:1px solid #D6D3CB;background:#fff;color:#15191C;font-size:13px;font-weight:500;white-space:nowrap}
+.btnp{background:#C73D1C;border-color:#C73D1C;color:#fff}
+.mut{color:#5C636A}
+.h2{margin:0;font:600 16px/1.3 'Inter Tight',Inter,sans-serif;letter-spacing:-.01em}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ib{width:26px;height:26px;border:0;background:transparent;border-radius:6px;color:#6B7278;display:inline-flex;align-items:center;justify-content:center}
+.ib:hover{background:#EEECE6;color:#15191C}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;width:100%;min-height:2180px;background:#F4F3EF;font-family:Inter,system-ui,sans-serif;color:#15191C;font-variant-numeric:tabular-nums">
+
+<nav aria-label="Primary" style="flex:1 0 248px;background:#101614;color:#E7ECEA;padding:18px 14px 20px;display:flex;flex-direction:column;gap:22px">
+  <div style="display:flex;align-items:center;gap:10px;padding:2px 6px">
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28"><rect width="28" height="28" rx="7" fill="#C73D1C"></rect><path d="M8 19V10m4 9v-6m4 6V8m4 11v-4" stroke="#fff" stroke-width="2.2" stroke-linecap="round"></path></svg>
+    <div><div style="font:600 14px 'Inter Tight',Inter,sans-serif;color:#fff">Application Tracker</div><div style="font-size:11.5px;color:#A3B0AB">Summer 2027 search</div></div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:2px">
+    <a class="nv" href="#overview" aria-current="page" style="background:#1F2B28;color:#fff"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="2" width="5" height="5" rx="1"></rect><rect x="9" y="2" width="5" height="5" rx="1"></rect><rect x="2" y="9" width="5" height="5" rx="1"></rect><rect x="9" y="9" width="5" height="5" rx="1"></rect></svg>Overview</a>
+    <a class="nv" href="#applications"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="2.5" width="12" height="11" rx="1.5"></rect><path d="M2 6.5h12M2 10h12M6 6.5v7"></path></svg>Applications<span style="margin-left:auto;font-size:12px;color:#A3B0AB">406</span></a>
+    <a class="nv" href="#needs-you"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 9.5h3.2l1.3 2h3l1.3-2H14M2 9.5 4 3h8l2 6.5V13H2z"></path></svg>Needs you<span style="margin-left:auto;background:#C73D1C;color:#fff;font-size:11.5px;font-weight:600;border-radius:10px;padding:1px 8px">6</span></a>
+    <a class="nv" href="#journey"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4h3c3.5 0 3.5 8 7 8h2M2 4h3c3.5 0 3.5-1 7-1h2M2 12.5h12"></path></svg>Journey</a>
+    <a class="nv" href="#changes"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.5V8l2.5 1.5"></path></svg>Change log<span style="margin-left:auto;font-size:12px;color:#A3B0AB">9 new</span></a>
+    <a class="nv" href="#settings"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7"></path><circle cx="10.5" cy="4.5" r="1.5"></circle><circle cx="5.5" cy="11.5" r="1.5"></circle></svg>Settings</a>
+  </div>
+  <section aria-label="Automation status" style="margin-top:auto;background:#182120;border:1px solid #2C3734;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;font-size:12.5px">
+    <div style="display:flex;gap:9px;align-items:flex-start">
+      <span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#FF6B4A;margin-top:5px;flex:none"></span>
+      <div><div style="font-weight:600;color:#fff">Gmail disconnected</div><div style="color:#AFBBB6;line-height:1.45;margin-top:2px">Access expired 9 days ago. Last sync Nov 27, 8:14 AM.</div></div>
+    </div>
+    <button class="btn btnp" style="width:100%">Reconnect Gmail</button>
+    <div style="border-top:1px solid #2C3734;padding-top:11px;display:grid;grid-template-columns:1fr auto;gap:8px 10px;color:#AFBBB6">
+      <span>Automatic tracking</span><span style="color:#fff">On</span>
+      <span>AI provider</span><span style="color:#fff">Gemini</span>
+      <span>API key</span><span style="color:#fff">ends in 7c1e</span>
+      <span>AI queue</span><span style="color:#fff">37 emails waiting</span>
+    </div>
+    <div>
+      <div style="display:flex;justify-content:space-between;color:#AFBBB6"><span>AI requests today</span><span style="color:#fff">0 of 50</span></div>
+      <div style="height:4px;background:#2C3734;border-radius:2px;margin-top:6px"></div>
+    </div>
+  </section>
+</nav>
+
+<main style="flex:999 1 640px;min-width:0;padding:22px 28px 56px;display:flex;flex-direction:column;gap:22px">
+  <div role="status" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#FBE9E4;border:1px solid #EFC3B6;color:#74220F;border-radius:10px;padding:9px 10px 9px 14px;font-size:13px">
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 2 1.5 13.5h13z"></path><path d="M8 6.5v3.2M8 11.6v.1"></path></svg>
+    <span><b>Gmail has been disconnected for 9 days.</b> Mail received after Nov 27 isn't in your tracker yet.</span>
+    <button class="btn" style="margin-left:auto;border-color:#E2A895;color:#74220F;background:#fff">Reconnect Gmail</button>
+  </div>
+
+  <header style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap">
+    <div><div class="mut" style="font-size:12.5px">Saturday, Dec 6</div><h1 style="margin:2px 0 0;font:700 28px/1.15 'Inter Tight',Inter,sans-serif;letter-spacing:-.02em">Overview</h1></div>
+    <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <label for="q" class="sr">Search applications</label>
+      <div style="position:relative">
+        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#5C636A" stroke-width="1.7" style="position:absolute;left:10px;top:10px"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg>
+        <input id="q" type="search" placeholder="Search company or role" style="width:300px;max-width:100%;height:34px;padding:0 10px 0 32px;border:1px solid #D6D3CB;border-radius:8px;background:#fff;font-size:13px;color:#15191C">
+      </div>
+      <button class="btn btnp" style="height:34px">Add application</button>
+    </div>
+  </header>
+
+  <section aria-label="Status counts. Select one to filter." style="display:flex;gap:16px;flex-wrap:wrap">
+    <div style="flex:3 1 360px;min-width:0">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><span style="font-size:11.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#4A5157">Active · 17</span></div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+        <sc-for list="{{activeTiles}}" as="t" hint-placeholder-count="3">
+          <button aria-pressed="false" style="{{t.style}}">
+            <span style="display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500;color:#3A4147"><span aria-hidden="true" style="{{t.dot}}"></span>{{t.label}}</span>
+            <span style="{{t.numStyle}}">{{t.n}}</span>
+            <span style="font-size:12px;color:#5C636A">{{t.sub}}</span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+    <div style="flex:4 1 440px;min-width:0">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><span style="font-size:11.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#4A5157">Everything else · 389</span><span class="mut" style="font-size:12px">Select a count to filter the list</span></div>
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">
+        <sc-for list="{{restTiles}}" as="t" hint-placeholder-count="4">
+          <button aria-pressed="false" style="{{t.style}}">
+            <span style="display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500;color:#3A4147"><span aria-hidden="true" style="{{t.dot}}"></span>{{t.label}}</span>
+            <span style="{{t.numStyle}}">{{t.n}}</span>
+            <span style="font-size:12px;color:#5C636A">{{t.sub}}</span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+  </section>
+
+  <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:stretch">
+    <section style="flex:1.6 1 540px;min-width:0;background:#fff;border:1px solid #E3E1DA;border-radius:12px;padding:18px 20px 16px">
+      <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h2 class="h2">Since your last visit</h2><span class="mut" style="font-size:12.5px">Nov 24, 7:40 PM</span><a href="#changes" style="margin-left:auto;font-size:13px">Open change log</a></div>
+      <p style="margin:6px 0 12px;font-size:15px;color:#2D3439"><b style="color:#15191C">3</b> new applications · <b style="color:#15191C">2</b> status changes · <b style="color:#15191C">1</b> rejection</p>
+      <div style="border-top:1px solid #EEECE6">
+        <sc-for list="{{digest}}" as="d" hint-placeholder-count="6">
+          <div style="display:grid;grid-template-columns:70px minmax(0,1fr) 210px 150px;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid #EEECE6;font-size:13px">
+            <span style="{{d.kindStyle}}">{{d.kind}}</span>
+            <div style="min-width:0"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{d.co}}</div><div class="mut" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{d.role}}</div></div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <sc-if value="{{d.hasBefore}}" hint-placeholder-val="{{ true }}"><span class="chip" style="{{d.beforeStyle}}">{{d.before}}</span><svg aria-label="to" role="img" width="14" height="10" viewBox="0 0 14 10" fill="none" stroke="#5C636A" stroke-width="1.6"><path d="M1 5h11M8.5 1.5 12 5 8.5 8.5"></path></svg></sc-if>
+              <sc-if value="{{d.isNew}}" hint-placeholder-val="{{ false }}"><span class="mut" style="font-size:12px">New row</span><svg aria-hidden="true" width="14" height="10" viewBox="0 0 14 10" fill="none" stroke="#5C636A" stroke-width="1.6"><path d="M1 5h11M8.5 1.5 12 5 8.5 8.5"></path></svg></sc-if>
+              <span class="chip" style="{{d.afterStyle}}">{{d.after}}</span>
+            </div>
+            <div style="font-size:12px;color:#4A5157;text-align:right">{{d.prov}} · <a href="#history">History</a></div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12.5px;color:#74220F"><span aria-hidden="true" style="width:7px;height:7px;border-radius:50%;background:#D9482A"></span>Nothing synced after Nov 27, 8:14 AM. Changes since then will appear after you reconnect.</div>
+    </section>
+
+    <section style="flex:1 1 340px;min-width:0;background:#fff;border:1px solid #E3E1DA;border-radius:12px;padding:18px 20px 18px;display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;gap:8px"><h2 class="h2">Needs you</h2><span style="background:#C73D1C;color:#fff;font-size:12px;font-weight:600;border-radius:10px;padding:1px 8px">6</span><span class="mut" style="margin-left:auto;font-size:12.5px">Oldest from Nov 21</span></div>
+      <div style="margin-top:10px;display:flex;flex-direction:column">
+        <sc-for list="{{asks}}" as="q" hint-placeholder-count="4">
+          <a href="#needs-you" style="display:block;padding:10px 0;border-bottom:1px solid #EEECE6;text-decoration:none;color:#15191C">
+            <span style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:600;color:#8A3424;letter-spacing:.02em">{{q.reason}}<span class="mut" style="font-weight:400">{{q.date}}</span></span>
+            <span style="display:block;font-size:13.5px;line-height:1.4;margin-top:3px">{{q.text}}</span>
+          </a>
+        </sc-for>
+      </div>
+      <p class="mut" style="font-size:12.5px;margin:10px 0 14px">Plus a forwarded message and an email we couldn't read.</p>
+      <div style="margin-top:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <a href="#needs-you" class="btn btnp" style="display:inline-flex;align-items:center;text-decoration:none">Review 6 decisions</a>
+        <span class="mut" style="font-size:12.5px">19 ignored emails · 14 are promotions</span>
+      </div>
+    </section>
+  </div>
+
+  <section aria-label="Active pipeline" style="background:#fff;border:1px solid #E3E1DA;border-radius:12px;overflow:hidden">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px">
+      <h2 class="h2">Active pipeline</h2><span class="chip" style="background:#E8ECF1;color:#334155">17</span>
+      <span class="mut" style="font-size:12.5px">Offers, interviews and assessments. Pinned above everything else.</span>
+      <a href="#applications" style="margin-left:auto;font-size:13px">Show in Applications</a>
+    </div>
+    <div style="overflow-x:auto">
+      <div role="table" aria-label="Active applications" style="min-width:1064px">
+        <div role="row" class="gr" style="grid-template-columns:180px minmax(240px,1fr) 124px 76px 160px 80px 96px 92px 36px;position:sticky;top:0;z-index:2;background:#FAF9F6;min-height:32px;border-top:1px solid #E3E1DA;font-size:11.5px;font-weight:600;color:#4A5157;letter-spacing:.03em">
+          <div role="columnheader" style="position:sticky;left:0;background:#FAF9F6">Company</div><div role="columnheader">Role</div><div role="columnheader">Stage</div><div role="columnheader">In stage</div><div role="columnheader">Cycle</div><div role="columnheader">Applied</div><div role="columnheader" aria-sort="descending">Last update ↓</div><div role="columnheader">Source</div><div role="columnheader"><span class="sr">Details</span></div>
+        </div>
+        <sc-for list="{{active}}" as="r" hint-placeholder-count="17">
+          <div role="row" class="gr" style="grid-template-columns:180px minmax(240px,1fr) 124px 76px 160px 80px 96px 92px 36px">
+            <div role="cell" style="position:sticky;left:0;background:#fff;font-weight:600">{{r.co}}</div>
+            <div role="cell" title="{{r.role}}" style="color:#2D3439">{{r.role}}</div>
+            <div role="cell"><span class="chip" style="{{r.chipStyle}}">{{r.chip}}</span></div>
+            <div role="cell" style="color:#2D3439">{{r.inStage}}</div>
+            <div role="cell"><span style="{{r.cycStyle}}">{{r.cyc}}</span></div>
+            <div role="cell"><span style="{{r.appStyle}}">{{r.app}}</span></div>
+            <div role="cell" style="color:#2D3439">{{r.upd}}</div>
+            <div role="cell" style="display:flex;align-items:center;gap:6px;color:#4A5157"><sc-if value="{{r.recent}}" hint-placeholder-val="{{ false }}"><span title="{{r.recentNote}}" style="width:7px;height:7px;border-radius:50%;background:#0B6E78;flex:none"></span><span class="sr">{{r.recentNote}}</span></sc-if>{{r.src}}</div>
+            <div role="cell" style="padding:0 4px"><button class="ib" aria-label="{{r.openLabel}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg></button></div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="All applications" style="background:#fff;border:1px solid #E3E1DA;border-radius:12px;overflow:hidden">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px">
+      <h2 class="h2">All applications</h2>
+      <div role="group" aria-label="Quick filters" style="display:flex;gap:6px;flex-wrap:wrap;margin-left:6px">
+        <button class="btn" aria-pressed="true" style="height:28px;background:#15191C;border-color:#15191C;color:#fff">All 406</button>
+        <button class="btn" aria-pressed="false" style="height:28px">Recently changed 9</button>
+        <button class="btn" aria-pressed="false" style="height:28px;color:#7A4F00;border-style:dashed;border-color:#C9A04A">Missing cycle 157</button>
+        <button class="btn" aria-pressed="false" style="height:28px">Missing applied date 41</button>
+      </div>
+      <div style="margin-left:auto;display:flex;gap:6px">
+        <button class="btn" style="height:28px">Columns · 9</button>
+        <button class="btn" style="height:28px">Sort: Last update</button>
+      </div>
+    </div>
+    <div style="overflow-x:auto">
+      <div role="table" aria-label="All applications" style="min-width:1116px">
+        <div role="row" class="gr" style="grid-template-columns:36px 170px minmax(220px,1fr) 124px 150px 120px 80px 96px 84px 36px;position:sticky;top:0;z-index:2;background:#FAF9F6;min-height:32px;border-top:1px solid #E3E1DA;font-size:11.5px;font-weight:600;color:#4A5157;letter-spacing:.03em">
+          <div role="columnheader" style="position:sticky;left:0;background:#FAF9F6"><input type="checkbox" aria-label="Select all"></div><div role="columnheader" style="position:sticky;left:36px;background:#FAF9F6">Company</div><div role="columnheader">Role</div><div role="columnheader">Status</div><div role="columnheader">Cycle</div><div role="columnheader">Role type</div><div role="columnheader">Applied</div><div role="columnheader" aria-sort="descending">Last update ↓</div><div role="columnheader">Source</div><div role="columnheader"><span class="sr">Details</span></div>
+        </div>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="12">
+          <div role="row" class="gr" style="grid-template-columns:36px 170px minmax(220px,1fr) 124px 150px 120px 80px 96px 84px 36px">
+            <div role="cell" style="position:sticky;left:0;background:#fff"><input type="checkbox" aria-label="{{r.selLabel}}"></div>
+            <div role="cell" style="position:sticky;left:36px;background:#fff;font-weight:600">{{r.co}}</div>
+            <div role="cell" title="{{r.role}}" style="color:#2D3439">{{r.role}}</div>
+            <div role="cell"><span class="chip" style="{{r.chipStyle}}">{{r.chip}}</span></div>
+            <div role="cell"><span style="{{r.cycStyle}}">{{r.cyc}}</span></div>
+            <div role="cell"><span style="{{r.typeStyle}}">{{r.type}}</span></div>
+            <div role="cell"><span style="{{r.appStyle}}">{{r.app}}</span></div>
+            <div role="cell" style="color:#2D3439">{{r.upd}}</div>
+            <div role="cell" style="display:flex;align-items:center;gap:6px;color:#4A5157"><sc-if value="{{r.recent}}" hint-placeholder-val="{{ false }}"><span title="{{r.recentNote}}" style="width:7px;height:7px;border-radius:50%;background:#0B6E78;flex:none"></span><span class="sr">{{r.recentNote}}</span></sc-if>{{r.src}}</div>
+            <div role="cell" style="padding:0 4px"><button class="ib" aria-label="{{r.openLabel}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg></button></div>
+          </div>
+        </sc-for>
+        <div style="display:flex;align-items:center;gap:14px;padding:12px 16px;font-size:12.5px;color:#4A5157">
+          <span>Showing 12 of 406</span>
+          <span style="display:inline-flex;align-items:center;gap:6px"><span aria-hidden="true" style="width:7px;height:7px;border-radius:50%;background:#0B6E78"></span>Changed automatically in the last 14 days</span>
+          <a href="#applications" style="margin-left:auto">Open full sheet</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const S = {
+      applied: ['Applied', 'background:#E8ECF1;color:#334155', '#64748B'],
+      oa: ['OA received', 'background:#FFEFD0;color:#7A4600', '#C98A1B'],
+      int: ['Interviewing', 'background:#2346B8;color:#fff', '#2346B8'],
+      offer: ['Offer', 'background:#16713E;color:#fff', '#16713E'],
+      rej: ['Rejected', 'background:#F7E4DF;color:#8A3424', '#B5543F'],
+      wd: ['Withdrawn', 'background:#fff;color:#57524C;box-shadow:inset 0 0 0 1px #BDB6AD', '#9A928A'],
+      unk: ['Unknown', 'background:#fff;color:#4E555D;outline:1px dashed #8C939B;outline-offset:-1px', '#fff']
+    };
+    const need = 'display:inline-block;font-size:12px;color:#7A4F00;background:#FFF7E3;outline:1px dashed #D9B25C;outline-offset:-1px;border-radius:4px;padding:2px 6px';
+    const plain = 'color:#2D3439';
+    const known = (v) => !/unknown/i.test(v);
+    const tile = (k, n, sub, active) => {
+      const unk = k === 'unk';
+      return {
+        label: S[k][0], n: n, sub: sub,
+        dot: 'width:9px;height:9px;border-radius:3px;background:' + S[k][2] + (unk ? ';outline:1.5px dashed #8C939B;outline-offset:-1.5px' : ''),
+        numStyle: "font:700 " + (active ? '30px' : '26px') + "/1.1 'Inter Tight',Inter,sans-serif;letter-spacing:-.02em;color:" + (active ? S[k][2] : '#15191C'),
+        style: 'display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:12px 14px;border-radius:10px;background:' + (unk ? '#FFFDF6' : '#fff') + ';border:1px ' + (unk ? 'dashed #C9A04A' : 'solid #E3E1DA') + ';color:#15191C'
+      };
+    };
+    const row = (co, role, st, cyc, type, app, upd, src, recentNote, inStage) => ({
+      co, role, inStage, upd, src, recentNote: recentNote || '', recent: !!recentNote,
+      chip: S[st][0], chipStyle: S[st][1],
+      cyc, cycStyle: cyc === 'Summer 2027' || cyc === 'Spring 2027' ? plain : need,
+      type, typeStyle: known(type) ? plain : need,
+      app, appStyle: known(app) ? plain : need,
+      openLabel: 'Open ' + co + ' details', selLabel: 'Select ' + co
+    });
+    const digestRow = (kind, co, role, before, after, prov) => ({
+      kind, co, role, prov, hasBefore: !!before, isNew: !before,
+      before: before ? S[before][0] : '', beforeStyle: before ? S[before][1] : '',
+      after: S[after][0], afterStyle: S[after][1],
+      kindStyle: 'font-size:11.5px;font-weight:600;letter-spacing:.02em;color:' + (kind === 'Rejected' ? '#8A3424' : kind === 'Moved' ? '#1D3C9E' : '#3A4147')
+    });
+    return {
+      activeTiles: [
+        tile('oa', '4', '1 new since Nov 24', true),
+        tile('int', '12', '1 new since Nov 24', true),
+        tile('offer', '1', 'Vantage Orbital', true)
+      ],
+      restTiles: [
+        tile('applied', '281', '+3 since Nov 24'),
+        tile('rej', '96', '+1 since Nov 24'),
+        tile('wd', '4', 'No change'),
+        tile('unk', '8', 'Status needs input')
+      ],
+      digest: [
+        digestRow('Moved', 'Tessellate AI', 'Software Engineer Intern (Backend) – Summer 2027', 'applied', 'int', 'Rules · email Nov 26'),
+        digestRow('Moved', 'Pinecrest Games', 'Gameplay Engineering Intern – Summer 2027', 'applied', 'oa', 'AI · email Nov 25'),
+        digestRow('Rejected', 'Larkspur Capital', 'Quant Developer Intern', 'oa', 'rej', 'Rules · email Nov 27'),
+        digestRow('New', 'Fernhill Systems', 'Platform Engineering Intern, Summer 2027', null, 'applied', 'You · Nov 26'),
+        digestRow('New', 'Orbital Freight', 'Software Engineer Intern – Fleet Telemetry (JR-118204)', null, 'applied', 'AI · email Nov 25'),
+        digestRow('New', 'Meridian Grid', 'Grid Software Intern', null, 'applied', 'Rules · email Nov 25')
+      ],
+      asks: [
+        { reason: 'Which application?', date: 'Nov 26', text: 'Halcyon Bio rejection matches 3 of your 19 Halcyon Bio rows.' },
+        { reason: 'Status would go backwards', date: 'Nov 24', text: 'Quarry Labs: Interviewing → Applied. Keep Interviewing?' },
+        { reason: 'Cycle conflict', date: 'Nov 23', text: 'Lumen Fabrication co-op: Spring 2027 or Fall 2027?' },
+        { reason: 'Is this an assessment?', date: 'Nov 27', text: 'Fernhill Systems: “Next steps: Online assessment”.' }
+      ],
+      active: [
+        row('Vantage Orbital', 'Ground Software Engineering Intern', 'offer', 'Summer 2027', 'Internship', 'Sep 9', '12d ago', 'Rules', 'Interviewing → Offer by rules, Nov 24', '12d'),
+        row('Tessellate AI', 'Software Engineer Intern (Backend) – Summer 2027', 'int', 'Summer 2027', 'Internship', 'Sep 14', '10d ago', 'Rules', 'Applied → Interviewing by rules, Nov 26', '10d'),
+        row('Northwind Robotics', '2027 Summer Intern, BS/MS, Software Engineering – Perception', 'int', 'Summer 2027', 'Internship', 'Sep 2', '13d ago', 'AI', 'OA received → Interviewing by AI, Nov 23', '13d'),
+        row('Copperline Trading', 'Quant Developer Intern', 'int', '2027 (season unknown)', 'Internship', 'Oct 1', '15d ago', 'Manual', '', '15d'),
+        row('Halcyon Bio', 'Computational Biology Software Intern, Summer 2027 (REQ-20418)', 'int', 'Summer 2027', 'Internship', 'Sep 22', '16d ago', 'Rules', '', '16d'),
+        row('Kestrel Security', 'Security Engineering Intern – Detection & Response', 'int', 'Summer 2027', 'Internship', 'Sep 30', '18d ago', 'Rules', '', '18d'),
+        row('Juniper Mobility', 'Software Engineer Intern, Vehicle Platform', 'int', 'Summer 2027', 'Internship', 'Sep 11', '20d ago', 'AI', '', '20d'),
+        row('Stonebridge Analytics', 'Data Engineering Intern (Summer 2027)', 'int', 'Summer 2027', 'Internship', 'Aug 28', '21d ago', 'Rules', '', '21d'),
+        row('Saltmarsh Energy', 'Embedded Software Intern – Grid Controls', 'int', 'Summer (year unknown)', 'Internship', 'Oct 4', '22d ago', 'Manual', '', '22d'),
+        row('Quarry Labs', 'Software Engineering Intern, Infrastructure', 'int', 'Summer 2027', 'Internship', 'Aug 30', '24d ago', 'Rules', '', '24d'),
+        row('Alder & Finch', 'Full Stack Engineering Intern', 'int', 'Summer 2027', 'Internship', 'Sep 18', '26d ago', 'Manual', '', '26d'),
+        row('Lumen Fabrication', 'Manufacturing Software Co-op – Spring 2027', 'int', 'Spring 2027', 'Co-op', 'Sep 5', '27d ago', 'Rules', '', '27d'),
+        row('Brightwater Health', 'Software Engineer Intern, Clinical Platform', 'int', 'Summer 2027', 'Internship', 'Sep 26', '31d ago', 'AI', '', '31d'),
+        row('Pinecrest Games', 'Gameplay Engineering Intern – Summer 2027', 'oa', 'Summer 2027', 'Internship', 'Oct 20', '11d ago', 'AI', 'Applied → OA received by AI, Nov 25', '11d'),
+        row('Cobalt Ridge', 'SWE Intern – Summer 2027 (Req #CR-55102)', 'oa', 'Summer 2027', 'Internship', 'Oct 15', '14d ago', 'Rules', '', '14d'),
+        row('Meridian Grid', 'Software Engineer Intern, Distributed Systems', 'oa', '2027 (season unknown)', 'Internship', 'Oct 22', '17d ago', 'Rules', '', '17d'),
+        row('Riverbend Logistics', 'Software Engineering Intern – Routing Optimization', 'oa', 'Unknown', 'Internship', 'Unknown', '19d ago', 'AI', '', '19d')
+      ],
+      rows: [
+        row('Larkspur Capital', 'Quant Developer Intern', 'rej', 'Summer 2027', 'Internship', 'Oct 2', '9d ago', 'Rules', 'OA received → Rejected by rules, Nov 27'),
+        row('Fernhill Systems', 'Platform Engineering Intern, Summer 2027', 'applied', 'Summer 2027', 'Internship', 'Nov 26', '10d ago', 'Manual', ''),
+        row('Orbital Freight', 'Software Engineer Intern – Fleet Telemetry (JR-118204)', 'applied', '2027 (season unknown)', 'Internship', 'Nov 25', '11d ago', 'AI', 'Created by AI, Nov 25'),
+        row('Meridian Grid', 'Grid Software Intern', 'applied', 'Summer 2027', 'Internship', 'Nov 25', '11d ago', 'Rules', 'Created by rules, Nov 25'),
+        row('Halcyon Bio', 'Software Engineering Intern – Lab Automation', 'rej', 'Summer 2027', 'Internship', 'Sep 22', '14d ago', 'Rules', ''),
+        row('Kestrel Security', 'New Grad Software Engineer, 2027 Start', 'rej', 'Unknown', 'New grad full-time', 'Sep 8', '16d ago', 'Rules', ''),
+        row('Stonebridge Analytics', 'Analytics Engineering Intern – Summer 2027', 'wd', 'Summer 2027', 'Internship', 'Aug 20', '19d ago', 'Manual', ''),
+        row('Alder & Finch', 'Software Engineer Intern (Payments)', 'rej', 'Summer 2027', 'Internship', 'Sep 3', '21d ago', 'AI', ''),
+        row('Juniper Mobility', 'Autonomy Software Intern, Motion Planning', 'applied', 'Summer 2027', 'Internship', 'Sep 11', '1mo ago', 'Rules', ''),
+        row('Brightwater Health', 'Data Science Intern – Population Health', 'unk', 'Unknown', 'Unknown', 'Unknown', '1mo ago', 'AI', ''),
+        row('Quarry Labs', 'Site Reliability Engineering Intern, Summer 2027', 'rej', 'Summer 2027', 'Internship', 'Aug 30', '1mo ago', 'Rules', ''),
+        row('Pinecrest Games', 'Tools Programmer Intern', 'applied', 'Summer (year unknown)', 'Internship', 'Oct 1', '2mo ago', 'Rules', '')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
