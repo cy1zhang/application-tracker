@@ -16,6 +16,10 @@ Design package: `docs/design/2026-12-06-redesign/`
   - `C-Inspector-Journey.dc.html` — **the Journey/Sankey + export** (direction C).
   - `A-Sheet-Journey.dc.html`, `B-Command-Journey.dc.html` — alternatives, reference only.
 
+## Open questions for the owner
+
+_None yet._
+
 ## Owner decisions (2026-12-06, asked before the overnight run)
 
 | Decision | Choice |
@@ -66,4 +70,244 @@ Design package: `docs/design/2026-12-06-redesign/`
 
 ## Decisions log (driver appends: decision · reason · cost if wrong)
 
+- 2026-12-06 · Resumed after WSL OOM stall (4 GB cap). WSL now 8 GB / 8 cores: up to 3 subagents at once, 2 while the
+  app-use agent or dev servers run; check `free -m` before each dispatch. Push unblocked (owner widened access);
+  open question 1 removed. `.github/workflows` must not be modified. · Owner instruction on resume. · n/a
+
 ## Verification log (driver appends: phase · commands run · results · what is NOT verified)
+
+## Global constraints (every task)
+
+- Product invariants from `AGENTS.md`: per-owner isolation, ownership only from the verified auth subject (never a
+  header/param choosing an owner); unknown stays `null` and renders "Unknown" (never infer dates, cycles, statuses,
+  rounds, identity; status never defaults to "applied"); deterministic rules before AI; ambiguous → manual review.
+- Synthetic data only (names from `docs/design/2026-12-06-redesign/brief.md`, `*.example` senders). No real company
+  names, people, email addresses, or email content in code, fixtures, seeds, screenshots, or docs.
+- Mockups in `docs/design/2026-12-06-redesign/mockups/*.dc.html` are the visual source of truth: read their inline
+  styles for exact colors, sizes, copy. Do not try to render them. Use only the mockup the task names.
+- Accessibility: real buttons/links/inputs with labels; `aria-label` on icon-only buttons; text contrast ≥ 4.5:1;
+  status colors differ in lightness, not hue alone; visible `:focus-visible` on every focusable element; no
+  global key handlers that steal typing from inputs.
+- No new runtime dependencies or external services (no web fonts from Google, no chart libraries) unless the task
+  says so; dev dependencies only with a recorded reason.
+- Keep existing behaviour and tests green unless the task replaces that behaviour; when a test asserts replaced
+  behaviour, update it in the same commit and say why in the report.
+- TDD: write the failing test first. Run the full suite for the side you touched before committing:
+  backend `cd backend && uv run ruff check . && uv run pytest -q`; frontend
+  `cd frontend && source ~/.nvm/nvm.sh && nvm use >/dev/null && npm run lint && npm test && npm run typecheck && npm run build`.
+- Commit with a conventional prefix, ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+  Never push, merge, deploy, or call AWS. Never use the claude.ai connectors.
+
+## Tasks
+
+### Task 0.1 — Local stack without Docker
+
+Goal: one command starts the whole local stack on WSL (no Docker, no Java, no sudo).
+- Add `scripts/dev-local.sh` (bash, `set -euo pipefail`) with subcommands `up`, `down`, `status`:
+  - `up`: start `uvx --from "moto[server]" moto_server -H 127.0.0.1 -p 8001` in the background (pid + log under
+    `.local/dev/`, git-ignored), wait until it answers, run
+    `cd backend && uv run --env-file ../.env.example python -m scripts.create_local_tables` (idempotent: tolerate
+    existing tables), start `uv run --env-file ../.env.example uvicorn app.main:app --port 8000` in the background,
+    then `npm run dev` for the frontend with Node from nvm (`source ~/.nvm/nvm.sh && nvm use`) in the background.
+    Wait for each to be ready; print the URLs. Optional `--seed` flag runs the seed script from Task 0.2 once it
+    exists (wire the flag in Task 0.2, not here).
+  - `down`: stop exactly the processes it started (by pid file), nothing else.
+  - `status`: print which are up.
+- Use `.env.example` values (fake). If `create_local_tables` cannot create tables against moto, fix the minimal
+  thing and explain.
+- Verify the frontend can load data through the vite proxy in local-dev auth mode (`LOCAL_DEV_SUBJECT`): find how
+  the frontend authenticates locally (AuthGate / auth config) and document it. If the frontend cannot reach a
+  signed-in state locally without Cognito, add the minimal local-only switch, gated so it can never be active in a
+  production build (test it), and record the decision.
+- Add a "Local stack without Docker (WSL)" section to `docs/DEVELOPMENT.md`.
+- Verification: `scripts/dev-local.sh up` then `curl` the health endpoint and `GET /applications` through
+  `http://127.0.0.1:5173/api/...` (or whatever the proxy path is) returning 200 with `[]`/empty list; `down` stops all.
+  Add an offline test only if it is cheap (e.g. `bash -n`); do not leave servers running.
+
+### Task 0.2 — Synthetic seed (~400 rows)
+
+Goal: `backend/scripts/seed_synthetic.py` fills the local stack with realistic synthetic data so the redesign can
+be judged against the real data SHAPE.
+- Refuse to run unless `AWS_ENDPOINT_URL_DYNAMODB` points at 127.0.0.1/localhost (test this guard).
+- Deterministic (fixed RNG seed); idempotent (`--reset` clears the owner's local items first, local only).
+- Owner = `LOCAL_DEV_SUBJECT`. Write through the existing repositories/services where possible so items have the
+  real schema (applications + audit events, review items, AI changes / processed emails, sync runs, settings).
+- Shape (brief.md, "Real data shape"): ~400 rows, ~280 companies (one company with 19 rows), statuses ≈ Applied
+  70%, Rejected 24%, Interviewing 3%, OA 1%, Withdrawn 1%, Offer 1 row, plus a few `null` (Unknown); role types
+  mostly internship, some co-op/new grad/unknown/null; cycles mostly Summer 2027, ~39% unknown, ~23% year-only;
+  role titles median ~41 chars, max ~123 (Workday-style with requisition ids); application dates mostly set, some
+  null. Generate company names by combining the brief's invented words (e.g. "Northwind", "Halcyon", "Larkspur"…
+  × "Robotics", "Bio", "Capital"…) — never real companies.
+- History: each row has a `created` event (origins mix of user/rules/ai) and status-transition `updated` events
+  consistent with its current status (e.g. Applied → OA received → Interviewing → Rejected), spread over
+  Aug–Nov 2026; some with `source_message_id`. A handful of recent (last 3 days) automated changes so
+  "recent change" tints have something to show.
+- Review items: at least one for each reason type in `api/types.ts` / backend domain (ambiguous_application with
+  2–3 candidate rows at the 19-row company, unknown_stage, conflicting_stages, status_regression
+  Interviewing→Applied, cycle_conflict, forwarded_message, subject_only_event, unparseable_message ×15 that look like
+  promotions/newsletters plus 2 that look like recruiting, ai_proposal with per-field evidence, …).
+- AI changes: ~60 created/updated with before→after, ~300 ignored (reasons `not_application:*`/`filtered:*`) with
+  subjects and senders.
+- Sync run in `reconnect_required` with last success 9 days before "now"; AI settings: provider gemini, key hint
+  present, queue with a few waiting.
+- Wire `scripts/dev-local.sh up --seed`.
+- Tests (moto): the guard, row count/shape bounds, every review reason present, determinism (two runs → same rows),
+  all data owned by the local subject only. Run the full backend suite.
+
+### Task 1.1 — Design tokens and status colors
+
+Source: `A-Sheet-Grid.dc.html`. In `frontend/src/styles.css`:
+- Add CSS custom properties on `:root`: neutral ramp (≈10 steps), one accent (+ hover/subtle), danger/warn/success,
+  9 status color pairs (applied, oa_received, interviewing, offer, offer_accepted, offer_declined, rejected,
+  withdrawn, unknown) that differ in lightness as well as hue, with OA/Interviewing/Offer reading as "active";
+  spacing scale (4px base), type scale, radii, shadows, focus ring.
+- Font stack: `Inter, ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif` with no web-font download.
+- Replace every hard-coded color in styles.css with tokens; delete the green→blue override block and the
+  duplicate media blocks, merging their effective result (no visual intent lost).
+- Status chip classes for all 9 keys (the two offer outcomes are styled now; their labels arrive in P7 — do not
+  add them to types/labels yet).
+- `:focus-visible` ring for links, buttons, inputs, selects, `[tabindex]`.
+- Test: a vitest test that parses styles.css and asserts no raw hex colors outside the `:root` token block, and
+  that the 9 status chip classes exist. Keep all existing tests green.
+
+### Task 1.2 — Consistent date formatting
+
+- One module `frontend/src/format/dates.ts`: `formatDate` (e.g. "Nov 6, 2026"; "Nov 6" in the current year if the
+  mockups do so), `formatDateTime`, `formatRelative` ("3 min ago", "yesterday", "Nov 27"), all taking an injectable
+  `now` for tests, all returning "Unknown" for null/invalid. Use them everywhere a date renders today.
+- Tests for each function including null, invalid, boundaries.
+
+### Task 2.1 — App shell, top bar, automation status
+
+Source: `A-Sheet-Grid.dc.html` (top bar), `B-Command-Overview.dc.html` (status ideas only).
+- Slim top bar: wordmark, primary navigation (Task 2.2 fills it), always-visible automation status:
+  "Synced 3 min ago" / "Gmail disconnected · last sync Nov 27 · Reconnect" (warn color) / "Syncing…", plus the AI
+  queue summary ("4 waiting for AI" / limit reached), Sync now, user menu with Sign out.
+- Data from the existing APIs (gmail connection + latest sync run, ai-queue status). Reconnect links to the
+  existing Gmail connect flow. Poll no more often than the current code does.
+- Remove the duplicated status lines that the top bar replaces (e.g. AiQueueStatus caption) without losing info.
+- Tests: connected/recent, reconnect_required, syncing, never connected, AI queue states.
+
+### Task 2.2 — Top-level navigation and Settings page
+
+- Replace the "Activity" toggle + inline Settings panel with real top-level navigation: Applications ·
+  Needs you (n, accent badge when n>0) · Change log · Ignored mail · Settings. (Journey is added in P6.)
+- Hash-based routing (`#/applications`, `#/needs-you`, …) with no new dependency, so back/forward and reload work.
+- Settings becomes its own page (automatic tracking mode, Gmail, AI settings, account), not a panel pushing the
+  grid down. Plan banner stays reachable where it makes sense (Applications or Settings) — record the choice.
+- Needs you = decision reviews (current "Needs a look"); Ignored mail = unparseable messages + AI-ignored mail
+  (current "Unparsed mail" + ignored entries of "AI changes"); Change log = created/updated AI changes. Contents are
+  restyled later (P4); here only move them.
+- Keyboard: nav is a list of links with `aria-current="page"`.
+- Update existing tests to the new structure; add routing tests.
+
+### Task 3.1 — Grid layout: density, sticky header, frozen company, columns, chooser
+
+Source: `A-Sheet-Grid.dc.html`.
+- 32px rows, sticky header, frozen (sticky-left) Company column, row number gutter if the mockup has one.
+- Columns: Company, Role, Role type, Cycle, Status, Applied, Last update (relative via `formatRelative`, sortable,
+  default sort = Last update desc). Column chooser (show/hide, persisted in localStorage with try/catch).
+- Mobile (≤560px): Cycle stays visible; the table scrolls horizontally inside its box; no document overflow.
+- Keep inline editing semantics (Enter edits, Esc cancels, Enter saves, version-conflict handling).
+
+### Task 3.2 — Status chips, totals bar, quick filters, pinned pipeline
+
+- Status chip component for all statuses incl. Unknown ("needs input" style for Unknown cycle/status).
+- Status totals bar: one clickable count per status (incl. Unknown); multi-select filter; clear-all.
+- Quick filters: Active (OA/Interviewing/Offer), New since last visit (rows whose `updated_at` is after the
+  previous visit timestamp in localStorage), Missing cycle.
+- Active pipeline rows pinned above the rest (a labeled group), unless the user sorts explicitly — record the rule.
+- Existing search/season/year/status filters keep working (status filter becomes the totals bar if the mockup does).
+
+### Task 3.3 — Active cell, arrow keys, provenance strip
+
+- Spreadsheet selection model: one active cell with a visible box; arrow keys move it; Enter edits; Esc cancels;
+  Tab leaves the grid normally (no Tab hijack) unless editing; Home/End/PageUp/PageDown if cheap.
+- Formula/provenance strip above the grid for the active cell: field, value, and provenance from history
+  ("Applied → OA received · from email Nov 6 · by rules"), with "Open email" when a source exists.
+- Keep existing EditableCell tests green or update them deliberately.
+
+### Task 3.4 — Recent-change tints and legend; Undo to history
+
+- Replace the triangle AI markers with a subtle tint on cells changed by rules/AI in the last 7 days (or since last
+  visit — record the rule), plus a legend ("Changed by automation recently"). No marker on old changes.
+- Undo leaves the cell editor; it lives in the row history (P5 inspector; until then in the existing history
+  drawer). Keep the undo API calls and their failure copy.
+
+### Task 4.1 — Needs you: question-first triage cards
+
+Source: `B-Command-NeedsYou.dc.html`.
+- One card per review, leading with a question specific to its reason (friendly copy for every reason key; no raw
+  enums anywhere, incl. status values and AI kinds).
+- Matching reviews show candidate rows inline ("Matches 3 of your 19 Halcyon Bio rows — which one?") with
+  one-click Attach, plus Create new row and Dismiss; other reasons offer Accept / Edit / Dismiss as today.
+- Evidence as a compact secondary quote (once, not per field); AI proposal fields with their quote on demand.
+- Compact cards (target ≤ 220px at 1440 for the common case), keyboard-operable, count in nav updates on resolve.
+- Keep all resolution API calls and version-conflict handling.
+
+### Task 4.2 — Backend: per-sender ignore rules (owner-scoped)
+
+- New owner-scoped sender-ignore rules: `GET/POST/DELETE /sender-ignore-rules` (exact sender address or domain;
+  record which). Stored per owner (DynamoDB, existing table conventions; add table/keys via `dynamodb_tables.py`
+  and the SAM template only if a new table is truly needed — prefer an existing users/settings table item).
+- The deterministic filter stage skips mail from ignored senders before AI (recorded as ignored with reason
+  `filtered:sender_ignored`), so it never reaches review or the AI queue.
+- Bulk dismiss: endpoint to dismiss many unparseable reviews at once (owner-scoped, version-checked per item).
+- Tests: cross-user access (owner B cannot read/delete A's rules or dismiss A's reviews), stale-version writes,
+  filter behaviour, idempotency.
+
+### Task 4.3 — Ignored mail view
+
+- Ignored mail page: unparseable messages and AI-ignored mail, each with subject, sender, one-line snippet
+  (from existing evidence/subject fields; never store new email content), received date.
+- Bulk "Dismiss all non-recruiting" (with count + confirm), per-sender "Always ignore" (uses Task 4.2),
+  "This was an application" stays.
+
+### Task 5.1 — History inspector panel
+
+Source: `C-Inspector-Table.dc.html` (panel only; ignore its grouped table).
+- Right-side panel for the selected row (opens from the active row / a row action; closes with Esc; on narrow
+  screens a full-width sheet). Editable fields (same semantics as cells), timeline with origin badge
+  (You / Rules / AI), before→after per field, "Open email", Undo (with failure copy), and any pending review for that
+  row inline with its resolution buttons.
+- Replaces the full-page detail swap and the RowMenu History drawer (Merge and Delete stay reachable).
+
+### Task 6.1 — Backend: journey aggregation endpoint
+
+- `GET /journey?cycle_season=&cycle_year=&role_type=&from=&to=&no_response_days=30` (owner-scoped, read-only) that
+  derives each application's stage path from its history events (created/updated status changes) and returns
+  nodes + links + counts: Applied → OA received → Interviewing (→ round 2, round 3 when P7 lands) → Offer
+  (→ Accepted/Declined), exits Rejected/Withdrawn per stage, "No response" = current status applied with no
+  update for N days, "Still applied" for the rest; unknown status and unknown cycle counted separately with labels.
+- Flow conservation: for every node inflow = sum(outflow) + remaining; total = number of rows in scope.
+- Tests: owner isolation, filters, conservation (property-based with Hypothesis if available as a dev dependency),
+  unknowns never inferred, deleted rows excluded, merged rows handled.
+
+### Task 6.2 — Journey view
+
+Source: `C-Inspector-Journey.dc.html`, restyled into A's tokens.
+- Nav item "Journey". Inline-SVG Sankey (own layout code, no library), filters (cycle, role type, date range,
+  no-response days), honest unknown labels, selected band shows its applications list; band click filters the
+  Applications grid (via route state).
+
+### Task 6.3 — Journey exports
+
+- Export panel: Copy SankeyMATIC text (`Applied [86] Rejected` lines), Download SVG, Download PNG (canvas from the
+  SVG), Download CSV (rows + status history). Tests for text and CSV generation; PNG/SVG smoke-tested.
+
+### Task 7.1 — New statuses and interview_round through the stack
+
+- Domain: statuses `offer_accepted`, `offer_declined`; nullable int `interview_round` (≥1) on applications;
+  DynamoDB repo, audit events, API models, validation (round only meaningful for interviewing and later; never
+  defaulted; existing rows stay `null`).
+- Frontend: types, labels ("Accepted offer", "Declined offer", "Interview · round 2"), chips, filters, totals bar,
+  editors.
+- Tests: create/patch/round-trip, cross-user, stale version.
+
+### Task 7.2 — Rules and AI: rounds on evidence, outcomes never
+
+- Rules/AI may raise `interview_round` only when an email clearly invites to a NEW round (and only upward); never set
+  `offer_accepted`/`offer_declined` (strip/reject in every path, incl. AI output validation, review accept paths that
+  originate from AI/rules, and auto-apply). Users can set both manually.
+- Evaluation gates updated (synthetic cases). Docs: `docs/PRD.md`, `docs/TECHNICAL_DESIGN.md`.
+- Journey uses rounds (Interview → 2nd round → 3rd round) and the manual outcomes.
