@@ -44,7 +44,7 @@ _None yet._
 - [x] P1 Visual system: CSS custom-property tokens (neutral ramp, one accent, 9 status colors distinct in
       lightness, spacing/type scale, radii, focus ring) from mockup A; remove the green→blue override block;
       consistent date formatting.
-- [ ] P2 App shell: slim top bar with always-visible automation status (synced N min ago / Gmail disconnected ·
+- [x] P2 App shell: slim top bar with always-visible automation status (synced N min ago / Gmail disconnected ·
       last sync · Reconnect / AI queue), real top-level navigation: Applications · Needs you (n, accent) ·
       Journey · Change log · Ignored mail · Settings (Settings no longer an inline panel pushing the grid down).
 - [ ] P3 Grid: 32px rows, sticky header, frozen Company column, columns incl. Role type / Applied / Last update
@@ -107,6 +107,13 @@ _None yet._
   built from the reviewed per-phase snapshot diff (`git apply --cached`), so phase commits stay separable while later
   phases continue in the working tree. Each phase commit is re-verified in the `../at-p0` worktree checked out at
   that commit. · Wall-clock. · If a snapshot diff were wrong the worktree checks would catch it.
+- 2026-12-06 · P2 shell: one Gmail/sync poller (`GmailSyncProvider`) shared by top bar and Settings, same
+  15 s/60 s intervals but now running whenever Gmail is connected (not only while Settings is open) — +1
+  `GET /syncs/latest` per idle minute. Routes `#/applications` (default; unknown hash → replaceState),
+  `#/needs-you`, `#/change-log`, `#/ignored-mail`, `#/settings`; Google OAuth return (`/?gmail=`) opens Settings.
+  Plan banner stays on Applications (Settings links to it in plan mode). Nav counts only on Applications and Needs you
+  (Change log / Ignored mail counts return in P4). AiQueueStatus caption removed (moved into the top bar). · Always
+  visible status needs live data; brief. · One extra light request per minute.
 - 2026-12-06 · Per-phase commits: implementers do NOT commit; the orchestrator snapshots the working tree as
   unreferenced commit objects (`refs/sdd/snap`, never pushed) to produce per-task review diffs, and makes one commit
   per verified phase. · Owner commit rule + per-task review still needs diffs. · None on the branch history.
@@ -136,8 +143,11 @@ _None yet._
 
 - P1 (Tasks 1.1, 1.2): task reviews clean (1.1 after one fix round: Rejected vs Applied lightness). Status fills
   ≥ 9 L* apart (95/86/76/64/40/27), chip text contrast ≥ 5.28:1, focus ring on all focusables; dates via
-  `format/dates.ts` everywhere (tests pinned to UTC/LA/Auckland). Frontend checks on the exact P1 commit: see next
-  line. NOT verified: browser rendering of P1 alone (seen in later passes).
+  `format/dates.ts` everywhere (tests pinned to UTC/LA/Auckland). Exact P1 commit 749529d in `../at-p0`: lint,
+  typecheck, build clean; vitest 276/276. NOT verified: browser rendering of P1 alone (seen in later passes).
+- P2 (Tasks 2.1, 2.2): task reviews clean (2.1 minors folded into 2.2 and fixed with tests: AI-queue refetch on
+  plan→on, stable PlanBanner callback, Retry when the first Gmail lookup fails, single Sync now/alert). Exact P2
+  commit checks and app-use p2: see below.
 
 ## Global constraints (every task)
 

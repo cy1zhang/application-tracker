@@ -182,21 +182,17 @@ test("opening another row action list closes the previous one", () => {
   expect(screen.getAllByRole("button", { name: "History" })).toHaveLength(1);
 });
 
-test("test_needs_a_look_tab_shows_review_queue", () => {
+test("Needs you shows the review queue", () => {
   const review: ReviewItem = {
     message_id: "synthetic-review", reason: "ambiguous_application", evidence: "Synthetic evidence",
     received_at: null, thread_id: null, source_url: "https://example.test/email", subject: null, sender: null,
     application_id: acme.application_id, proposed_status: "interviewing", proposed_season: null, proposed_year: null,
   };
-  render(<Sheet applications={[acme]} reviews={[review]} onReload={vi.fn()} mode="live" />);
+  render(<Sheet applications={[acme]} reviews={[review]} onReload={vi.fn()} mode="live" page="needs-you" />);
 
-  fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
-  fireEvent.click(screen.getByRole("tab", { name: "Needs a look (1)" }));
-  expect(screen.getByRole("heading", { name: "Needs a look" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Needs you" })).toBeInTheDocument();
   expect(screen.getByText("Synthetic evidence")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Accept proposal" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Open email" })).toHaveAttribute("href", "https://example.test/email");
-  expect(screen.queryByRole("button", { name: "Analyze with Ollama" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
   expect(screen.queryByRole("button", { name: "Analyze with Ollama" })).not.toBeInTheDocument();
 });

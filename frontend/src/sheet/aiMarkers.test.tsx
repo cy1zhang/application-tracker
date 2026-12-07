@@ -98,9 +98,7 @@ test("marker undo reports a hand edit conflict", async () => {
 test("created-row undo conflict names the row", async () => {
   vi.mocked(listAiChanges).mockResolvedValue({ items: [{ ...latest, action: "created" }], next_cursor: null });
   vi.mocked(undoAiChange).mockRejectedValue(new ApiError(409, "changed_since"));
-  render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" />);
-  fireEvent.click(await screen.findByRole("button", { name: /^Activity(?: \(|$)/ }));
-  fireEvent.click(screen.getByRole("tab", { name: /AI changes/ }));
+  render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" page="change-log" />);
   fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("This row changed after the AI added it.");
 });

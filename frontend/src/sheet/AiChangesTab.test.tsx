@@ -22,13 +22,10 @@ afterEach(() => vi.resetAllMocks());
 test("test_undo_calls_api_and_reloads", async () => {
   vi.mocked(listAiChanges)
     .mockResolvedValueOnce({ items: [update], next_cursor: null })
-    .mockResolvedValueOnce({ items: [update], next_cursor: null })
     .mockResolvedValue({ items: [{ ...update, undone_at: "2026-10-22T12:00:00Z" }], next_cursor: null });
   vi.mocked(undoAiChange).mockResolvedValue({ undone: true });
   const onReload = vi.fn();
-  render(<Sheet applications={[application]} reviews={[]} onReload={onReload} mode="live" />);
-  fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
-  fireEvent.click(screen.getByRole("tab", { name: /AI changes/ }));
+  render(<Sheet applications={[application]} reviews={[]} onReload={onReload} mode="live" page="change-log" />);
 
   expect(await screen.findByText("Acme → Interviewing")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Undo" }));
@@ -40,24 +37,20 @@ test("test_undo_calls_api_and_reloads", async () => {
 test("test_undo_changed_since_message", async () => {
   vi.mocked(listAiChanges).mockResolvedValue({ items: [update], next_cursor: null });
   vi.mocked(undoAiChange).mockRejectedValue(new ApiError(409, "changed_since"));
-  render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" />);
-  fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
-  fireEvent.click(screen.getByRole("tab", { name: /AI changes/ }));
+  render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" page="change-log" />);
   fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent("This cell changed after the AI set it.");
 });
 
-test("test_tab_pages_50_with_show_more", async () => {
+test("Ignored mail pages AI-ignored mail 50 at a time with Show more", async () => {
   const first = Array.from({ length: 50 }, (_, index) => ({ ...update, message_id: `msg-${index}`, action: "ignored" as const, reason: "not_application:job_alert" }));
   vi.mocked(listAiChanges).mockImplementation(async (cursor) => cursor
     ? { items: [{ ...update, message_id: "msg-50", action: "ignored", reason: "not_application:newsletter_or_event" }], next_cursor: null }
     : { items: first, next_cursor: "next-page" });
-  render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" />);
-  fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
-  fireEvent.click(screen.getByRole("tab", { name: /AI changes/ }));
+  render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" page="ignored-mail" />);
 
-  const panel = screen.getByRole("tabpanel", { name: /AI changes/ });
+  const panel = screen.getByRole("region", { name: "Ignored by AI" });
   await waitFor(() => expect(within(panel).getAllByRole("listitem")).toHaveLength(50));
   expect(within(panel).queryByText("Ignored: newsletter or event")).not.toBeInTheDocument();
   fireEvent.click(within(panel).getByRole("button", { name: "Show more" }));
@@ -69,9 +62,7 @@ test("test_reconsider_on_ignored_line", async () => {
   vi.mocked(listAiChanges).mockResolvedValue({ items: [{ ...update, action: "ignored", reason: "not_application:job_alert" }], next_cursor: null });
   vi.mocked(reconsiderAiChange).mockResolvedValue({ queued: true });
   const onReload = vi.fn();
-  render(<Sheet applications={[application]} reviews={[]} onReload={onReload} mode="live" />);
-  fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
-  fireEvent.click(screen.getByRole("tab", { name: /AI changes/ }));
+  render(<Sheet applications={[application]} reviews={[]} onReload={onReload} mode="live" page="ignored-mail" />);
 
   expect(await screen.findByText("Ignored: job alert")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "This was an application" }));
@@ -86,33 +77,43 @@ test("an update with several fields uses its stage in the summary", async () => 
       status: { before: "applied", after: "interviewing" },
     } }], next_cursor: null,
   });
-  render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" />);
-  fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
-  fireEvent.click(screen.getByRole("tab", { name: /AI changes/ }));
+  render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" page="change-log" />);
 
   expect(await screen.findByText("Acme → Interviewing")).toBeInTheDocument();
 });
 
 
-test("refreshes AI changes on each tab entry", async () => {
+test("refreshes AI changes each time Change log is entered", async () => {
   vi.mocked(listAiChanges).mockResolvedValueOnce({ items: [], next_cursor: null })
     .mockResolvedValueOnce({ items: [update], next_cursor: null })
     .mockResolvedValue({ items: [{ ...update, undone_at: "2026-10-22T12:00:00Z" }], next_cursor: null });
-  render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" />);
+  const props = { applications: [application], reviews: [], onReload: vi.fn(), mode: "live" as const };
+  const view = render(<Sheet {...props} />);
   await act(async () => {});
-  fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
-  fireEvent.click(screen.getByRole("tab", { name: /AI changes/ }));
+  view.rerender(<Sheet {...props} page="change-log" />);
   expect(await screen.findByText("Acme → Interviewing")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("tab", { name: /Applications/ }));
-  fireEvent.click(screen.getByRole("tab", { name: /AI changes/ }));
+  view.rerender(<Sheet {...props} page="applications" />);
+  view.rerender(<Sheet {...props} page="change-log" />);
   expect(await screen.findByText("Already undone.")).toBeInTheDocument();
 });
 
-test("retries a failed AI changes load from the tab", async () => {
+test("Change log lists created and updated changes, and ignored mail stays on Ignored mail", async () => {
+  vi.mocked(listAiChanges).mockResolvedValue({ items: [
+    update,
+    { ...update, message_id: "msg-2", action: "ignored", reason: "not_application:job_alert", application_id: null, changes: {} },
+  ], next_cursor: null });
+  const props = { applications: [application], reviews: [], onReload: vi.fn(), mode: "live" as const };
+  const view = render(<Sheet {...props} page="change-log" />);
+  expect(await screen.findByText("Acme → Interviewing")).toBeInTheDocument();
+  expect(screen.queryByText("Ignored: job alert")).not.toBeInTheDocument();
+  view.rerender(<Sheet {...props} page="ignored-mail" />);
+  expect(await screen.findByText("Ignored: job alert")).toBeInTheDocument();
+  expect(screen.queryByText("Acme → Interviewing")).not.toBeInTheDocument();
+});
+
+test("retries a failed AI changes load from Change log", async () => {
   vi.mocked(listAiChanges).mockRejectedValue(new Error("Feed unavailable"));
-  render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" />);
-  fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
-  fireEvent.click(screen.getByRole("tab", { name: /AI changes/ }));
+  render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" page="change-log" />);
   expect(await screen.findByRole("alert")).toHaveTextContent("Feed unavailable");
   vi.mocked(listAiChanges).mockResolvedValue({ items: [update], next_cursor: null });
   fireEvent.click(screen.getByRole("button", { name: "Retry AI changes" }));

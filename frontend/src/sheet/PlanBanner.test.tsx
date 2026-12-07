@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { ApiError, applyPlan, getGmailConnection, getPlanReport, getSettings, setAutoApplyMode } from "../api/client";
+import { ApiError, applyPlan, getPlanReport, getSettings, setAutoApplyMode } from "../api/client";
 import type { PlanReportResponse } from "../api/types";
+import { makeApplication } from "../test/fixtures";
 import { Sheet } from "./Sheet";
 
 vi.mock("../api/client", async (importOriginal) => {
@@ -10,7 +11,6 @@ vi.mock("../api/client", async (importOriginal) => {
   return {
     ...actual,
     applyPlan: vi.fn(),
-    getGmailConnection: vi.fn(),
     getPlanReport: vi.fn(),
     getSettings: vi.fn(),
     setAutoApplyMode: vi.fn(),
@@ -37,7 +37,6 @@ function renderSheet(mode: "off" | "plan" | "on") {
 }
 
 beforeEach(() => {
-  vi.mocked(getGmailConnection).mockResolvedValue({ connected: false, email: null });
   vi.mocked(getSettings).mockResolvedValue({
     available_providers: [], hugging_face_host: null, provider: null, key_hint: null, enabled: false,
     key_status: null, requests_today: 0, daily_limit: 50, usage_day: "2026-10-20",
@@ -93,15 +92,6 @@ test("test_report_lists_sample", async () => {
   expect(within(plan).getByRole("columnheader", { name: "Open email" })).toBeInTheDocument();
   const row = within(plan).getByRole("row", { name: /Acme Engineer Applied Summer 2027 Create Open email/i });
   expect(within(row).getByRole("link", { name: "Open email" })).toHaveAttribute("href", report.report.sample[0].source_url);
-});
-
-test("test_start_tracking_sets_mode_plan", async () => {
-  renderSheet("off");
-  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-  fireEvent.click(screen.getByRole("button", { name: "Start automatic tracking (plan first)" }));
-
-  await waitFor(() => expect(setAutoApplyMode).toHaveBeenCalledWith("plan"));
-  expect(await screen.findByText("AI analyzed 4 of 4 emails")).toBeInTheDocument();
 });
 
 test("rechecks plan counts before applying and requires confirmation of changed counts", async () => {
@@ -239,32 +229,27 @@ test("retries a failed first plan report load", async () => {
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
-
-test.each(["on", "plan"] as const)("turning off %s tracking requires confirmation and updates the visible mode", async (mode) => {
-  vi.mocked(setAutoApplyMode).mockResolvedValue({ auto_apply_mode: "off" });
-  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+test("re-rendering the sheet (typing a search) does not restart the applying check", async () => {
+  vi.useFakeTimers();
   try {
-    renderSheet(mode);
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    fireEvent.click(screen.getByRole("button", { name: "Turn off automatic tracking" }));
-    expect(setAutoApplyMode).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Turn off automatic tracking" }));
-    expect(await screen.findByRole("button", { name: "Start automatic tracking (plan first)" })).toBeInTheDocument();
-    expect(setAutoApplyMode).toHaveBeenCalledWith("off");
-    expect(screen.queryByRole("button", { name: "Turn off automatic tracking" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Review plan" })).not.toBeInTheDocument();
-  } finally { confirm.mockRestore(); }
-});
-
-test("failed turn off keeps automatic tracking enabled and offers retry", async () => {
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-  vi.mocked(setAutoApplyMode).mockRejectedValueOnce(new Error("Settings unavailable")).mockResolvedValue({ auto_apply_mode: "off" });
-  try {
-    renderSheet("on");
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    fireEvent.click(screen.getByRole("button", { name: "Turn off automatic tracking" }));
-    expect(await screen.findByText("Settings unavailable")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Turn off automatic tracking" }));
-    expect(await screen.findByRole("button", { name: "Start automatic tracking (plan first)" })).toBeInTheDocument();
-  } finally { confirm.mockRestore(); }
+    const onModeChange = vi.fn();
+    const onReload = vi.fn();
+    vi.mocked(getSettings).mockResolvedValue({
+      available_providers: [], hugging_face_host: null, provider: null, key_hint: null, enabled: false,
+      key_status: null, requests_today: 0, daily_limit: 50, usage_day: "2026-10-20", auto_apply_mode: "plan",
+    });
+    const view = render(<Sheet applications={[makeApplication()]} reviews={[]} onReload={onReload} mode="plan" onModeChange={onModeChange} />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Review plan" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm apply" }));
+    await act(async () => {});
+    expect(screen.getByText("Applying…")).toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "a" } });
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "ac" } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_500); });
+    expect(getSettings).toHaveBeenCalledOnce();
+    view.unmount();
+  } finally { vi.useRealTimers(); }
 });
