@@ -10,9 +10,12 @@ import type {
   ApplicationEvent,
   ApplicationPage,
   ApplicationPatch,
+  Journey,
+  JourneyQuery,
   MergeRequest,
   PlanReportResponse,
   PlanExpectedCounts,
+  RecentChange,
   ReviewDismissItem,
   ReviewDismissResult,
   ReviewItem,
@@ -76,6 +79,15 @@ async function errorMessage(response: Response): Promise<string> {
     const body = await response.json();
     if (typeof body?.detail === "string") {
       return body.detail;
+    }
+    // FastAPI validation errors: [{ loc: ["query", "from"], msg: "…" }, …] → "from: …; …".
+    if (Array.isArray(body?.detail)) {
+      const messages = body.detail.flatMap((item: { loc?: unknown[]; msg?: unknown }) => {
+        if (typeof item?.msg !== "string") return [];
+        const field = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : undefined;
+        return [typeof field === "string" && item.loc!.length > 1 ? `${field}: ${item.msg}` : item.msg];
+      });
+      if (messages.length > 0) return messages.join("; ");
     }
   } catch {
     // The error body was not JSON; use the generic message.
@@ -151,6 +163,19 @@ export async function listAllReviews(): Promise<ReviewItem[]> {
     cursor = page.next_cursor;
   } while (cursor !== null);
   return reviews;
+}
+
+export function getJourney(query: JourneyQuery): Promise<Journey> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined) params.set(key, String(value));
+  }
+  const search = params.toString();
+  return request<Journey>(`/journey${search ? `?${search}` : ""}`);
+}
+
+export function listRecentChanges(days: number): Promise<RecentChange[]> {
+  return request<RecentChange[]>(`/applications/recent-changes?${new URLSearchParams({ days: String(days) })}`);
 }
 
 export function listAiChanges(cursor?: string): Promise<AiChangePage> {

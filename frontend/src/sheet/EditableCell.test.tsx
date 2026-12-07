@@ -248,15 +248,6 @@ test("test_conflict_message_clears_on_next_edit", async () => {
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
-test("test_company_detail_button_has_distinct_name", () => {
-  const { cells, onSelect } = renderGrid();
-  const details = within(cells[0]).getByRole("button", { name: "Open details for Acme" });
-  fireEvent.click(details);
-  expect(onSelect).toHaveBeenCalledWith("app-1");
-  expect(cells[0]).not.toHaveAttribute("aria-label");
-});
-
-
 test("disables the busy editor and ignores Escape until Enter save settles", async () => {
   let finish!: (saved: typeof application) => void;
   vi.mocked(updateApplication).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));

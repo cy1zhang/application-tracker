@@ -1,5 +1,40 @@
 # UI redesign: sheet grid + triage + history inspector + Journey (2026-12-06)
 
+## Morning summary (2026-12-07, run stopped early by the owner)
+
+**Landed on `claude/redesign`** (commits 37672b2..HEAD, all pushed; nothing merged or deployed; no AWS calls):
+- P0 local stack without Docker + synthetic seed (37672b2), P1 tokens/status colours/dates (749529d), P2 app shell
+  and automation status (3563c96).
+- P3 grid + P4 triage: efc59b1 (P4 backend: sender-ignore rules, bulk dismiss) and b8353ed (P3/P4 frontend + P2
+  fixes).
+- Last commit (P5/P6 partial + Task 3.5, all task-reviewed): Task 5.1 history inspector panel (replaces the detail
+  page and History drawer; stable grid body so unsaved edits survive regrouping; one Tab stop); Task 5.2a
+  (always-ignore rules list, per-row accessible names, Needs-you busy state, 404 refetch loop fixed); Task 3.5
+  (`GET /applications/recent-changes`, teal tint + dot for rules and AI changes); Tasks 6.1–6.3 Journey (`GET
+  /journey`, Sankey view with table alternative and grid hand-off, SankeyMATIC/SVG/PNG/CSV exports); Codex
+  interaction tests for P3/P4 (grid, triage, sender-ignore API).
+- Checks on that last commit's tree: backend ruff clean, pytest 1582 passed; frontend lint/typecheck/build clean,
+  vitest 593/593.
+
+**Unfinished:**
+- Task 5.2b (375 px top bar clipping, totals bar above the fold, edited-row jump, Clear filters) — stopped before
+  any edits. Task 6.4 (dated status history in /journey + CSV, 6.3 export fixes) — partial, unreviewed, on branch
+  `claude/redesign-wip`. So P5 and P6 are not checked off.
+- P7 (new statuses, interview rounds) and P8 not started. NOT done: Codex static review of the last commit, Codex
+  dynamic tests and formal analyses for P6, app-use passes after P5/P6, the final whole-branch Codex review and
+  the final app-use pass. HANDOFF.md not updated (owner instruction).
+
+**Deferred minors** (for the final review to triage): 4.2 dismiss cap 500/hot item; 3.1 sort localeCompare; Ignored
+mail nav count; AiChangesTab unused ignored-entry code; frontend sender parsing narrower than backend; tint vs
+active-row only by hue inside active row (3.4, partly fixed by 3.5); 7-day window by received time; no-op null→null
+create changes can hide a merged row's tint; forced-colors loses tint+dot; plan apply doesn't refresh tints until
+the next sync; events partition read has no projection (reads Gmail items); one malformed audit item fails the
+whole journey; group label rows lost rowgroup semantics; Undo fetches history twice; Esc in inline review/merge
+form closes the whole panel; one unexplained browser editor loss on regroup; Journey light tints and Withdrawn vs
+Offer under red-green CVD (labelled); react-dom/server lazy chunk (62 kB gz) for SVG export; review notice names
+not unique for repeated subjects; group row lacks a pointer to the rules list. Flaky under load (passed on rerun):
+App tests "sync finishing as completed refreshes" and "creates an application and opens it in the inspector".
+
 Branch: `claude/redesign` (off `claude/fable-review` @ 873c000). Draft PR base: `claude/fable-review`.
 Driver: Claude (Opus) orchestrator running unattended on asus (WSL), using subagent-driven development.
 Reviewer/tester: Codex (`codex exec`), plus Claude app-use subagents against the local stack.
@@ -156,6 +191,21 @@ _None yet._
   `styles.css`, so they land as one frontend commit plus one P4 backend commit (the brief allows two per phase when
   backend and frontend separate); P2 fixes (Task 2.3) ride in the frontend commit. Task 3.5 (rules-origin tints) lands
   with P6. · Splitting shared files by hunk risks a broken intermediate commit. · Coarser history.
+- 2026-12-06 · App-use p34 + Codex static p34 triage: two Codex P2s accepted — row identity across grouping
+  changes (folded into 5.1, which restructures the grid) and sender rules unremovable once their mail is gone
+  (→ 5.2). App-use majors (375 px top bar clipping, totals bar below the fold) and minors → Task 5.2; "Open
+  details" second Tab stop → 5.1; AI tint vs active-column lavender → Task 3.5 (distinct tint). · Fix where the code
+  is being touched next. · One more task.
+- 2026-12-06 · P6 Journey: every row starts at an "All applications" root (all rows in scope with a known status —
+  not an inferred status); a row first recorded at a later stage goes straight there; regressions down the ladder
+  are corrections (the current status decides the end); merged duplicates' `created` events only add stages;
+  "No response" = still at Applied with no status change by anyone for N days (default 30, 1–365); the date filter
+  uses the application date and unknowns go to labelled buckets (a row counted once, in the first matching
+  bucket); events are loaded with one owner-partition read. The view uses its own SVG layout with a table
+  alternative and a "Skip to table" control; band picks filter the grid by id with a clearable chip and grid
+  counts follow the pick. Exports: SankeyMATIC text (unknowns as `//` comments), standalone SVG, 2× PNG, CSV
+  (RFC 4180, formula-injection guard); dated history added in Task 6.4. · Brief + unknowns never inferred. ·
+  Live-data latency unmeasured.
 - 2026-12-06 · Per-phase commits: implementers do NOT commit; the orchestrator snapshots the working tree as
   unreferenced commit objects (`refs/sdd/snap`, never pushed) to produce per-task review diffs, and makes one commit
   per verified phase. · Owner commit rule + per-task review still needs diffs. · None on the branch history.
@@ -189,7 +239,24 @@ _None yet._
   typecheck, build clean; vitest 276/276. NOT verified: browser rendering of P1 alone (seen in later passes).
 - P2 (Tasks 2.1, 2.2): task reviews clean (2.1 minors folded into 2.2 and fixed with tests: AI-queue refetch on
   plan→on, stable PlanBanner callback, Retry when the first Gmail lookup fails, single Sync now/alert). Exact P2
-  commit checks and app-use p2: see below.
+  commit 3563c96 in `../at-p0`: lint, typecheck, build clean; vitest 325/325. App-use p2 (headless Chromium, Gmail
+  connection stubbed): persistent Gmail/AI status on every route, nav with aria-current and badges, back/forward and
+  unknown-hash fallback, no horizontal scroll at 1440/1024/375. Majors/minors (375 px header 28% of the screen,
+  101 px desktop header, `?gmail=` return, Settings-vs-bar wording, AI hint not a link, badge latency) → Task 2.3,
+  re-checked in app-use p34. NOT verified: the real OAuth return on AWS.
+- P3 + P4 (Tasks 2.3, 3.1–3.4, 4.1–4.3): task reviews clean (2.3: tab order; 3.3: one Tab stop + merged provenance;
+  3.4: drawer lost after Undo; 4.2: race/limits; 4.3: bulk predicate narrowed to owner rules, recruiting-platform
+  domain guard — each after one fix round). Exact commits efc59b1 (P4 backend) + b8353ed (P3/P4 frontend) in
+  `../at-p0`: backend ruff clean, pytest 1484 passed (1 warning), `evaluation.run --check` exit 0; frontend lint,
+  typecheck, build clean, vitest 476/476, `npm audit` 0. One flaky run of App.test "sync finishing as completed
+  refreshes" seen during 3.4 (passed alone and in later full runs) — watch. Codex static/dynamic and app-use p34:
+  see below. NOT verified: sender rules against real Gmail headers.
+
+- P5 partial + P6 partial + Task 3.5 (Tasks 5.1, 5.2a, 3.5, 6.1–6.3; Codex P3/P4 interaction tests): task reviews
+  clean (5.1, 6.1, 6.2 after one fix round each; 5.2a, 3.5, 6.3 first pass). Codex dynamic p34 found 4 bugs (3
+  fixed by 5.1, 1 by 5.2a; tests now normal). Tree checks before the commit: backend ruff clean, pytest 1582 passed;
+  frontend lint/typecheck/build clean, vitest 593/593. NOT verified: Codex static review of this commit, P6 Codex
+  dynamic/formal tests, app-use passes after P5/P6, real data.
 
 ## Global constraints (every task)
 
@@ -389,6 +456,8 @@ Source: `A-Sheet-Grid.dc.html`.
   (sibling of the existing owner-events query), bounded; cross-user + window tests.
 - Frontend: tint uses it for rules and AI alike with the same rule as 3.4 (latest automation change, not undone, still
   the cell's value, within 7 days); legend "Changed by automation in the last 7 days"; strip unchanged.
+- The tint must be distinguishable from the active-column highlight (app-use p34: both lavender) — distinct hue
+  and/or a non-colour marker; contrast ≥ 4.5:1 for text.
 
 ### Task 4.1 — Needs you: question-first triage cards
 
@@ -428,6 +497,20 @@ Source: `C-Inspector-Table.dc.html` (panel only; ignore its grouped table).
   row inline with its resolution buttons.
 - Replaces the full-page detail swap and the RowMenu History drawer (Merge and Delete stay reachable).
 
+### Task 5.2 — Usability follow-ups from app-use p34 and Codex (added by orchestrator)
+
+- Top bar at 375–390 px (major): all five tabs reachable and the active tab visible (wrap or compact menu, or scroll
+  the active tab into view with an edge cue); status condensed so the AI notice and its link are reachable.
+- Totals bar (major): progress at a glance on the first screen at 1440×900 — move it next to the quick filters (or
+  sticky at the window bottom); keep its filter behaviour.
+- Ignored mail: saved sender rules stay listed and removable even when no mail from that sender remains (Codex P2);
+  per-row accessible names include the sender/subject ("Always ignore careers@…"), focus moves into the choice
+  panel; caution when the sender's mail mentions an application; heading count stable while loading.
+- Needs you: immediate busy state after Attach/Yes (no focus drop to body); stop the repeated
+  `GET /api/applications/<id>` 404s.
+- Grid: an edited row keeps its place until the next reload/blur (no jump to the top of the pinned list); empty
+  filter state offers "Clear filters".
+
 ### Task 6.1 — Backend: journey aggregation endpoint
 
 - `GET /journey?cycle_season=&cycle_year=&role_type=&from=&to=&no_response_days=30` (owner-scoped, read-only) that
@@ -450,6 +533,14 @@ Source: `C-Inspector-Journey.dc.html`, restyled into A's tokens.
 
 - Export panel: Copy SankeyMATIC text (`Applied [86] Rejected` lines), Download SVG, Download PNG (canvas from the
   SVG), Download CSV (rows + status history). Tests for text and CSV generation; PNG/SVG smoke-tested.
+
+### Task 6.4 — Dated status history in the Journey CSV (added by orchestrator)
+
+- `/journey` returns, per application in scope, its status changes (date, from, to, origin) from the events it
+  already loads (no extra DynamoDB calls; bounded); unknown stays null. The CSV gains the dated history (a second
+  "status changes" section, one row per change), so "rows + status history" holds.
+- Also: "data as of" uses the local date like the filenames; object URLs revoked after the download starts; one
+  filename per export.
 
 ### Task 7.1 — New statuses and interview_round through the stack
 

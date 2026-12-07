@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, getSettings, listAllApplications, listAllReviews } from "./api/client";
 import type { Application, AutoApplyMode, ReviewItem } from "./api/types";
 import { GmailSyncProvider } from "./gmail/GmailSyncContext";
+import { JourneyPage } from "./journey/JourneyPage";
 import { DeleteAccount } from "./settings/DeleteAccount";
 import { SettingsPage } from "./settings/SettingsPage";
 import { PrimaryNav } from "./shell/PrimaryNav";
@@ -151,6 +152,7 @@ function App({ email, onSignOut, onAccountDeleted }: AppProps) {
               reviewError={reviewError}
             />
           )}
+          {showTracker && route === "journey" && loadError === null && applications !== null && <JourneyPage applications={applications} />}
           {showTracker && route === "settings" && (
             <SettingsPage autoApplyMode={autoApplyMode} onModeChange={setAutoApplyMode} email={email} onSignOut={onSignOut} />
           )}

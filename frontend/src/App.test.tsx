@@ -6,7 +6,6 @@ import {
   ApiError,
   applyPlan,
   createApplication,
-  getApplication,
   listAllApplications,
   listAllReviews,
   listApplicationEvents,
@@ -31,7 +30,6 @@ vi.mock("./api/client", async (importOriginal) => {
     listAllApplications: vi.fn(),
     listAllReviews: vi.fn(),
     createApplication: vi.fn(),
-    getApplication: vi.fn(),
     listApplicationEvents: vi.fn(),
     updateApplication: vi.fn(),
     getAccountStatus: vi.fn(),
@@ -263,10 +261,9 @@ test("turning automatic tracking off in Settings hides the top bar AI summary", 
   }
 });
 
-test("creates an application and opens its detail", async () => {
+test("creates an application and opens it in the inspector", async () => {
   vi.mocked(listAllApplications).mockResolvedValue([]);
   vi.mocked(createApplication).mockResolvedValue(internship);
-  vi.mocked(getApplication).mockResolvedValue(internship);
   vi.mocked(listApplicationEvents).mockResolvedValue([]);
   render(<App />);
 
@@ -278,11 +275,12 @@ test("creates an application and opens its detail", async () => {
   fireEvent.change(screen.getByLabelText("Status"), {
     target: { value: "applied" },
   });
+  vi.mocked(listAllApplications).mockResolvedValue([internship]);
   fireEvent.click(screen.getByRole("button", { name: "Create application" }));
 
-  expect(
-    await screen.findByRole("heading", { name: "Acme · Software Engineer Intern" }),
-  ).toBeInTheDocument();
+  const panel = await screen.findByRole("complementary", { name: "Acme Software Engineer Intern" });
+  expect(panel).toContainElement(document.activeElement as HTMLElement);
+  expect(screen.getByRole("table")).toBeInTheDocument();
   expect(createApplication).toHaveBeenCalledWith({
     company: "Acme",
     role: "Software Engineer Intern",
@@ -294,22 +292,22 @@ test("creates an application and opens its detail", async () => {
   });
 });
 
-test("keeps filters after opening a detail and going back", async () => {
+test("the inspector opens beside the grid and keeps filters", async () => {
   vi.mocked(listAllApplications).mockResolvedValue([internship]);
-  vi.mocked(getApplication).mockResolvedValue(internship);
   vi.mocked(listApplicationEvents).mockResolvedValue([]);
   render(<App />);
 
   fireEvent.change(await screen.findByLabelText("Search"), {
     target: { value: "acme" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Open details for Acme" }));
-  fireEvent.click(
-    await screen.findByRole("button", { name: "← Back to applications" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Row actions for Acme · Software Engineer Intern" }));
+  fireEvent.click(screen.getByRole("button", { name: "Details and history" }));
+  expect(screen.getByRole("complementary", { name: "Acme Software Engineer Intern" })).toBeInTheDocument();
+  expect(screen.getByLabelText("Search")).toHaveValue("acme");
+  fireEvent.click(screen.getByRole("button", { name: "Close inspector" }));
 
-  expect(await screen.findByLabelText("Search")).toHaveValue("acme");
-  expect(listAllApplications).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("complementary", { name: "Acme Software Engineer Intern" })).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Search")).toHaveValue("acme");
 });
 
 test("an older list response does not overwrite a newer one", async () => {
@@ -323,18 +321,17 @@ test("an older list response does not overwrite a newer one", async () => {
       }),
     )
     .mockResolvedValueOnce([offer]);
-  vi.mocked(getApplication).mockResolvedValue(internship);
   vi.mocked(listApplicationEvents).mockResolvedValue([]);
   render(<App />);
 
-  async function openAndGoBack() {
-    fireEvent.click(await screen.findByRole("button", { name: "Open details for Acme" }));
-    fireEvent.click(
-      await screen.findByRole("button", { name: "← Back to applications" }),
-    );
+  // Entering Needs you reloads the sheet's data.
+  async function visitNeedsYouAndReturn() {
+    await screen.findByRole("table");
+    follow(/^Needs you/);
+    follow(/^Applications/);
   }
-  await openAndGoBack();
-  await openAndGoBack();
+  await visitNeedsYouAndReturn();
+  await visitNeedsYouAndReturn();
   expect(await screen.findByRole("cell", { name: "Offer" })).toBeInTheDocument();
 
   await act(async () => {

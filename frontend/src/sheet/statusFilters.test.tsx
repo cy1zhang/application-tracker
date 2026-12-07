@@ -211,11 +211,14 @@ test("active pipeline rows are pinned above the rest in a labeled group, each gr
     "Tessellate AI", "Halcyon Bio", "Vantage Orbital",
     "Larkspur Capital", "Brightwater Health", "Fernhill Systems", "Stonebridge Analytics", "Saltmarsh Energy",
   ]);
-  const [activeGroup, otherGroup] = screen.getByRole("table").querySelectorAll("tbody");
-  expect(within(activeGroup).getAllByRole("row")[0]).toHaveTextContent("Active pipeline3OA, interviewing and offer · pinned above the rest");
-  expect(within(otherGroup).getAllByRole("row")[0]).toHaveTextContent("Everything else5");
+  // Both groups share one body (so rows keep their state when the grouping changes); a label row opens each group.
+  const bodies = screen.getByRole("table").querySelectorAll("tbody");
+  expect(bodies).toHaveLength(1);
+  const rows = within(bodies[0]).getAllByRole("row");
+  expect(rows[0]).toHaveTextContent("Active pipeline3OA, interviewing and offer · pinned above the rest");
+  expect(rows[4]).toHaveTextContent("Everything else5");
   // Row numbers run on across the groups.
-  expect(within(otherGroup).getAllByRole("row")[1].querySelector("th")).toHaveTextContent("4");
+  expect(rows[5].querySelector("th")).toHaveTextContent("4");
   expect(screen.getByText("Sorted by Last update")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Default order" })).not.toBeInTheDocument();
 });

@@ -117,14 +117,16 @@ test("the active cell has a 2px accent box; its row number and column letter are
   expect(document.querySelector(".sheet-letter-row [data-active-col]")).toHaveTextContent("D");
 });
 
-test("recently changed cells get the flat AI tint; the needs-input hatch still wins", () => {
+test("recently changed cells get the teal automation tint with a corner dot; the needs-input hatch still wins", () => {
   applyStyles(1440);
   const recentChanges = new Map([["app-1", new Set(["status", "season"])]]);
   render(<SheetGrid applications={[makeApplication({ season: null, year: null })]} recentChanges={recentChanges} sortKey="company" direction="asc" onSort={vi.fn()} onSelect={vi.fn()} onReload={vi.fn()} />);
   const status = screen.getByRole("button", { name: /^Edit Status:/ }).closest("td")!;
   const cycle = screen.getByRole("button", { name: /^Edit Cycle:/ }).closest("td")!;
   const company = screen.getByRole("button", { name: /^Edit Company:/ }).closest("td")!;
-  expect(getComputedStyle(status).background).toBe("var(--color-recent-ai-bg)");
+  // A distinct hue from the active row's accent tint, plus a non-colour cue (the dot), drawn as a background so the
+  // cell gains no element or Tab stop.
+  expect(getComputedStyle(status).background).toMatch(/^radial-gradient\(.*var\(--color-recent-change-mark\).*\), var\(--color-recent-change-bg\)$/);
   expect(getComputedStyle(company).background).toBe("var(--color-surface)");
   expect(cycle).toHaveAttribute("data-recent-change");
   expect(getComputedStyle(cycle).background).toContain("repeating-linear-gradient");

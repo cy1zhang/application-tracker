@@ -525,3 +525,39 @@ test("edit keeps its original snapshot when a deferred reload finishes", async (
     action: "edit", application_id: "app-1", patch: { expected_version: 3, status: "offer" },
   }));
 });
+
+test("shows a busy card and keeps focus on it while a resolution is saving, then moves to the notice", async () => {
+  let finish: (value: { message_id: string; action: "attach"; application_id: string }) => void = () => {};
+  vi.mocked(resolveReview).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+  const other = { ...review, message_id: "msg-2" };
+  const row = makeApplication({ application_id: "app-1", version: 2 });
+  render(<ReviewQueue reviews={[{ ...review, application_id: null }, other]} applications={[row]} onResolved={resolved()} />);
+
+  const cards = screen.getAllByRole("article");
+  const attach = within(cards[0]).getByRole("button", { name: /^Attach to/ });
+  attach.focus();
+  fireEvent.click(attach);
+
+  expect(cards[0]).toHaveAttribute("aria-busy", "true");
+  expect(cards[1]).not.toHaveAttribute("aria-busy", "true");
+  expect(within(cards[0]).getAllByRole("button").every((button) => (button as HTMLButtonElement).disabled)).toBe(true);
+  expect(cards[0]).toHaveFocus();
+  expect(within(cards[0]).getByText("Saving…")).toBeInTheDocument();
+
+  await act(async () => finish({ message_id: "msg-1", action: "attach", application_id: "app-1" }));
+  expect(await screen.findByRole("status")).toHaveFocus();
+});
+
+test("does not refetch a linked application that no longer exists when the reviews are reloaded", async () => {
+  vi.mocked(getApplication).mockRejectedValue(new ApiError(404, "Application not found"));
+  const stale = { ...review, application_id: "gone" };
+  const props = { applications: [], onResolved: resolved() };
+  const { rerender } = render(<ReviewQueue reviews={[stale]} {...props} />);
+  await waitFor(() => expect(getApplication).toHaveBeenCalledOnce());
+  // Parents rebuild these arrays on every render; none of them may trigger another request.
+  for (let reload = 0; reload < 3; reload++) {
+    rerender(<ReviewQueue reviews={[{ ...stale }]} applications={[]} onResolved={props.onResolved} />);
+    await act(async () => {});
+  }
+  expect(getApplication).toHaveBeenCalledOnce();
+});

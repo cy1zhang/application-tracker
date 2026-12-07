@@ -1,9 +1,12 @@
+from datetime import timedelta
+
 import boto3
 import pytest
 from boto3.dynamodb.types import TypeSerializer
 from fastapi.testclient import TestClient
 from moto import mock_aws
 
+from app.api.applications import get_now
 from app.api.dependencies import (
     get_application_repository,
     get_current_subject,
@@ -135,6 +138,28 @@ def test_undo_update_restores_before_values(env) -> None:
     assert events[-1].origin.value == "user"
     assert events[-1].event_type.value == "updated"
     assert env.api.get("/ai-changes").json()["items"][0]["undone_at"] is not None
+
+
+def test_undone_ai_change_is_no_longer_a_recent_change(env) -> None:
+    row = created_and_updated(env)
+    app.dependency_overrides[get_now] = lambda: T0 + timedelta(days=1)
+
+    def recent():
+        return {
+            change["field"]: (change["origin"], change["source_message_id"], change["after"])
+            for change in env.api.get("/applications/recent-changes").json()
+            if change["application_id"] == row.application_id
+        }
+
+    before = recent()
+    assert before["status"] == ("ai", "m2", "interviewing")
+    assert before["year"] == ("ai", "m1", 2027)
+
+    assert env.api.post("/ai-changes/m2/undo").status_code == 200
+
+    after = recent()
+    assert "status" not in after
+    assert after["year"] == ("ai", "m1", 2027)
 
 
 def test_undo_update_409_when_cell_changed_since(env) -> None:

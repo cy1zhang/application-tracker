@@ -79,6 +79,16 @@ export interface ApplicationEvent {
   merge_resolutions?: Record<string, "keep" | "duplicate"> | null;
 }
 
+/** The latest change rules or the AI made to one field of a row, still its value (GET /applications/recent-changes). */
+export interface RecentChange {
+  application_id: string;
+  field: string;
+  origin: "rules" | "ai";
+  changed_at: string;
+  after: FieldValue;
+  source_message_id: string | null;
+}
+
 export interface AiChange {
   message_id: string;
   received_at: string;
@@ -256,4 +266,54 @@ export interface SyncRun {
 
 export interface AccountStatus {
   state: "active" | "deleting" | "deleted";
+}
+
+/** GET /journey (Sankey of status history); see backend app/domain/journey.py for the invariants. */
+export type JourneyOutcome = "rejected" | "withdrawn" | "no_response" | "waiting";
+
+export interface JourneyNode {
+  id: string;
+  label: string;
+  kind: "stage" | "outcome";
+  stage: string;
+  outcome: JourneyOutcome | null;
+  column: number;
+  /** Applications flowing in (the root: flow_total). */
+  value: number;
+  /** Applications whose path ends here. */
+  remaining: number;
+}
+
+export interface JourneyLink {
+  source: string;
+  target: string;
+  value: number;
+  application_ids: string[];
+}
+
+export interface JourneyBucket {
+  key: "unknown_cycle" | "unknown_role_type" | "unknown_date" | "unknown_status";
+  label: string;
+  count: number;
+  application_ids: string[];
+}
+
+export interface Journey {
+  as_of: string;
+  no_response_days: number;
+  total: number;
+  flow_total: number;
+  status_event_count: number;
+  nodes: JourneyNode[];
+  links: JourneyLink[];
+  excluded: JourneyBucket[];
+}
+
+export interface JourneyQuery {
+  cycle_season?: Season;
+  cycle_year?: number;
+  role_type?: RoleType;
+  from?: string;
+  to?: string;
+  no_response_days?: number;
 }

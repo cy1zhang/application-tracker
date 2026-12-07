@@ -1,8 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { ApiError, deleteApplication } from "../api/client";
-import type { AiChange, Application } from "../api/types";
-import { ApplicationDetail } from "../applications/ApplicationDetail";
+import type { Application } from "../api/types";
 import { MergeForm } from "../applications/MergeForm";
 import { UNKNOWN } from "../applications/labels";
 
@@ -10,19 +9,19 @@ type Props = {
   application: Application;
   candidates?: Application[];
   onChanged: () => Promise<void> | void;
-  /** AI changes, so the history drawer can offer Undo. */
-  aiChanges?: AiChange[];
-  /** Called when the drawer closes after an AI change was undone in it. Deferred, because reloading the grid can
-   *  move this row to another group (remounting it and its drawer) or remove it. */
-  onAiChanged?: () => Promise<void> | void;
+  /** Opens the row inspector (details, history, Undo and pending reviews). */
+  onInspect?: () => void;
 };
 
 const MENU_OPEN_EVENT = "sheet-row-menu-open";
 
-export function RowMenu({ application, candidates = [], onChanged, aiChanges, onAiChanged }: Props) {
+/** Opens the row inspector from any cell of the active row (SheetGrid handles the key). */
+export const INSPECT_SHORTCUT = "Shift+Enter";
+
+export function RowMenu({ application, candidates = [], onChanged, onInspect }: Props) {
   const drawerTitleId = useId();
   const [open, setOpen] = useState(false);
-  const [drawer, setDrawer] = useState<"history" | "merge" | null>(null);
+  const [drawer, setDrawer] = useState<"merge" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -30,9 +29,6 @@ export function RowMenu({ application, candidates = [], onChanged, aiChanges, on
   const closeRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const label = `${application.company ?? UNKNOWN} · ${application.role ?? UNKNOWN}`;
-  const aiChangedInDrawer = useRef(false);
-  const latestOnAiChanged = useRef(onAiChanged);
-  latestOnAiChanged.current = onAiChanged;
 
   useEffect(() => {
     if (drawer) closeRef.current?.focus();
@@ -93,10 +89,6 @@ export function RowMenu({ application, candidates = [], onChanged, aiChanges, on
   function closeDrawer() {
     setDrawer(null);
     triggerRef.current?.focus();
-    if (aiChangedInDrawer.current) {
-      aiChangedInDrawer.current = false;
-      void latestOnAiChanged.current?.();
-    }
   }
 
   async function remove() {
@@ -124,7 +116,7 @@ export function RowMenu({ application, candidates = [], onChanged, aiChanges, on
   }
 
   return <div ref={menuRef} className="sheet-row-menu">
-    <button ref={triggerRef} type="button" aria-label={`Row actions for ${label}`} aria-expanded={open} onClick={() => {
+    <button ref={triggerRef} type="button" aria-label={`Row actions for ${label}`} aria-expanded={open} aria-keyshortcuts={INSPECT_SHORTCUT} onClick={() => {
       if (open) setOpen(false);
       else {
         document.dispatchEvent(new Event(MENU_OPEN_EVENT));
@@ -132,19 +124,17 @@ export function RowMenu({ application, candidates = [], onChanged, aiChanges, on
       }
     }}>⋯</button>
     {open && <div className="sheet-row-actions">
-      <button type="button" onClick={() => { setDrawer("history"); setOpen(false); }}>History</button>
+      {onInspect && <button type="button" aria-keyshortcuts={INSPECT_SHORTCUT} onClick={() => { setOpen(false); onInspect(); }}>
+        Details and history <kbd className="sheet-row-shortcut" aria-hidden="true">{INSPECT_SHORTCUT}</kbd>
+      </button>}
       <button type="button" onClick={() => { setDrawer("merge"); setOpen(false); }}>Merge duplicate</button>
       <button type="button" disabled={busy} onClick={() => void remove()}>Delete row</button>
     </div>}
     {error && <span role="alert" className="sheet-cell-error">{error}</span>}
     {drawer && <section ref={drawerRef} className="sheet-row-drawer" role="dialog" aria-modal="true" aria-labelledby={drawerTitleId}>
       <button ref={closeRef} type="button" className="sheet-drawer-close" onClick={closeDrawer}>Close</button>
-      <span id={drawerTitleId} hidden>{drawer === "history" ? "Application history" : "Merge duplicate"}</span>
-      {drawer === "history" ? (
-        <ApplicationDetail applicationId={application.application_id} otherApplications={candidates} onMerged={async () => { await onChanged(); }} onBack={closeDrawer} aiChanges={aiChanges} onAiChanged={() => { aiChangedInDrawer.current = true; }} />
-      ) : (
-        <MergeForm retained={application} candidates={candidates} onMerged={async () => { closeDrawer(); await onChanged(); }} onReload={async () => { await onChanged(); }} onCancel={closeDrawer} />
-      )}
+      <span id={drawerTitleId} hidden>Merge duplicate</span>
+      <MergeForm retained={application} candidates={candidates} onMerged={async () => { closeDrawer(); await onChanged(); }} onReload={async () => { await onChanged(); }} onCancel={closeDrawer} />
     </section>}
   </div>;
 }

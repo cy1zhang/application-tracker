@@ -30,6 +30,8 @@ export function useReviewActions(onResolved: () => Promise<void>) {
   // `id` keys the notice so each resolution mounts a fresh element, which takes focus even when its text repeats.
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
+  // The review whose resolution is in flight, so its card (not every card) can show the busy state.
+  const [pendingId, setPendingId] = useState<string | null>(null);
 
   function announce(text: string) {
     setError(null);
@@ -48,12 +50,15 @@ export function useReviewActions(onResolved: () => Promise<void>) {
 
   async function resolve(messageId: string, payload: ReviewResolution, outcome: string) {
     setBusy(true);
+    setPendingId(messageId);
     clear();
     try {
       await resolveReview(messageId, payload);
       setActive(null);
-      await onResolved();
+      // Announce first: the notice takes focus while the card is still mounted, so focus never falls to <body>
+      // when the reload removes the resolved card.
       announce(outcome);
+      await onResolved();
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 409) {
         await onResolved();
@@ -64,6 +69,7 @@ export function useReviewActions(onResolved: () => Promise<void>) {
       }
     } finally {
       setBusy(false);
+      setPendingId(null);
     }
   }
 
@@ -118,7 +124,7 @@ export function useReviewActions(onResolved: () => Promise<void>) {
   }
 
   return {
-    active, busy, error, notice,
+    active, busy, pendingId, error, notice,
     start, cancel: () => setActive(null), accept, attach, edit, create, dismiss, announce, fail, clear,
   };
 }

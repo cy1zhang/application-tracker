@@ -12,6 +12,7 @@ from app.domain.applications import (
     ApplicationPage,
     ApplicationPatch,
     MergeRequest,
+    RecentChange,
 )
 from app.repositories.applications import (
     ApplicationNotFound,
@@ -20,11 +21,16 @@ from app.repositories.applications import (
     InvalidMerge,
     VersionConflict,
 )
+from app.services.recent_changes import recent_changes_for_owner
 
 router = APIRouter(prefix="/applications", tags=["applications"])
 
 Owner = Annotated[str, Depends(get_current_subject)]
 Repository = Annotated[ApplicationRepository, Depends(get_application_repository)]
+
+
+def get_now() -> datetime:
+    return datetime.now(UTC)
 
 
 @router.post("", response_model=Application, status_code=status.HTTP_201_CREATED)
@@ -56,6 +62,17 @@ def list_applications(
             status_code=422,
             detail="Invalid pagination cursor",
         ) from error
+
+
+# Before /{application_id}, which would otherwise match "recent-changes".
+@router.get("/recent-changes", response_model=list[RecentChange])
+def list_recent_changes(
+    owner_id: Owner,
+    repository: Repository,
+    now: Annotated[datetime, Depends(get_now)],
+    days: Annotated[int, Query(ge=1, le=30)] = 7,
+) -> list[RecentChange]:
+    return recent_changes_for_owner(owner_id, repository, now, days=days)
 
 
 @router.get("/{application_id}", response_model=Application)

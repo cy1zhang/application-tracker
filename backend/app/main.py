@@ -9,6 +9,7 @@ from app.api import (
     ai_queue,
     applications,
     gmail,
+    journey,
     messages,
     reviews,
     sender_ignore,
@@ -31,6 +32,7 @@ app.include_router(ai_queue.router, dependencies=_active)
 app.include_router(applications.router, dependencies=_active)
 app.include_router(gmail.router, dependencies=_active)
 app.include_router(gmail.public_router)
+app.include_router(journey.router, dependencies=_active)
 app.include_router(messages.router, dependencies=_active)
 app.include_router(reviews.router, dependencies=_active)
 app.include_router(sender_ignore.router, dependencies=_active)

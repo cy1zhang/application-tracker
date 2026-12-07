@@ -116,13 +116,13 @@ test("This was an application on AI-ignored mail asks for another look and says 
   vi.mocked(reconsiderAiChange).mockResolvedValue({ queued: true });
   const { onChanged } = renderPage({ changes: [ignored("a1", "news@devconf.example", "not_application:other")] });
 
-  fireEvent.click(screen.getByRole("button", { name: "This was an application" }));
+  fireEvent.click(screen.getByRole("button", { name: "This was an application: 30% off monitors this weekend" }));
   await waitFor(() => expect(reconsiderAiChange).toHaveBeenCalledWith("a1"));
   const notice = await screen.findByRole("status");
   expect(notice).toHaveTextContent("Sent for another look.");
   expect(notice).toHaveFocus();
   expect(onChanged).toHaveBeenCalledOnce();
-  expect(screen.queryByRole("button", { name: "This was an application" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^This was an application/ })).not.toBeInTheDocument();
   expect(screen.getByText("Sent for another look")).toBeInTheDocument();
 });
 
@@ -131,7 +131,7 @@ test("This was an application on unreadable mail opens the triage card to attach
   const halcyon = makeApplication({ application_id: "h1", company: "Halcyon Bio", role: "Research Intern", version: 4 });
   const { onReviewsChanged } = renderPage({ reviews: [unreadable("u1", "talent@halcyon-bio.example")], applications: [halcyon] });
 
-  const open = screen.getByRole("button", { name: "This was an application" });
+  const open = screen.getByRole("button", { name: "This was an application: Weekly picks" });
   expect(open).toHaveAttribute("aria-expanded", "false");
   fireEvent.click(open);
   expect(open).toHaveAttribute("aria-expanded", "true");
@@ -148,7 +148,7 @@ test("unreadable mail can be dismissed from its row", async () => {
   vi.mocked(resolveReview).mockResolvedValue({ message_id: "u1", action: "reject", application_id: null });
   const { onReviewsChanged } = renderPage({ reviews: [unreadable("u1", "someone@else.example")] });
 
-  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss Weekly picks" }));
   await waitFor(() => expect(resolveReview).toHaveBeenCalledWith("u1", { action: "reject" }));
   expect(onReviewsChanged).toHaveBeenCalledOnce();
   expect(await screen.findByRole("status")).toHaveTextContent("Dismissed. Your sheet was not changed.");
@@ -160,8 +160,9 @@ test("Always ignore offers the bare address or the whole domain, and saves with 
   vi.mocked(addSenderIgnoreRule).mockResolvedValue(saved);
   renderPage({ changes: [ignored("a1", "Deskgear <Offers@Deskgear-Shop.example>", "filtered:marketing")] });
   await waitFor(() => expect(listSenderIgnoreRules).toHaveBeenCalled());
+  await act(async () => {});
 
-  const button = within(group("offers@deskgear-shop.example")).getByRole("button", { name: "Always ignore" });
+  const button = within(group("offers@deskgear-shop.example")).getByRole("button", { name: "Always ignore offers@deskgear-shop.example" });
   fireEvent.click(button);
   expect(button).toHaveAttribute("aria-expanded", "true");
   const choice = screen.getByRole("group", { name: "Always ignore offers@deskgear-shop.example" });
@@ -173,16 +174,17 @@ test("Always ignore offers the bare address or the whole domain, and saves with 
   expect(await screen.findByRole("status")).toHaveTextContent("New mail from anyone at deskgear-shop.example will be ignored automatically.");
   const shop = group("offers@deskgear-shop.example");
   expect(within(shop).getByText("Always ignored: everything from deskgear-shop.example")).toBeInTheDocument();
-  expect(within(shop).queryByRole("button", { name: "Always ignore" })).not.toBeInTheDocument();
-  expect(within(shop).getByRole("button", { name: "Stop ignoring deskgear-shop.example" })).toBeInTheDocument();
+  expect(within(shop).queryByRole("button", { name: /^Always ignore/ })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Stop ignoring deskgear-shop.example" })).toBeInTheDocument();
 });
 
 test("webmail senders are offered an address rule only, with the reason", async () => {
   vi.mocked(addSenderIgnoreRule).mockResolvedValue({ version: 1, items: [{ rule_id: "r1", kind: "address", value: "pat.example@gmail.com", created_at: "2026-12-01T00:00:00Z" }] });
   renderPage({ changes: [ignored("a1", "Pat <pat.example@gmail.com>", "not_application:other")] });
   await waitFor(() => expect(listSenderIgnoreRules).toHaveBeenCalled());
+  await act(async () => {});
 
-  fireEvent.click(screen.getByRole("button", { name: "Always ignore" }));
+  fireEvent.click(screen.getByRole("button", { name: "Always ignore pat.example@gmail.com" }));
   const choice = screen.getByRole("group", { name: "Always ignore pat.example@gmail.com" });
   expect(within(choice).queryByRole("button", { name: /Everything from/ })).not.toBeInTheDocument();
   expect(within(choice).getByText(/gmail\.com is shared by many people/)).toBeInTheDocument();
@@ -198,7 +200,7 @@ test("a stale rule-set version is re-read and the add retried once", async () =>
   renderPage({ changes: [ignored("a1", "news@devconf.example", "not_application:other")] });
   await waitFor(() => expect(listSenderIgnoreRules).toHaveBeenCalledOnce());
 
-  fireEvent.click(screen.getByRole("button", { name: "Always ignore" }));
+  fireEvent.click(screen.getByRole("button", { name: "Always ignore news@devconf.example" }));
   fireEvent.click(screen.getByRole("button", { name: "Only news@devconf.example" }));
   await waitFor(() => expect(addSenderIgnoreRule).toHaveBeenLastCalledWith("address", "news@devconf.example", 2));
   expect(addSenderIgnoreRule).toHaveBeenCalledTimes(2);
@@ -209,8 +211,9 @@ test("a failed rule save is reported and nothing claims success", async () => {
   vi.mocked(addSenderIgnoreRule).mockRejectedValue(new ApiError(422, "Too many sender ignore rules"));
   renderPage({ changes: [ignored("a1", "news@devconf.example", "not_application:other")] });
   await waitFor(() => expect(listSenderIgnoreRules).toHaveBeenCalled());
+  await act(async () => {});
 
-  fireEvent.click(screen.getByRole("button", { name: "Always ignore" }));
+  fireEvent.click(screen.getByRole("button", { name: "Always ignore news@devconf.example" }));
   fireEvent.click(screen.getByRole("button", { name: "Only news@devconf.example" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't save the rule: Too many sender ignore rules");
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
@@ -226,7 +229,7 @@ test("Stop ignoring removes the rule with the current version", async () => {
   fireEvent.click(stop);
   await waitFor(() => expect(deleteSenderIgnoreRule).toHaveBeenCalledWith("r9", 5));
   expect(await screen.findByRole("status")).toHaveTextContent("Stopped ignoring news@devconf.example.");
-  expect(within(group("news@devconf.example")).getByRole("button", { name: "Always ignore" })).toBeInTheDocument();
+  expect(within(group("news@devconf.example")).getByRole("button", { name: "Always ignore news@devconf.example" })).toBeInTheDocument();
 });
 
 test("rules that fail to load leave the page usable and offer a retry", async () => {
@@ -234,7 +237,7 @@ test("rules that fail to load leave the page usable and offer a retry", async ()
   renderPage({ changes: [ignored("a1", "news@devconf.example", "not_application:other")] });
 
   expect(await screen.findByText(/Couldn't load your sender rules: Could not reach the server\./)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "This was an application" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "This was an application: 30% off monitors this weekend" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Retry loading rules" }));
   await waitFor(() => expect(screen.queryByText(/Couldn't load your sender rules/)).not.toBeInTheDocument());
 });
@@ -281,6 +284,7 @@ test("an address with earlier filtered or AI-ignored mail but no rule is not eli
     ],
   });
   await waitFor(() => expect(listSenderIgnoreRules).toHaveBeenCalled());
+  await act(async () => {});
   await act(async () => {});
   expect(screen.queryByRole("button", { name: /non-recruiting/ })).not.toBeInTheDocument();
 });
@@ -330,8 +334,8 @@ test("row actions are disabled while a bulk dismiss is running", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Dismiss 1 non-recruiting" }));
   fireEvent.click(screen.getByRole("button", { name: "Dismiss 1" }));
   await waitFor(() => expect(dismissReviews).toHaveBeenCalled());
-  expect(screen.getByRole("button", { name: "Dismiss" })).toBeDisabled();
-  expect(within(group("news@devconf.example")).getByRole("button", { name: "This was an application" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Dismiss Weekly picks" })).toBeDisabled();
+  expect(within(group("news@devconf.example")).getByRole("button", { name: "This was an application: 30% off monitors this weekend" })).toBeDisabled();
   await act(async () => finish([{ message_id: "u0", result: "dismissed" }]));
 });
 
@@ -339,14 +343,16 @@ test("no bulk dismiss when no rule covers any unreadable mail", async () => {
   renderPage({ reviews: [unreadable("unknown", "someone@else.example")] });
   await waitFor(() => expect(listSenderIgnoreRules).toHaveBeenCalled());
   await act(async () => {});
+  await act(async () => {});
   expect(screen.queryByRole("button", { name: /non-recruiting/ })).not.toBeInTheDocument();
 });
 
 test("recruiting platforms are offered an address rule only, with the reason", async () => {
   renderPage({ changes: [ignored("a1", "Hiring Team <no-reply@us.greenhouse-mail.io>", "not_application:other")] });
   await waitFor(() => expect(listSenderIgnoreRules).toHaveBeenCalled());
+  await act(async () => {});
 
-  fireEvent.click(screen.getByRole("button", { name: "Always ignore" }));
+  fireEvent.click(screen.getByRole("button", { name: "Always ignore no-reply@us.greenhouse-mail.io" }));
   const choice = screen.getByRole("group", { name: "Always ignore no-reply@us.greenhouse-mail.io" });
   expect(within(choice).queryByRole("button", { name: /Everything from/ })).not.toBeInTheDocument();
   expect(within(choice).getByRole("button", { name: "Only no-reply@us.greenhouse-mail.io" })).toBeInTheDocument();
@@ -374,4 +380,97 @@ test("load errors and the empty state", () => {
   expect(screen.getByText("Loading ignored mail…")).toBeInTheDocument();
   rerender(<IgnoredMail reviews={[]} changes={[]} applications={[]} loading={false} error={null} onRetry={vi.fn()} onChanged={vi.fn()} onReviewsChanged={vi.fn()} />);
   expect(screen.getByText("No ignored mail.")).toBeInTheDocument();
+});
+
+const ruleSet = (...items: { id: string; kind: "address" | "domain"; value: string }[]): SenderIgnoreRules => ({
+  version: 5, items: items.map((item) => ({ rule_id: item.id, kind: item.kind, value: item.value, created_at: "2026-12-01T00:00:00Z" })),
+});
+
+test("saved rules are listed and removable even when none of their mail is left", async () => {
+  vi.mocked(listSenderIgnoreRules).mockResolvedValue(ruleSet({ id: "r1", kind: "domain", value: "deskgear-shop.example" }, { id: "r2", kind: "address", value: "news@devconf.example" }));
+  vi.mocked(deleteSenderIgnoreRule).mockResolvedValue({ version: 6, items: [] });
+  renderPage();
+
+  const rules = await screen.findByRole("region", { name: "Your always-ignore rules" });
+  const items = within(within(rules).getByRole("list")).getAllByRole("listitem");
+  expect(items).toHaveLength(2);
+  expect(items[0]).toHaveTextContent("deskgear-shop.example");
+  expect(items[0]).toHaveTextContent("everything from this domain");
+  expect(items[1]).toHaveTextContent("news@devconf.example");
+  expect(items[1]).toHaveTextContent("this address only");
+  expect(screen.getByText("No ignored mail.")).toBeInTheDocument();
+
+  fireEvent.click(within(rules).getByRole("button", { name: "Stop ignoring news@devconf.example" }));
+  await waitFor(() => expect(deleteSenderIgnoreRule).toHaveBeenCalledWith("r2", 5));
+  expect(await screen.findByRole("status")).toHaveTextContent("Stopped ignoring news@devconf.example.");
+});
+
+test("removing a rule re-reads the rule set and retries once after a version conflict", async () => {
+  vi.mocked(listSenderIgnoreRules)
+    .mockResolvedValueOnce(ruleSet({ id: "r1", kind: "address", value: "news@devconf.example" }))
+    .mockResolvedValueOnce({ ...ruleSet({ id: "r1", kind: "address", value: "news@devconf.example" }), version: 8 });
+  vi.mocked(deleteSenderIgnoreRule).mockRejectedValueOnce(new ApiError(409, "Rules changed")).mockResolvedValueOnce({ version: 9, items: [] });
+  renderPage();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Stop ignoring news@devconf.example" }));
+  await waitFor(() => expect(deleteSenderIgnoreRule).toHaveBeenCalledTimes(2));
+  expect(vi.mocked(deleteSenderIgnoreRule).mock.calls).toEqual([["r1", 5], ["r1", 8]]);
+  expect(await screen.findByRole("status")).toHaveTextContent("Stopped ignoring");
+  expect(screen.queryByRole("region", { name: "Your always-ignore rules" })).not.toBeInTheDocument();
+});
+
+test("per-row actions name their sender or subject", async () => {
+  renderPage({
+    reviews: [unreadable("u1", "talent@halcyon-bio.example", { subject: "Weekly picks" }), unreadable("u2", "other@else.example", { subject: null })],
+    changes: [ignored("a1", "news@devconf.example", "not_application:other", { subject: "Call for speakers" })],
+  });
+  await act(async () => {});
+
+  expect(screen.getByRole("button", { name: "Always ignore talent@halcyon-bio.example" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Always ignore news@devconf.example" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Dismiss Weekly picks" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Dismiss other@else.example" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "This was an application: Weekly picks" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "This was an application: Call for speakers" })).toBeInTheDocument();
+});
+
+test("the choice panel takes focus when it opens and focus returns to its button on cancel", async () => {
+  renderPage({ changes: [ignored("a1", "news@devconf.example", "not_application:other")] });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Always ignore news@devconf.example" })).toBeEnabled());
+
+  const open = screen.getByRole("button", { name: "Always ignore news@devconf.example" });
+  open.focus();
+  fireEvent.click(open);
+  const panel = screen.getByRole("group", { name: "Always ignore news@devconf.example" });
+  expect(panel).toHaveFocus();
+  fireEvent.click(within(panel).getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("group", { name: "Always ignore news@devconf.example" })).not.toBeInTheDocument();
+  expect(open).toHaveFocus();
+});
+
+test("Always ignore warns, without blocking, when the sender's mail mentions an application", async () => {
+  renderPage({ changes: [
+    ignored("a1", "careers@lunderyl-systems.example", "not_application:other", { subject: "Re: Your application to Fixture Role" }),
+    ignored("a2", "news@devconf.example", "not_application:other", { subject: "Call for speakers" }),
+  ] });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Always ignore careers@lunderyl-systems.example" })).toBeEnabled());
+
+  fireEvent.click(screen.getByRole("button", { name: "Always ignore careers@lunderyl-systems.example" }));
+  const warned = screen.getByRole("group", { name: "Always ignore careers@lunderyl-systems.example" });
+  expect(within(warned).getByText(/mentions an application/)).toBeInTheDocument();
+  expect(within(warned).getByRole("button", { name: "Only careers@lunderyl-systems.example" })).toBeEnabled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Always ignore news@devconf.example" }));
+  const calm = screen.getByRole("group", { name: "Always ignore news@devconf.example" });
+  expect(within(calm).queryByText(/mentions an application/)).not.toBeInTheDocument();
+});
+
+test("the heading shows Loading instead of a count that grows while pages load", () => {
+  const changes = [ignored("a1", "news@devconf.example", "not_application:other")];
+  const { rerender } = renderPage({ changes, loading: true });
+  const summary = screen.getByText(/Grouped by sender/);
+  expect(summary).toHaveTextContent("Loading…");
+  expect(summary).not.toHaveTextContent("ignored automatically");
+  rerender(<IgnoredMail reviews={[]} changes={changes} applications={[]} loading={false} error={null} onRetry={vi.fn()} onChanged={vi.fn()} onReviewsChanged={vi.fn()} />);
+  expect(screen.getByText(/Grouped by sender/)).toHaveTextContent("1 ignored automatically");
 });

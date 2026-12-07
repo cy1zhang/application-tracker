@@ -1,14 +1,14 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { getApplication, listAiChanges, listApplicationEvents } from "../api/client";
+import { listAiChanges, listApplicationEvents } from "../api/client";
 import type { ApplicationEvent } from "../api/types";
 import { makeApplication } from "../test/fixtures";
 import { Sheet } from "./Sheet";
 
 vi.mock("../api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api/client")>();
-  return { ...actual, getApplication: vi.fn(), listAiChanges: vi.fn(), listApplicationEvents: vi.fn() };
+  return { ...actual, listAiChanges: vi.fn(), listApplicationEvents: vi.fn() };
 });
 
 const acme = makeApplication({ application_id: "a", company: "Acme", status: "oa_received", application_date: null, version: 3 });
@@ -129,13 +129,14 @@ test("ignores a merged duplicate's events but keeps the merge itself", async () 
   await waitFor(() => expect(strip()).toHaveTextContent(/Software Engineer Intern\s*→\s*Platform Engineer Intern\s*·\s*Nov 20\s*·\s*by you/));
 });
 
-test("View history opens the active row's history, where its changes can be undone", async () => {
-  vi.mocked(getApplication).mockResolvedValue(acme);
+test("View history opens the active row in the inspector, where its changes can be undone", async () => {
   render(<Sheet applications={[acme, globex]} reviews={[]} onReload={vi.fn()} mode="live" />);
   expect(screen.queryByRole("button", { name: "View history" })).not.toBeInTheDocument();
   focusCell("Status", "Acme");
   fireEvent.click(screen.getByRole("button", { name: "View history" }));
 
-  expect(await screen.findByRole("heading", { name: "History" })).toBeInTheDocument();
-  expect(getApplication).toHaveBeenCalledWith("a");
+  const panel = screen.getByRole("complementary", { name: /^Acme/ });
+  expect(panel).toContainElement(document.activeElement as HTMLElement);
+  expect(await within(panel).findByRole("list", { name: "History" })).toBeInTheDocument();
+  expect(listApplicationEvents).toHaveBeenCalledWith("a");
 });

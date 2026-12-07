@@ -1,12 +1,11 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type TdHTMLAttributes } from "react";
 
-import { updateApplication } from "../api/client";
-import type { AiChange, Application, ApplicationPatch } from "../api/types";
-import { UNKNOWN } from "../applications/labels";
+import type { Application } from "../api/types";
 import { isActive, statusKey } from "../applications/statuses";
 import { formatDateTime, formatRelative } from "../format/dates";
 import { EditableCell, type EditableField } from "./EditableCell";
-import { RowMenu } from "./RowMenu";
+import { INSPECT_SHORTCUT, RowMenu } from "./RowMenu";
+import { useRowSaves } from "./rowSaves";
 import type { SortKey } from "./sorting";
 import { GRID_COLUMNS, columnLetter, type ColumnKey, type GridColumn } from "./columns";
 
@@ -25,15 +24,13 @@ type Props = {
   sortKey: SortKey;
   direction: "asc" | "desc";
   onSort: (key: SortKey) => void;
+  /** Opens the row inspector (Shift+Enter on a row's cell, or the row actions menu). */
   onSelect: (applicationId: string) => void;
   onReload: () => Promise<void> | void;
-  /** Fields per application that the AI changed recently (see recentAiFields); their cells are tinted. */
+  /** Fields per application that rules or the AI changed recently (see recentFields); their cells are tinted. */
   recentChanges?: Map<string, Set<string>>;
   /** Element describing the tint (the legend), referenced by tinted cells' edit buttons. */
   recentHintId?: string;
-  /** AI changes, so a row's history can offer Undo. */
-  aiChanges?: AiChange[];
-  onAiChanged?: () => Promise<void> | void;
   onSaveError?: (application: Application, field: EditableField, message: string) => void;
   onEditStart?: (application: Application, field: EditableField) => void;
   /** Controlled active cell; when omitted the grid keeps its own. */
@@ -69,7 +66,7 @@ function cellTarget(cell: HTMLElement): HTMLElement {
 
 /** Arrow keys act only on a cell's own controls, never inside an editor, menu, drawer or popover. */
 function isCellTarget(target: HTMLElement, cell: HTMLElement): boolean {
-  return target === cell || target === cellTarget(cell) || target.classList.contains("sheet-detail-button");
+  return target === cell || target === cellTarget(cell);
 }
 
 const PAGE_ROWS = 10;
@@ -121,61 +118,27 @@ function missingValueAttributes(application: Application, column: GridColumn) {
   return application[column.key] === null ? { "data-unknown": "" } : {};
 }
 
-/** Whether the AI changed the column's value recently (Cycle: its season or year). */
+/** Whether rules or the AI changed the column's value recently (Cycle: its season or year). */
 function isRecent(application: Application, column: GridColumn, recentChanges?: Map<string, Set<string>>): boolean {
   const fields = recentChanges?.get(application.application_id);
   if (!fields || column.field === null) return false;
   return column.field === "cycle" ? fields.has("season") || fields.has("year") : fields.has(column.field);
 }
 
-export function SheetGrid({ applications, columns = GRID_COLUMNS, allApplications = applications, pinActive = false, newSince = null, sortKey, direction, onSort, onSelect, onReload, recentChanges, recentHintId, aiChanges, onAiChanged, onSaveError, onEditStart, activeCell, onActiveCellChange }: Props) {
-  const saves = useRef(new Map<string, Promise<Application>>());
+export function SheetGrid({ applications, columns = GRID_COLUMNS, allApplications = applications, pinActive = false, newSince = null, sortKey, direction, onSort, onSelect, onReload, recentChanges, recentHintId, onSaveError, onEditStart, activeCell, onActiveCellChange }: Props) {
+  const saveApplication = useRowSaves();
   const table = useRef<HTMLTableElement>(null);
   const [ownActiveCell, setOwnActiveCell] = useState<ActiveCell | null>(null);
   // A focused sort button holds the grid's Tab stop until a body cell is focused again (not shared with the strip).
   const [headerStop, setHeaderStop] = useState<ColumnKey | null>(null);
   const active = activeCell === undefined ? ownActiveCell : activeCell;
-  // After a row's history drawer closes and the grid reloads, the row's actions control (or, if the row is gone,
-  // the grid's Tab stop) takes focus back: the reload may have remounted the row in another group or removed it.
-  const [refocusRow, setRefocusRow] = useState<string | null>(null);
-
-  async function reloadAfterDrawer(applicationId: string) {
-    await onAiChanged?.();
-    setRefocusRow(applicationId);
-  }
-
-  useLayoutEffect(() => {
-    if (refocusRow === null) return;
-    setRefocusRow(null);
-    const grid = table.current;
-    if (!grid || grid.contains(document.activeElement)) return;
-    const row = Array.from(grid.querySelectorAll<HTMLElement>("tr[data-application-id]")).find((item) => item.dataset.applicationId === refocusRow);
-    const target = row?.querySelector<HTMLElement>(".sheet-row-menu > button") ?? grid.querySelector<HTMLElement>('[tabindex="0"]');
-    target?.focus();
-  }, [refocusRow]);
-
-  function saveApplication(snapshot: Application, patch: ApplicationPatch) {
-    const previous = saves.current.get(snapshot.application_id);
-    const send = (latest?: Application) => updateApplication(snapshot.application_id, {
-      ...patch,
-      expected_version: Math.max(snapshot.version, latest?.version ?? snapshot.version),
-    });
-    const pending = previous ? previous.then(send, () => send()) : send();
-    saves.current.set(snapshot.application_id, pending);
-    return pending;
-  }
 
   function cellContent(application: Application, column: GridColumn, tabIndex: number, recent: boolean) {
     if (column.field === null) {
       return <time className="sheet-updated" dateTime={application.updated_at} title={formatDateTime(application.updated_at)}>{formatRelative(application.updated_at)}</time>;
     }
-    const cell = <span className="sheet-value">
-      <EditableCell application={application} field={column.field} onSave={saveApplication} onSaved={onReload} onConflict={onReload} onSaveError={onSaveError} onEditStart={onEditStart} tabIndex={tabIndex} describedBy={recent ? recentHintId : undefined} />
-    </span>;
-    if (column.key !== "company") return cell;
-    return <span className="sheet-company">
-      {cell}
-      <button type="button" tabIndex={tabIndex} className="sheet-detail-button" aria-label={`Open details for ${application.company ?? UNKNOWN}`} title="Open details" onClick={() => onSelect(application.application_id)} />
+    return <span className="sheet-value">
+      <EditableCell application={application} field={column.field} onSave={saveApplication} onSaved={onReload} onConflict={onReload} onSaveError={onSaveError} onEditStart={onEditStart} tabIndex={tabIndex} describedBy={recent ? recentHintId : undefined} keyShortcuts={tabIndex === 0 ? INSPECT_SHORTCUT : undefined} />
     </span>;
   }
 
@@ -203,6 +166,12 @@ export function SheetGrid({ applications, columns = GRID_COLUMNS, allApplication
     const cell = target.closest<HTMLElement>("[data-cell]");
     if (!cell || !isCellTarget(target, cell)) return;
     const [row, col] = cell.dataset.cell!.split(":").map(Number);
+    if (event.key === "Enter" && event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      if (row < 0) return;
+      event.preventDefault();
+      onSelect(rows[row].application_id);
+      return;
+    }
     const next = nextCell(event, row, col, rows.length - 1, navColumns.length - 1, columns.length - 1);
     if (next === null) return;
     event.preventDefault();
@@ -231,17 +200,19 @@ export function SheetGrid({ applications, columns = GRID_COLUMNS, allApplication
             <th scope="col" aria-label="Actions" className="sheet-col-actions" />
           </tr>
         </thead>
-        {groups.map((group) => (
-          <tbody key={group.key}>
-            {group.label && <tr className="sheet-group-row">
-              <th scope="rowgroup" colSpan={columns.length + 2}>
+        {/* One stable <tbody> with flat, keyed rows: a reload that changes the grouping (say, the last active row is
+            rejected) moves rows instead of remounting them, so an open editor keeps its unsaved draft. */}
+        <tbody>
+          {groups.flatMap((group) => [
+            ...(group.label ? [<tr key={`group-${group.key}`} className="sheet-group-row">
+              <th colSpan={columns.length + 2}>
                 <span className="sheet-group-label">
                   <strong>{group.label}</strong><span className="sheet-group-count">{group.rows.length}</span>
                   {group.description && <span className="sheet-group-description">{group.description}</span>}
                 </span>
               </th>
-            </tr>}
-            {group.rows.map((application) => {
+            </tr>] : []),
+            ...group.rows.map((application) => {
               const row = rowNumber;
               rowNumber += 1;
               const isNew = newSince !== null && Date.parse(application.updated_at) > Date.parse(newSince);
@@ -255,13 +226,13 @@ export function SheetGrid({ applications, columns = GRID_COLUMNS, allApplication
                 <th scope="row" className="sheet-gutter" data-active-row={row === activeRow ? "" : undefined}>{rowNumber}{isNew && <span role="img" aria-label="New since last visit" className="sheet-new-dot" />}</th>
                 {columns.map((column, col) => {
                   const recent = isRecent(application, column, recentChanges);
-                  return <td key={column.key} className={`sheet-col-${column.key}`} {...cellProps(col)} tabIndex={column.field === null ? (tabbable(col) ? 0 : -1) : undefined} data-status={column.key === "status" ? statusKey(application.status) : undefined} data-recent-change={recent ? "ai" : undefined} {...missingValueAttributes(application, column)}>{cellContent(application, column, tabbable(col) ? 0 : -1, recent)}</td>;
+                  return <td key={column.key} className={`sheet-col-${column.key}`} {...cellProps(col)} tabIndex={column.field === null ? (tabbable(col) ? 0 : -1) : undefined} aria-keyshortcuts={column.field === null && tabbable(col) ? INSPECT_SHORTCUT : undefined} data-status={column.key === "status" ? statusKey(application.status) : undefined} data-recent-change={recent ? "" : undefined} {...missingValueAttributes(application, column)}>{cellContent(application, column, tabbable(col) ? 0 : -1, recent)}</td>;
                 })}
-                <ActionsCell className="sheet-col-actions" tabbable={tabbable(columns.length)} {...cellProps(columns.length)}><RowMenu application={application} candidates={allApplications.filter((item) => item.application_id !== application.application_id)} onChanged={onReload} aiChanges={aiChanges} onAiChanged={() => reloadAfterDrawer(application.application_id)} /></ActionsCell>
+                <ActionsCell className="sheet-col-actions" tabbable={tabbable(columns.length)} {...cellProps(columns.length)}><RowMenu application={application} candidates={allApplications.filter((item) => item.application_id !== application.application_id)} onChanged={onReload} onInspect={() => onSelect(application.application_id)} /></ActionsCell>
               </tr>;
-            })}
-          </tbody>
-        ))}
+            }),
+          ])}
+        </tbody>
       </table>
     </div>
   );

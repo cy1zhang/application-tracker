@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import type { AiProposal, Application, ApplicationValues, ReviewItem } from "../api/types";
 import { ApplicationForm } from "../applications/ApplicationForm";
@@ -97,6 +97,8 @@ function CandidateRow({ row, showCompany, busy, onAttach }: { row: Application; 
 
 interface TriageCardProps {
   review: ReviewItem;
+  /** Level of the card's question heading: 2 on the Needs you page, 3 inside the row inspector. */
+  headingLevel?: 2 | 3;
   /** The linked row, if the review has one that still exists. */
   application: Application | undefined;
   applications: Application[];
@@ -104,6 +106,8 @@ interface TriageCardProps {
   /** The row snapshot an open edit form started from. */
   editing?: Application;
   busy: boolean;
+  /** This card's own resolution is saving: shows the busy state and keeps focus on the card. */
+  working?: boolean;
   dismissLabel: string;
   onStart: (kind: CardAction) => void;
   onCancel: () => void;
@@ -116,7 +120,7 @@ interface TriageCardProps {
 
 /** One review as a question: why it is here, the email's words, and the choices that answer it. */
 export function TriageCard({
-  review, application, applications, action, editing, busy, dismissLabel,
+  review, headingLevel = 2, application, applications, action, editing, busy, working = false, dismissLabel,
   onStart, onCancel, onAccept, onAttach, onDismiss, onEdit, onCreate,
 }: TriageCardProps) {
   // How much of the candidate list is open: the shortlist, every tied match, or all of the company's rows.
@@ -126,6 +130,7 @@ export function TriageCard({
   const [query, setQuery] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
   const candidateList = useRef<HTMLUListElement>(null);
+  const card = useRef<HTMLElement>(null);
   const baseId = useId();
   const questionId = `${baseId}-question`;
   const searchId = `${baseId}-search`;
@@ -145,6 +150,11 @@ export function TriageCard({
   const regression = reviewReasonKey(review) === "status_regression";
   const current = application?.status ? STATUS_LABELS[application.status] : null;
   const rowCycle = application && (application.season !== null || application.year !== null) ? formatCycle(application.season, application.year) : null;
+
+  // Disabling the button that was just pressed would drop focus to <body>; park it on the card until the result.
+  useLayoutEffect(() => {
+    if (busy && card.current?.contains(document.activeElement) && document.activeElement !== card.current) card.current.focus();
+  }, [busy]);
 
   useEffect(() => {
     if (picking) searchInput.current?.focus();
@@ -178,14 +188,16 @@ export function TriageCard({
   }
 
   return (
-    <article className="triage-card" aria-labelledby={questionId}>
+    <article ref={card} className="triage-card" aria-labelledby={questionId} aria-busy={working || undefined} tabIndex={-1}>
       <div className="triage-meta">
         <span className="triage-tag">{copy.tag}</span>
         {review.subject && <span className="triage-subject">{review.subject}</span>}
         {review.sender && <span className="triage-sender">{review.sender}</span>}
         {review.received_at && <time dateTime={review.received_at} title={formatDateTime(review.received_at)}>{formatDate(review.received_at)}</time>}
       </div>
-      <h2 id={questionId} className="triage-question">{question}</h2>
+      {headingLevel === 3
+        ? <h3 id={questionId} className="triage-question">{question}</h3>
+        : <h2 id={questionId} className="triage-question">{question}</h2>}
       <EvidenceQuote text={review.evidence} sourceUrl={review.source_url} />
       {review.ai_note && AI_NOTES[review.ai_note] && <p className="triage-note">{AI_NOTES[review.ai_note]}</p>}
       {review.ai_proposal && <AiSuggestion proposal={review.ai_proposal} />}
@@ -250,6 +262,7 @@ export function TriageCard({
           {regression && current ? `Keep ${current}` : dismissLabel}
         </button>
       </div>
+      {working && <p className="triage-note triage-saving">Saving…</p>}
       {action === "edit" && editing && (
         <ApplicationForm initial={editing} submitLabel="Save review changes" onSubmit={(values) => onEdit(editing, values)} onCancel={onCancel} />
       )}

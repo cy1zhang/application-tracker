@@ -131,3 +131,15 @@ class ApplicationEvent(BaseModel):
     requisition_id: str | None = None
     merged_application_id: str | None = None
     merge_resolutions: dict[str, Literal["keep", "duplicate"]] | None = None
+
+
+class RecentChange(BaseModel):
+    """The latest change to one field of a row, made by automation (rules or AI),
+    that no later event has overridden and that the row still holds."""
+
+    application_id: str
+    field: str
+    origin: Literal[EventOrigin.RULES, EventOrigin.AI]
+    changed_at: datetime
+    after: FieldValue
+    source_message_id: str | None

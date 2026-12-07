@@ -152,13 +152,10 @@ test("Tab passes through the grid in one stop: header sort buttons and the scrol
   const order = tabOrder();
   const table = screen.getByRole("table");
   const inGrid = order.map((element, index) => [element, index] as const).filter(([element]) => screen.getByRole("region", { name: "Applications grid" }).contains(element));
-  // One cell holds every stop (Company's edit and details buttons, accepted until P5), and they are contiguous.
-  expect(new Set(inGrid.map(([element]) => element.closest("td, th"))).size).toBe(1);
-  const indices = inGrid.map(([, index]) => index);
-  expect(indices).toEqual(indices.map((_, i) => indices[0] + i));
-  expect(inGrid[0][0]).toBe(editButton("Company", "Globex"));
+  // Exactly one tabbable element in the whole grid: the active (here, first) cell's edit button.
+  expect(inGrid.map(([element]) => element)).toEqual([editButton("Company", "Globex")]);
   expect(table.contains(order[inGrid[0][1] - 1])).toBe(false);
-  expect(table.contains(order[inGrid[inGrid.length - 1][1] + 1] ?? null)).toBe(false);
+  expect(table.contains(order[inGrid[0][1] + 1] ?? null)).toBe(false);
   expect(screen.getByRole("region", { name: "Applications grid" })).not.toHaveAttribute("tabindex");
   for (const header of screen.getAllByRole("columnheader")) {
     const sort = header.querySelector("button");
@@ -206,4 +203,21 @@ test("ArrowUp from the first row's actions cell stays put (the actions header ha
   menu.focus();
   fireEvent.keyDown(menu, { key: "ArrowUp" });
   expect(menu).toHaveFocus();
+});
+
+test("an unsaved edit survives a reload that changes the grouping", () => {
+  const { rerender } = render(
+    <SheetGrid applications={[applied, interviewing]} pinActive sortKey="updated_at" direction="desc" onSort={vi.fn()} onSelect={vi.fn()} onReload={vi.fn()} />,
+  );
+  expect(screen.getByText("Active pipeline")).toBeInTheDocument();
+  fireEvent.click(editButton("Role", "Acme"));
+  fireEvent.change(screen.getByRole("textbox", { name: "Role" }), { target: { value: "Unsaved role" } });
+
+  // A sync moves the only active-pipeline row to Rejected: the groups collapse into one list.
+  rerender(
+    <SheetGrid applications={[applied, { ...interviewing, status: "rejected", version: 2 }]} pinActive sortKey="updated_at" direction="desc" onSort={vi.fn()} onSelect={vi.fn()} onReload={vi.fn()} />,
+  );
+  expect(screen.queryByText("Active pipeline")).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Role" })).toHaveValue("Unsaved role");
+  expect(updateApplication).not.toHaveBeenCalled();
 });

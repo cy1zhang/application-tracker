@@ -15,6 +15,7 @@ import { TriageCard } from "./ReviewCard";
 import {
   addressDomain,
   buildIgnoredGroups,
+  hasApplicationWording,
   matchingRule,
   ruleCoveredReviews,
   senderAddress,
@@ -67,6 +68,7 @@ export function IgnoredMail({ reviews, changes, applications, loading, error, on
   const [bulkBusy, setBulkBusy] = useState(false);
   const bulkButton = useRef<HTMLButtonElement>(null);
   const confirmId = useId();
+  const rulesTitleId = useId();
 
   const groups = useMemo(() => buildIgnoredGroups(reviews, changes), [reviews, changes]);
   const bulk = useMemo(() => ruleCoveredReviews(reviews, rules?.items ?? null), [reviews, rules]);
@@ -200,7 +202,7 @@ export function IgnoredMail({ reviews, changes, applications, loading, error, on
           <h1 id="ignored-title">Ignored mail</h1>
           <p className="triage-summary">
             {unreadableCount > 0 && `${unreadableCount} couldn't be read and ${unreadableCount === 1 ? "needs" : "need"} a look · `}
-            {changes.length} ignored automatically. Grouped by sender; your sheet is untouched.
+            {loading ? "Loading…" : `${changes.length} ignored automatically.`} Grouped by sender; your sheet is untouched.
           </p>
         </div>
         {showBulk && (
@@ -237,6 +239,20 @@ export function IgnoredMail({ reviews, changes, applications, loading, error, on
           <button type="button" disabled={loading} onClick={onRetry}>Retry</button>
         </div>
       )}
+      {rules !== null && rules.items.length > 0 && (
+        <section className="ignored-rules" aria-labelledby={rulesTitleId}>
+          <h2 id={rulesTitleId}>Your always-ignore rules</h2>
+          <ul>
+            {rules.items.map((rule) => (
+              <li key={rule.rule_id}>
+                <span className="ignored-rules__value">{rule.value}</span>
+                <span className="muted">{rule.kind === "domain" ? "everything from this domain" : "this address only"}</span>
+                <button type="button" className="link" disabled={ruleBusy} onClick={() => void removeRule(rule)}>Stop ignoring {rule.value}</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {groups.length === 0 && <p className="empty">{loading ? "Loading ignored mail…" : "No ignored mail."}</p>}
       {groups.length > 0 && (
         <ul className="ignored-groups" aria-label="Senders">
@@ -252,7 +268,6 @@ export function IgnoredMail({ reviews, changes, applications, loading, error, on
               onChoose={() => setChoosing((current) => (current === group.key ? null : group.key))}
               ruleBusy={ruleBusy}
               onSaveRule={(kind, value) => void saveRule(kind, value)}
-              onRemoveRule={(rule) => void removeRule(rule)}
               renderEntry={(entry) => (
                 <EntryRow
                   key={entry.id}
@@ -270,6 +285,7 @@ export function IgnoredMail({ reviews, changes, applications, loading, error, on
                       applications={applications}
                       action={actions.active?.messageId === entry.id ? actions.active.kind : null}
                       busy={actions.busy || bulkBusy}
+                      working={actions.pendingId === entry.id}
                       dismissLabel="Dismiss"
                       onStart={(kind) => actions.start(entry.id, kind)}
                       onCancel={actions.cancel}
@@ -304,18 +320,31 @@ interface SenderGroupProps {
   onChoose: () => void;
   ruleBusy: boolean;
   onSaveRule: (kind: SenderIgnoreRule["kind"], value: string) => void;
-  onRemoveRule: (rule: SenderIgnoreRule) => void;
   renderEntry: (entry: IgnoredEntry) => ReactNode;
 }
 
-function SenderGroup({ group, rule, rulesReady, expanded, onToggle, choosing, onChoose, ruleBusy, onSaveRule, onRemoveRule, renderEntry }: SenderGroupProps) {
+function SenderGroup({ group, rule, rulesReady, expanded, onToggle, choosing, onChoose, ruleBusy, onSaveRule, renderEntry }: SenderGroupProps) {
   const baseId = useId();
   const choiceId = `${baseId}-choice`;
   const entriesId = `${baseId}-entries`;
   const count = group.entries.length;
+  const choiceButton = useRef<HTMLButtonElement>(null);
+  const choicePanel = useRef<HTMLDivElement>(null);
+  const caution = useMemo(() => group.entries.some((entry) => hasApplicationWording(entry.subject)), [group.entries]);
   const shown = expanded ? group.entries : group.entries.slice(0, GROUP_PREVIEW);
+  const cautionId = `${baseId}-caution`;
   const domain = group.address ? addressDomain(group.address) : null;
   const shared = domain !== null ? sharedDomainKind(domain) : null;
+
+  // Opening the panel moves focus into it; Cancel (below) hands focus back to the button that opened it.
+  useEffect(() => {
+    if (choosing) choicePanel.current?.focus();
+  }, [choosing]);
+
+  function cancelChoice() {
+    onChoose();
+    choiceButton.current?.focus();
+  }
 
   return (
     <li className="ignored-group" aria-label={`${group.label}, ${plural(count, "email")}`}>
@@ -324,21 +353,23 @@ function SenderGroup({ group, rule, rulesReady, expanded, onToggle, choosing, on
           <span className="ignored-group__address">{group.label}</span> <span className="muted">· {plural(count, "email")}</span>
         </span>
         {rule ? (
-          <span className="ignored-group__rule">
-            <span>Always ignored: {rule.kind === "domain" ? `everything from ${rule.value}` : "this address"}</span>
-            <button type="button" className="link" disabled={ruleBusy} onClick={() => onRemoveRule(rule)}>Stop ignoring {rule.value}</button>
-          </span>
+          <span className="ignored-group__rule">Always ignored: {rule.kind === "domain" ? `everything from ${rule.value}` : "this address"}</span>
         ) : group.address && (
-          <button type="button" disabled={!rulesReady || ruleBusy} aria-expanded={choosing} aria-controls={choosing ? choiceId : undefined} onClick={onChoose}>Always ignore</button>
+          <button ref={choiceButton} type="button" aria-label={`Always ignore ${group.address}`} disabled={!rulesReady || ruleBusy} aria-expanded={choosing} aria-controls={choosing ? choiceId : undefined} onClick={onChoose}>Always ignore</button>
         )}
       </div>
       {choosing && !rule && group.address && domain && (
-        <div id={choiceId} className="ignored-choice" role="group" aria-label={`Always ignore ${group.address}`}>
+        <div ref={choicePanel} id={choiceId} className="ignored-choice" role="group" tabIndex={-1} aria-label={`Always ignore ${group.address}`} aria-describedby={caution ? cautionId : undefined}>
+          {caution && (
+            <p id={cautionId} className="ignored-choice__caution">
+              Careful: mail from this sender mentions an application. Always ignoring it would also hide replies about your applications.
+            </p>
+          )}
           <p className="triage-note">Ignore new mail from this sender automatically, before any rules or AI. Mail already here stays.</p>
           <div className="triage-actions">
             <button type="button" disabled={ruleBusy} onClick={() => onSaveRule("address", group.address!)}>Only {group.address}</button>
             {!shared && <button type="button" disabled={ruleBusy} onClick={() => onSaveRule("domain", domain)}>Everything from {domain}</button>}
-            <button type="button" className="ghost" onClick={onChoose}>Cancel</button>
+            <button type="button" className="ghost" onClick={cancelChoice}>Cancel</button>
           </div>
           {shared && (
             <p className="triage-note">
@@ -373,6 +404,7 @@ interface EntryRowProps {
 function EntryRow({ entry, open, reconsidered, busy, onToggleOpen, onReconsider, onDismiss, card }: EntryRowProps) {
   const baseId = useId();
   const subjectId = `${baseId}-subject`;
+  const title = entry.subject?.trim() || entry.sender?.trim() || "(no subject)";
   const cardId = `${baseId}-card`;
   return (
     <li className="ignored-entry">
@@ -388,12 +420,12 @@ function EntryRow({ entry, open, reconsidered, busy, onToggleOpen, onReconsider,
       <span className="ignored-entry__actions">
         {entry.sourceUrl && <a href={entry.sourceUrl} target="_blank" rel="noopener noreferrer" aria-describedby={subjectId}>Open email</a>}
         {entry.kind === "unreadable" && <>
-          <button type="button" className="link" aria-expanded={open} aria-controls={open ? cardId : undefined} aria-describedby={subjectId} onClick={onToggleOpen}>This was an application</button>
-          <button type="button" className="ghost" disabled={busy} aria-describedby={subjectId} onClick={() => onDismiss(entry.review)}>Dismiss</button>
+          <button type="button" className="link" aria-label={`This was an application: ${title}`} aria-expanded={open} aria-controls={open ? cardId : undefined} onClick={onToggleOpen}>This was an application</button>
+          <button type="button" className="ghost" disabled={busy} aria-label={`Dismiss ${title}`} onClick={() => onDismiss(entry.review)}>Dismiss</button>
         </>}
         {entry.kind === "ignored" && (reconsidered
           ? <span className="muted">Sent for another look</span>
-          : <button type="button" className="link" disabled={busy} aria-describedby={subjectId} onClick={() => onReconsider(entry.change)}>This was an application</button>)}
+          : <button type="button" className="link" disabled={busy} aria-label={`This was an application: ${title}`} onClick={() => onReconsider(entry.change)}>This was an application</button>)}
       </span>
       {card && <div id={cardId} className="ignored-entry__card">{card}</div>}
     </li>

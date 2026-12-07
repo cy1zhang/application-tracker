@@ -1,0 +1,476 @@
+"""Pure tests of the journey (Sankey) aggregation; no AWS involved."""
+
+import random
+from collections import defaultdict
+from datetime import UTC, date, datetime, timedelta
+from itertools import product
+
+import pytest
+
+from app.domain.applications import (
+    Application,
+    ApplicationEvent,
+    ApplicationStatus,
+    EventOrigin,
+    EventType,
+    FieldChange,
+    RoleType,
+    Season,
+)
+from app.services.journey import JourneyFilters, build_journey
+
+NOW = datetime(2026, 12, 1, tzinfo=UTC)
+START = datetime(2026, 9, 1, tzinfo=UTC)
+S = ApplicationStatus
+
+
+def make_app(
+    application_id: str,
+    status: ApplicationStatus | None,
+    *,
+    created_at: datetime = START,
+    season: Season | None = Season.SUMMER,
+    year: int | None = 2027,
+    role_type: RoleType | None = RoleType.INTERNSHIP,
+    application_date: date | None = date(2026, 9, 1),
+) -> Application:
+    return Application(
+        application_id=application_id,
+        company="Acme",
+        role="Software Engineer Intern",
+        role_type=role_type,
+        season=season,
+        year=year,
+        status=status,
+        application_date=application_date,
+        created_at=created_at,
+        updated_at=created_at,
+        version=1,
+    )
+
+
+def status_events(
+    application_id: str,
+    statuses: list[ApplicationStatus | None],
+    *,
+    start: datetime = START,
+) -> list[ApplicationEvent]:
+    events = []
+    before = None
+    for index, status in enumerate(statuses):
+        after = status.value if status is not None else None
+        events.append(
+            ApplicationEvent(
+                event_id=f"{application_id}-e{index}",
+                application_id=application_id,
+                event_type=EventType.CREATED if index == 0 else EventType.UPDATED,
+                origin=EventOrigin.USER,
+                occurred_at=start + timedelta(days=index),
+                changes={"status": FieldChange(before=before, after=after)},
+            )
+        )
+        before = after
+    return events
+
+
+def run(rows, filters=None, now=NOW):
+    applications = [application for application, _ in rows]
+    events = {application.application_id: history for application, history in rows}
+    return build_journey(
+        applications,
+        lambda application_id: events[application_id],
+        filters or JourneyFilters(),
+        now,
+    )
+
+
+def row(application_id, statuses, current="last", **app_options):
+    if current == "last":
+        current = statuses[-1]
+    start = app_options.pop("start", START)
+    return (
+        make_app(application_id, current, created_at=start, **app_options),
+        status_events(application_id, statuses, start=start),
+    )
+
+
+def paths(journey) -> dict[str, list[str]]:
+    """Reconstruct each application's node path from the links."""
+    outgoing: dict[str, dict[str, str]] = defaultdict(dict)
+    for link in journey.links:
+        for application_id in link.application_ids:
+            assert link.source not in outgoing[application_id], "branching path"
+            outgoing[application_id][link.source] = link.target
+    result = {}
+    for application_id, steps in outgoing.items():
+        node, path = "applied", ["applied"]
+        while node in steps:
+            node = steps[node]
+            path.append(node)
+        assert len(path) == len(steps) + 1, "disconnected path"
+        result[application_id] = path
+    return result
+
+
+def assert_conserved(journey, row_count: int) -> None:
+    nodes = {node.id: node for node in journey.nodes}
+    inflow: dict[str, int] = defaultdict(int)
+    outflow: dict[str, int] = defaultdict(int)
+    for link in journey.links:
+        assert link.value == len(link.application_ids) > 0
+        assert link.source in nodes and link.target in nodes
+        inflow[link.target] += link.value
+        outflow[link.source] += link.value
+    inflow["applied"] = journey.flow_total
+    for node in journey.nodes:
+        assert node.value == inflow[node.id]
+        assert node.value == outflow[node.id] + node.remaining
+    assert sum(node.remaining for node in journey.nodes) == journey.flow_total
+    assert journey.total == journey.flow_total + sum(b.count for b in journey.excluded)
+    assert journey.total == row_count
+    for bucket in journey.excluded:
+        assert bucket.count == len(bucket.application_ids)
+
+
+def flows(journey) -> dict[tuple[str, str], int]:
+    return {(link.source, link.target): link.value for link in journey.links}
+
+
+def test_linear_progression_to_offer_stays_at_offer() -> None:
+    journey = run([row("a", [S.APPLIED, S.OA_RECEIVED, S.INTERVIEWING, S.OFFER])])
+
+    assert flows(journey) == {
+        ("applied", "oa_received"): 1,
+        ("oa_received", "interviewing"): 1,
+        ("interviewing", "offer"): 1,
+    }
+    offer = next(node for node in journey.nodes if node.id == "offer")
+    assert offer.remaining == 1
+    assert_conserved(journey, 1)
+
+
+def test_skipped_stage_is_not_invented() -> None:
+    journey = run([row("a", [S.APPLIED, S.INTERVIEWING, S.REJECTED])])
+
+    assert flows(journey) == {
+        ("applied", "interviewing"): 1,
+        ("interviewing", "interviewing.rejected"): 1,
+    }
+    assert "oa_received" not in {node.id for node in journey.nodes}
+
+
+def test_row_created_at_later_stage_enters_from_root_directly() -> None:
+    journey = run([row("a", [S.INTERVIEWING])])
+
+    assert flows(journey) == {
+        ("applied", "interviewing"): 1,
+        ("interviewing", "interviewing.waiting"): 1,
+    }
+
+
+def test_row_created_rejected_exits_from_applied() -> None:
+    journey = run([row("a", [S.REJECTED])])
+
+    assert flows(journey) == {("applied", "applied.rejected"): 1}
+
+
+def test_regression_is_a_correction_and_drops_higher_stages() -> None:
+    journey = run([row("a", [S.APPLIED, S.INTERVIEWING, S.APPLIED], start=NOW)])
+
+    assert flows(journey) == {("applied", "applied.waiting"): 1}
+
+
+def test_merged_duplicate_created_event_never_lowers_the_ladder() -> None:
+    # Kept: applied d0 -> OA d9; duplicate created at applied d14 (merged in);
+    # kept -> interviewing d19. The duplicate's creation is not a correction.
+    def event(event_id, event_type, day, status):
+        return ApplicationEvent(
+            event_id=event_id,
+            application_id="keep",
+            event_type=event_type,
+            origin=EventOrigin.RULES,
+            occurred_at=START + timedelta(days=day),
+            changes={"status": FieldChange(before=None, after=status.value)},
+        )
+
+    history = [
+        event("k0", EventType.CREATED, 0, S.APPLIED),
+        event("k9", EventType.UPDATED, 9, S.OA_RECEIVED),
+        event("d14", EventType.CREATED, 14, S.APPLIED),
+        event("k19", EventType.UPDATED, 19, S.INTERVIEWING),
+    ]
+    journey = run([(make_app("keep", S.INTERVIEWING), history)])
+
+    assert flows(journey) == {
+        ("applied", "oa_received"): 1,
+        ("oa_received", "interviewing"): 1,
+        ("interviewing", "interviewing.waiting"): 1,
+    }
+
+
+def test_reopened_after_rejection_follows_current_status() -> None:
+    journey = run([row("a", [S.APPLIED, S.REJECTED, S.OA_RECEIVED])])
+
+    assert flows(journey) == {
+        ("applied", "oa_received"): 1,
+        ("oa_received", "oa_received.waiting"): 1,
+    }
+
+
+def test_exit_comes_from_highest_stage_reached_before_it() -> None:
+    journey = run([
+        row("a", [S.APPLIED, S.OA_RECEIVED, S.REJECTED]),
+        row("b", [S.APPLIED, S.OA_RECEIVED, S.INTERVIEWING, S.WITHDRAWN]),
+        row("c", [S.APPLIED, S.WITHDRAWN]),
+        row("d", [S.APPLIED, S.INTERVIEWING, S.OFFER, S.REJECTED]),
+    ])
+
+    assert flows(journey)[("oa_received", "oa_received.rejected")] == 1
+    assert flows(journey)[("interviewing", "interviewing.withdrawn")] == 1
+    assert flows(journey)[("applied", "applied.withdrawn")] == 1
+    assert flows(journey)[("offer", "offer.rejected")] == 1
+    assert_conserved(journey, 4)
+
+
+def test_current_status_is_authoritative_over_last_event() -> None:
+    # e.g. a merge kept the retained row's status while the duplicate's last
+    # event said interviewing.
+    journey = run([row("a", [S.APPLIED, S.INTERVIEWING], current=S.APPLIED, start=NOW)])
+
+    assert flows(journey) == {("applied", "applied.waiting"): 1}
+
+
+def test_no_response_uses_last_status_change_and_threshold() -> None:
+    journey = run(
+        [
+            row("old", [S.APPLIED], start=NOW - timedelta(days=30)),
+            row("fresh", [S.APPLIED], start=NOW - timedelta(days=29, hours=23)),
+            row("legacy", [], current=S.APPLIED, start=NOW - timedelta(days=40)),
+        ]
+    )
+
+    links = {(link.source, link.target): link.application_ids for link in journey.links}
+    assert links[("applied", "applied.no_response")] == ["legacy", "old"]
+    assert links[("applied", "applied.waiting")] == ["fresh"]
+
+
+def test_no_response_days_is_configurable() -> None:
+    rows = [row("a", [S.APPLIED], start=NOW - timedelta(days=10))]
+
+    assert ("applied", "applied.waiting") in flows(run(rows))
+    assert ("applied", "applied.no_response") in flows(
+        run(rows, JourneyFilters(no_response_days=7))
+    )
+
+
+def test_unknown_status_is_counted_separately_never_folded() -> None:
+    journey = run([
+        row("known", [S.APPLIED], start=NOW),
+        row("unknown", [S.APPLIED, S.INTERVIEWING, None], current=None),
+    ])
+
+    assert journey.flow_total == 1
+    bucket = {b.key: b for b in journey.excluded}["unknown_status"]
+    assert bucket.application_ids == ["unknown"]
+    assert bucket.label == "Unknown status"
+    assert all("unknown" not in link.application_ids for link in journey.links)
+    assert_conserved(journey, 2)
+
+
+def test_cycle_filter_counts_incomplete_cycle_separately() -> None:
+    journey = run(
+        [
+            row("in", [S.APPLIED]),
+            row("other-year", [S.APPLIED], year=2026),
+            row("other-year-no-season", [S.APPLIED], year=2026, season=None),
+            row("no-season", [S.APPLIED], season=None),
+            row("no-year", [S.APPLIED], year=None),
+        ],
+        JourneyFilters(season=Season.SUMMER, year=2027),
+    )
+
+    buckets = {b.key: b.application_ids for b in journey.excluded}
+    assert buckets["unknown_cycle"] == ["no-season", "no-year"]
+    assert journey.flow_total == 1
+    assert_conserved(journey, 3)
+
+
+def test_unknown_cycle_is_in_flow_without_a_cycle_filter() -> None:
+    journey = run([row("a", [S.APPLIED], season=None, year=None)])
+
+    assert journey.flow_total == 1
+    assert {b.key: b.count for b in journey.excluded}["unknown_cycle"] == 0
+
+
+def test_role_type_filter_and_unknown_role_type() -> None:
+    rows = [
+        row("intern", [S.APPLIED]),
+        row("full-time", [S.APPLIED], role_type=RoleType.FULL_TIME_NEW_GRAD),
+        row("unknown-enum", [S.APPLIED], role_type=RoleType.UNKNOWN),
+        row("unknown-null", [S.APPLIED], role_type=None),
+    ]
+
+    journey = run(rows, JourneyFilters(role_type=RoleType.INTERNSHIP))
+    assert journey.flow_total == 1
+    buckets = {b.key: b.application_ids for b in journey.excluded}
+    assert buckets["unknown_role_type"] == ["unknown-enum", "unknown-null"]
+    assert_conserved(journey, 3)
+
+    unknown_only = run(rows, JourneyFilters(role_type=RoleType.UNKNOWN))
+    assert unknown_only.flow_total == 2
+    assert unknown_only.total == 2
+
+
+def test_date_filter_uses_application_date_inclusive_and_buckets_unknown() -> None:
+    journey = run(
+        [
+            row("first-day", [S.APPLIED], application_date=date(2026, 10, 1)),
+            row("last-day", [S.APPLIED], application_date=date(2026, 10, 31)),
+            row("before", [S.APPLIED], application_date=date(2026, 9, 30)),
+            row("after", [S.APPLIED], application_date=date(2026, 11, 1)),
+            row("no-date", [S.APPLIED], application_date=None),
+        ],
+        JourneyFilters(date_from=date(2026, 10, 1), date_to=date(2026, 10, 31)),
+    )
+
+    assert journey.flow_total == 2
+    buckets = {b.key: b.application_ids for b in journey.excluded}
+    assert buckets["unknown_date"] == ["no-date"]
+    assert_conserved(journey, 3)
+
+
+def test_each_row_lands_in_one_bucket_by_precedence() -> None:
+    journey = run(
+        [row("x", [], current=None, season=None, role_type=None, application_date=None)],
+        JourneyFilters(
+            season=Season.SUMMER,
+            role_type=RoleType.INTERNSHIP,
+            date_from=date(2026, 1, 1),
+        ),
+    )
+
+    counts = {b.key: b.count for b in journey.excluded}
+    assert counts == {
+        "unknown_cycle": 1,
+        "unknown_role_type": 0,
+        "unknown_date": 0,
+        "unknown_status": 0,
+    }
+    assert_conserved(journey, 1)
+
+
+def test_known_mismatch_wins_over_unknown_dimension() -> None:
+    journey = run(
+        [row("x", [S.APPLIED], season=None, role_type=RoleType.CO_OP)],
+        JourneyFilters(season=Season.SUMMER, role_type=RoleType.INTERNSHIP),
+    )
+
+    assert journey.total == 0
+
+
+def test_labels_are_unique_for_sankeymatic_export() -> None:
+    every_end = [
+        row(f"{index}", statuses, start=start)
+        for index, (statuses, start) in enumerate(
+            [
+                ([S.APPLIED], NOW),
+                ([S.APPLIED], START),
+                ([S.REJECTED], NOW),
+                ([S.WITHDRAWN], NOW),
+                ([S.OA_RECEIVED], NOW),
+                ([S.OA_RECEIVED, S.REJECTED], NOW),
+                ([S.OA_RECEIVED, S.WITHDRAWN], NOW),
+                ([S.INTERVIEWING], NOW),
+                ([S.INTERVIEWING, S.REJECTED], NOW),
+                ([S.INTERVIEWING, S.WITHDRAWN], NOW),
+                ([S.OFFER], NOW),
+                ([S.OFFER, S.REJECTED], NOW),
+                ([S.OFFER, S.WITHDRAWN], NOW),
+            ]
+        )
+    ]
+    journey = run(every_end)
+
+    labels = [node.label for node in journey.nodes]
+    assert len(labels) == len(set(labels)) == 16
+    assert_conserved(journey, len(every_end))
+
+
+def test_status_event_count_covers_flow_rows_only() -> None:
+    journey = run([
+        row("a", [S.APPLIED, S.OA_RECEIVED]),
+        row("b", [S.APPLIED, S.INTERVIEWING, None], current=None),
+    ])
+
+    assert journey.status_event_count == 2
+
+
+def test_empty_scope() -> None:
+    journey = run([])
+
+    assert journey.total == journey.flow_total == 0
+    assert journey.links == []
+    assert [node.id for node in journey.nodes] == ["applied"]
+    assert_conserved(journey, 0)
+
+
+VALUES = [*ApplicationStatus, None]
+
+
+def enumerated_rows():
+    """Every history of length 0..3 over all statuses and null, crossed with
+    every current status and both sides of the no-response threshold."""
+    rows = []
+    for length in range(4):
+        for history in product(VALUES, repeat=length):
+            for current in VALUES:
+                for age in (1, 45):
+                    application_id = f"r{len(rows)}"
+                    rows.append(
+                        row(
+                            application_id,
+                            list(history),
+                            current=current,
+                            start=NOW - timedelta(days=age),
+                        )
+                    )
+    return rows
+
+
+ENUMERATED = enumerated_rows()
+STAGE_RANK = {"applied": 0, "oa_received": 1, "interviewing": 2, "offer": 3}
+
+
+def test_exhaustive_paths_are_valid_and_never_invent_stages() -> None:
+    journey = run(ENUMERATED)
+    assert_conserved(journey, len(ENUMERATED))
+    all_paths = paths(journey)
+    known = [(a, h) for a, h in ENUMERATED if a.status is not None]
+    assert set(all_paths) == {a.application_id for a, _ in known}
+
+    for application, history in known:
+        path = all_paths[application.application_id]
+        stages, end = path[:-1], path[-1]
+        observed = {
+            event.changes["status"].after for event in history
+        } | {application.status.value}
+        # Stages strictly ascend and come only from recorded statuses.
+        assert [STAGE_RANK[s] for s in stages] == sorted({STAGE_RANK[s] for s in stages})
+        assert set(stages[1:]) <= observed
+        current = application.status
+        if current in (S.REJECTED, S.WITHDRAWN):
+            assert end == f"{stages[-1]}.{current.value}"
+        elif current == S.OFFER:
+            assert end == "offer"
+        else:
+            assert stages[-1] == current.value
+            assert end.startswith(f"{current.value}.")
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_conservation_holds_for_random_populations(seed: int) -> None:
+    rng = random.Random(seed)
+    sample = rng.sample(ENUMERATED, rng.randint(0, 200))
+    filters = JourneyFilters(no_response_days=rng.randint(1, 60))
+
+    assert_conserved(run(sample, filters), len(sample))

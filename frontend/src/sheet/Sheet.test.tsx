@@ -69,7 +69,7 @@ test("Needs you holds decision reviews; unparsed mail is on Ignored mail", () =>
   expect(screen.getByText("Application received")).toBeInTheDocument();
   expect(screen.queryByText("Synthetic evidence")).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Open email" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Dismiss" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^Dismiss / })).toBeInTheDocument();
   expect(screen.getByRole("list", { name: "Senders" })).toBeInTheDocument();
 });
 

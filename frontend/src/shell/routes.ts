@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 export const ROUTES = [
   { path: "applications", label: "Applications" },
   { path: "needs-you", label: "Needs you" },
+  { path: "journey", label: "Journey" },
   { path: "change-log", label: "Change log" },
   { path: "ignored-mail", label: "Ignored mail" },
   { path: "settings", label: "Settings" },
@@ -17,10 +18,26 @@ export function routeHref(route: Route): string {
   return `#/${route}`;
 }
 
+/** The route in "#/<route>" or "#/<route>?<query>"; the query holds page state such as Journey filters. */
 export function parseHash(hash: string): Route | null {
   if (!hash.startsWith("#/")) return null;
-  const path = hash.slice(2);
+  const path = hash.slice(2).split("?", 1)[0];
   return ROUTES.find((route) => route.path === path)?.path ?? null;
+}
+
+/** The query after the route in the hash ("#/journey?season=summer" → season=summer). */
+export function hashQuery(hash: string): URLSearchParams {
+  const start = hash.indexOf("?");
+  return new URLSearchParams(start === -1 ? "" : hash.slice(start + 1));
+}
+
+/**
+ * Opens a route in a new history entry carrying `state` (read back from window.history.state, so Back and Forward
+ * restore it). pushState fires no hashchange, so one is dispatched for useHashRoute and other listeners.
+ */
+export function navigate(route: Route, state: unknown = null): void {
+  window.history.pushState(state, "", routeHref(route));
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
 }
 
 function currentRoute(): Route {

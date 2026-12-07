@@ -1,0 +1,117 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { makeApplication } from "../test/fixtures";
+import { exampleJourney } from "../test/journeyFixtures";
+import { ExportPanel } from "./ExportPanel";
+import * as exportImage from "./exportImage";
+import { DEFAULT_JOURNEY_FILTERS } from "./filters";
+import { layoutJourney } from "./layout";
+
+vi.mock("./exportImage", () => ({
+  buildStandaloneSvg: vi.fn(async () => "<svg/>"),
+  svgToPngBlob: vi.fn(async () => new Blob(["png"], { type: "image/png" })),
+  downloadBlob: vi.fn(),
+}));
+
+const journey = exampleJourney();
+const applications = [makeApplication({ application_id: "a1", company: "Acme" })];
+
+function renderPanel() {
+  return render(
+    <ExportPanel
+      journey={journey} layout={layoutJourney(journey)} filters={DEFAULT_JOURNEY_FILTERS} scope="All cycles"
+      title="Journey of All cycles: 5 applications" description="A description." applications={applications}
+    />,
+  );
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 7, 15, 0) });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+test("the four export actions are native buttons, enabled and in the tab order, in a named region", () => {
+  renderPanel();
+  const region = screen.getByRole("region", { name: "Export" });
+  const buttons = within(region).getAllByRole("button");
+  expect(buttons.map((button) => button.textContent)).toEqual(["Copy SankeyMATIC text", "Download SVG", "Download PNG", "Download CSV"]);
+  for (const button of buttons) {
+    expect(button.tagName).toBe("BUTTON");
+    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute("tabindex", "-1");
+  }
+  expect(within(region).getByRole("status")).toBeInTheDocument();
+});
+
+test("copy writes the SankeyMATIC text to the clipboard and announces it", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  renderPanel();
+  fireEvent.click(screen.getByRole("button", { name: "Copy SankeyMATIC text" }));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Copied SankeyMATIC text (8 flows)."));
+  const text = writeText.mock.calls[0][0] as string;
+  expect(text).toContain("All applications [1] Interviewing\n");
+  expect(text).toContain("// Filters: Cycle: All cycles; Role type: all;");
+  expect(text).toContain("// Generated: 2026-12-07 (data as of 2026-12-01)");
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+});
+
+test("without a working clipboard, the text is shown selected and the announcement says to copy it", async () => {
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } });
+  renderPanel();
+  fireEvent.click(screen.getByRole("button", { name: "Copy SankeyMATIC text" }));
+  const box = await screen.findByRole("textbox", { name: "SankeyMATIC text" });
+  expect(box).toHaveAttribute("readonly");
+  expect(box).toHaveFocus();
+  expect((box as HTMLTextAreaElement).value).toContain("Interviewing [1] Offer");
+  expect((box as HTMLTextAreaElement).selectionStart).toBe(0);
+  expect((box as HTMLTextAreaElement).selectionEnd).toBe((box as HTMLTextAreaElement).value.length);
+  expect(screen.getByRole("status")).toHaveTextContent("Could not use the clipboard. The text is selected below: press Ctrl+C or Cmd+C to copy it.");
+});
+
+test("a missing clipboard API takes the same fallback", async () => {
+  vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
+  renderPanel();
+  fireEvent.click(screen.getByRole("button", { name: "Copy SankeyMATIC text" }));
+  expect(await screen.findByRole("textbox", { name: "SankeyMATIC text" })).toBeInTheDocument();
+});
+
+test("SVG and PNG download with dated names and announce", async () => {
+  renderPanel();
+  fireEvent.click(screen.getByRole("button", { name: "Download SVG" }));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Downloaded journey-2026-12-07.svg."));
+  expect(exportImage.buildStandaloneSvg).toHaveBeenCalledWith(expect.objectContaining({ title: "Journey of All cycles: 5 applications", description: "A description." }));
+  const [svgBlob, svgName] = vi.mocked(exportImage.downloadBlob).mock.calls[0];
+  expect(svgName).toBe("journey-2026-12-07.svg");
+  expect(svgBlob.type).toBe("image/svg+xml");
+
+  fireEvent.click(screen.getByRole("button", { name: "Download PNG" }));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Downloaded journey-2026-12-07.png."));
+  expect(exportImage.svgToPngBlob).toHaveBeenCalledWith("<svg/>", layoutJourney(journey).width, layoutJourney(journey).height);
+  expect(vi.mocked(exportImage.downloadBlob).mock.calls[1][1]).toBe("journey-2026-12-07.png");
+});
+
+test("a failed image export says so", async () => {
+  vi.mocked(exportImage.svgToPngBlob).mockRejectedValueOnce(new Error("Could not create the PNG"));
+  renderPanel();
+  fireEvent.click(screen.getByRole("button", { name: "Download PNG" }));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Could not download the PNG: Could not create the PNG"));
+  expect(exportImage.downloadBlob).not.toHaveBeenCalled();
+});
+
+test("CSV downloads with a byte-order mark for spreadsheets and announces the row count", async () => {
+  renderPanel();
+  fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Downloaded journey-2026-12-07.csv (7 applications)."));
+  const [blob, name] = vi.mocked(exportImage.downloadBlob).mock.calls[0];
+  expect(name).toBe("journey-2026-12-07.csv");
+  expect(blob.type).toBe("text/csv;charset=utf-8");
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+  expect(new TextDecoder().decode(bytes.slice(3))).toMatch(/^application_id,company,/);
+});

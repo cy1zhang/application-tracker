@@ -231,11 +231,13 @@ def test_get_account_reports_each_state(env) -> None:
 GUARDED = [
     ("GET", "/applications", None),
     ("POST", "/applications", {"company": "Acme", "role": "Engineer", "status": "applied"}),
+    ("GET", "/applications/recent-changes", None),
     ("GET", "/applications/x", None),
     ("GET", "/applications/x/events", None),
     ("PATCH", "/applications/x", {"expected_version": 1, "company": "New"}),
     ("DELETE", "/applications/x", None),
     ("POST", "/applications/x/merge", {}),
+    ("GET", "/journey", None),
     ("GET", "/reviews", None),
     ("GET", "/reviews/m/local-ai-input", None),
     ("POST", "/reviews/m/local-ai-suggestion", {}),

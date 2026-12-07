@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { getApplication } from "../api/client";
+import { ApiError, getApplication } from "../api/client";
 import type { Application, ReviewItem } from "../api/types";
 import { formatDate } from "../format/dates";
 import { TriageCard } from "./ReviewCard";
@@ -23,29 +23,40 @@ function oldestReceived(reviews: ReviewItem[]): string | null {
 
 export function ReviewQueue({ reviews, applications, onResolved, onBack, title = "Needs you", emptyMessage = "No emails need review.", dismissLabel = "Dismiss" }: ReviewQueueProps) {
   const [visibleCount, setVisibleCount] = useState(20);
-  const actions = useReviewActions(onResolved);
+  // Linked rows are re-read after each resolution (their version may have moved), not on every parent render.
+  const [revision, setRevision] = useState(0);
+  const actions = useReviewActions(async () => {
+    await onResolved();
+    setRevision((current) => current + 1);
+  });
   const { active, busy } = actions;
   const [linkedApplications, setLinkedApplications] = useState<Record<string, Application>>({});
   const suggested = reviews.filter((review) => review.ai_proposal);
   const orderedReviews = [...suggested, ...reviews.filter((review) => !review.ai_proposal)];
   const oldest = oldestReceived(reviews);
 
+  // Parents rebuild `reviews`/`applications` on every render, so key the lookup on the ids themselves.
+  const missingKey = [...new Set(reviews.map((review) => review.application_id).filter(
+    (id): id is string => id !== null && !applications.some((item) => item.application_id === id),
+  ))].sort().join("|");
+  // Linked rows that no longer exist (deleted or merged away): asking again can only 404 again.
+  const gone = useRef(new Set<string>());
+
   useEffect(() => {
-    const missingIds = [...new Set(reviews.map((review) => review.application_id).filter(
-      (id): id is string => id !== null && !applications.some((item) => item.application_id === id),
-    ))];
+    const ids = missingKey ? missingKey.split("|").filter((id) => !gone.current.has(id)) : [];
     let current = true;
-    void Promise.all(missingIds.map(async (id) => {
+    void Promise.all(ids.map(async (id) => {
       try {
         return [id, await getApplication(id)] as const;
-      } catch {
+      } catch (caught) {
+        if (caught instanceof ApiError && caught.status === 404) gone.current.add(id);
         return null;
       }
     })).then((resolved) => {
       if (current) setLinkedApplications(Object.fromEntries(resolved.filter((item) => item !== null)));
     });
     return () => { current = false; };
-  }, [reviews, applications]);
+  }, [missingKey, revision]);
 
   return (
     <section className="page triage" aria-labelledby="reviews-title">
@@ -77,6 +88,7 @@ export function ReviewQueue({ reviews, applications, onResolved, onBack, title =
               action={mine?.kind ?? null}
               editing={mine?.application}
               busy={busy}
+              working={actions.pendingId === review.message_id}
               dismissLabel={dismissLabel}
               onStart={(kind) => actions.start(review.message_id, kind, kind === "edit" ? application : undefined)}
               onCancel={actions.cancel}

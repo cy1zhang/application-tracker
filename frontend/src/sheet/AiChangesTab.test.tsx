@@ -66,7 +66,7 @@ test("test_reconsider_on_ignored_line", async () => {
   render(<Sheet applications={[application]} reviews={[]} onReload={onReload} mode="live" page="ignored-mail" />);
 
   expect(await screen.findByText("Job alert")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "This was an application" }));
+  fireEvent.click(screen.getByRole("button", { name: /^This was an application: / }));
   await waitFor(() => expect(reconsiderAiChange).toHaveBeenCalledWith("msg-1"));
   await waitFor(() => expect(onReload).toHaveBeenCalledTimes(1));
 });

@@ -21,6 +21,13 @@ type Props = {
   tabIndex?: number;
   /** Id of an element describing the cell's value (e.g. the recent-change legend). */
   describedBy?: string;
+  /**
+   * Told whether the open editor holds a draft that can't be saved (a year that isn't a whole number). Any other
+   * draft is saved on blur, like a cell, so leaving the editor never loses it. Told false on unmount.
+   */
+  onDraftChange?: (unsaveable: boolean) => void;
+  /** Shortcut announced on the edit button (the grid's Shift+Enter opens the row inspector). */
+  keyShortcuts?: string;
 };
 
 export const EDITABLE_FIELD_LABELS: Record<EditableField, string> = {
@@ -44,7 +51,7 @@ export function displayValue(application: Application, field: EditableField): st
   }
 }
 
-export function EditableCell({ application, field, onSave, onSaved, onConflict, onSaveError, onEditStart, tabIndex, describedBy }: Props) {
+export function EditableCell({ application, field, onSave, onSaved, onConflict, onSaveError, onEditStart, tabIndex, describedBy, onDraftChange, keyShortcuts }: Props) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
   const [season, setSeason] = useState<Season | "">("");
@@ -91,9 +98,8 @@ export function EditableCell({ application, field, onSave, onSaved, onConflict, 
     setEditing(true);
   }
 
-  async function save(restoreFocusAfterSave: boolean) {
-    if (saving.current || cancelled.current || original.current === null) return;
-    const snapshot = original.current;
+  /** The row's values with the editor's draft applied; null when the year isn't a whole number. */
+  function draftValues(snapshot: Application): ApplicationValues | null {
     const values: ApplicationValues = {
       company: snapshot.company,
       role: snapshot.role,
@@ -108,12 +114,29 @@ export function EditableCell({ application, field, onSave, onSaved, onConflict, 
     if (field === "status") values.status = (value || null) as ApplicationStatus | null;
     if (field === "application_date") values.application_date = value || null;
     if (field === "cycle") {
-      if (year !== "" && !Number.isInteger(Number(year))) {
-        setError("Year must be a whole number.");
-        return;
-      }
+      if (year !== "" && !Number.isInteger(Number(year))) return null;
       values.season = season || null;
       values.year = year === "" ? null : Number(year);
+    }
+    return values;
+  }
+
+  const unsaveable = editing && !isSaving && original.current !== null && draftValues(original.current) === null;
+  const latestOnDraftChange = useRef(onDraftChange);
+  latestOnDraftChange.current = onDraftChange;
+  useLayoutEffect(() => {
+    latestOnDraftChange.current?.(unsaveable);
+  }, [unsaveable]);
+  // An editor that goes away (say, its row was deleted) no longer holds anything to warn about.
+  useLayoutEffect(() => () => latestOnDraftChange.current?.(false), []);
+
+  async function save(restoreFocusAfterSave: boolean) {
+    if (saving.current || cancelled.current || original.current === null) return;
+    const snapshot = original.current;
+    const values = draftValues(snapshot);
+    if (values === null) {
+      setError("Year must be a whole number.");
+      return;
     }
     const patch = buildPatch(snapshot, values);
     if (patch === null) {
@@ -163,7 +186,8 @@ export function EditableCell({ application, field, onSave, onSaved, onConflict, 
   function handleKeyDown(event: KeyboardEvent<HTMLSpanElement>) {
     if (saving.current) return;
     if (!editing) {
-      if (event.key === "Enter") {
+      // Shift+Enter is left to the grid, where it opens the row inspector.
+      if (event.key === "Enter" && !event.shiftKey) {
         event.preventDefault();
         startEditing();
       }
@@ -214,7 +238,7 @@ export function EditableCell({ application, field, onSave, onSaved, onConflict, 
       ) : (
         <input disabled={isSaving} aria-busy={isSaving} maxLength={field === "company" || field === "role" ? 200 : undefined} aria-label={EDITABLE_FIELD_LABELS[field]} type={field === "application_date" ? "date" : "text"} value={value} onChange={(event) => setValue(event.target.value)} autoFocus />
       ) : (
-        <button ref={editButton} type="button" tabIndex={tabIndex} className="sheet-cell-button" aria-label={`Edit ${EDITABLE_FIELD_LABELS[field]}: ${displayValue(application, field)} (${rowContext})`} aria-describedby={describedBy} title={`Edit ${EDITABLE_FIELD_LABELS[field]}`} onClick={startEditing}>{field === "status" ? <StatusChip status={application.status} /> : displayValue(application, field)}</button>
+        <button ref={editButton} type="button" tabIndex={tabIndex} className="sheet-cell-button" aria-label={`Edit ${EDITABLE_FIELD_LABELS[field]}: ${displayValue(application, field)} (${rowContext})`} aria-describedby={describedBy} aria-keyshortcuts={keyShortcuts} title={`Edit ${EDITABLE_FIELD_LABELS[field]}`} onClick={startEditing}>{field === "status" ? <StatusChip status={application.status} /> : displayValue(application, field)}</button>
       )}
       {error && <span role="alert" className="sheet-cell-error">{error}</span>}
     </span>

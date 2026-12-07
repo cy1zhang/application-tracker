@@ -56,6 +56,10 @@ class ApplicationRepository(Protocol):
         application_id: str,
     ) -> builtins.list[ApplicationEvent]: ...
 
+    def list_owner_events_by_application(
+        self, *, owner_id: str
+    ) -> dict[str, builtins.list[ApplicationEvent]]: ...
+
     def update(
         self,
         *,

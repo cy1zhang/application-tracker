@@ -1,22 +1,23 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { createApplication, getSettings, listAiChanges } from "../api/client";
-import type { AiChange, Application, ApplicationCreate, ApplicationValues, AutoApplyMode, ReviewItem } from "../api/types";
-import { ApplicationDetail } from "../applications/ApplicationDetail";
+import { createApplication, getSettings, listAiChanges, listRecentChanges } from "../api/client";
+import type { AiChange, Application, ApplicationCreate, ApplicationValues, AutoApplyMode, RecentChange, ReviewItem } from "../api/types";
 import { ApplicationForm } from "../applications/ApplicationForm";
 import { ALL, DEFAULT_FILTERS, UNKNOWN_VALUE, filterApplications, yearOptions, type Filters } from "../applications/filtering";
 import { SEASON_LABELS, UNKNOWN } from "../applications/labels";
+import { JourneyFilterChip, inJourneyFilter, useJourneyGridFilter } from "../journey/gridFilter";
 import { IgnoredMail } from "../reviews/IgnoredMail";
 import { ReviewQueue } from "../reviews/ReviewQueue";
 import { AiChangesTab } from "./AiChangesTab";
 import { ColumnChooser } from "./ColumnChooser";
 import { EDITABLE_FIELD_LABELS, type EditableField } from "./EditableCell";
+import { Inspector } from "./Inspector";
 import { PlanBanner } from "./PlanBanner";
 import { ProvenanceStrip } from "./ProvenanceStrip";
 import { SheetGrid, renderedRows, type ActiveCell } from "./SheetGrid";
 import { QuickFilters, StatusTotals } from "./StatusFilters";
-import { RECENT_CHANGE_DAYS, recentAiFields } from "./aiMarkers";
 import { GRID_COLUMNS, columnLetter, useHiddenColumns } from "./columns";
+import { RECENT_CHANGE_DAYS, recentFields } from "./recentChanges";
 import { sortApplications, type SortKey } from "./sorting";
 import { usePlanApply } from "./usePlanApply";
 import { previousVisit } from "./visits";
@@ -56,7 +57,14 @@ export function isDecisionReview(review: ReviewItem): boolean {
 export function Sheet({ applications, reviews, onReload, mode, onModeChange, onAiChanged, syncRevision = 0, reviewError, reviewLoading = false, page = "applications" }: Props) {
   const [autoApplyMode, setAutoApplyMode] = useState<AutoApplyMode>(mode === "live" ? "on" : mode);
   const [creating, setCreating] = useState(false);
-  const [detailId, setDetailId] = useState<string | null>(null);
+  // The row open in the inspector; it stays open (hidden) while another page is shown.
+  const [inspectorId, setInspectorId] = useState<string | null>(null);
+  const [inspectorFocus, setInspectorFocus] = useState(0);
+  // Inspector fields whose draft can't be saved (any other draft is saved on blur, as in a cell, before focus leaves).
+  const inspectorDrafts = useRef<EditableField[]>([]);
+  // After the inspector closes, focus returns to this row's actions control (or the grid's Tab stop if it's gone).
+  const [refocusRow, setRefocusRow] = useState<string | null>(null);
+  const workspace = useRef<HTMLDivElement>(null);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [sortKey, setSortKey] = useState<SortKey>("updated_at");
   const [direction, setDirection] = useState<"asc" | "desc">("desc");
@@ -68,11 +76,16 @@ export function Sheet({ applications, reviews, onReload, mode, onModeChange, onA
   const [aiLoading, setAiLoading] = useState(true);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiRevision, setAiRevision] = useState(0);
+  // Latest rules/AI change per row and field (tints only; the AI change list above still drives Undo and the logs).
+  const [automationChanges, setAutomationChanges] = useState<RecentChange[]>([]);
   const { hidden: hiddenColumns, setColumnVisible } = useHiddenColumns();
   // The grid's active cell, shared with the provenance strip (and later the row inspector).
   const [activeCell, setActiveCell] = useState<ActiveCell | null>(null);
   const [saveErrors, setSaveErrors] = useState<Record<string, { company: string; field: EditableField; message: string }>>({});
-  const visible = sortApplications(filterApplications(applications, filters), sortKey, direction);
+  // Rows picked on the Journey page (route state); a new pick drops grid filters that could hide them.
+  const journey = useJourneyGridFilter(() => setFilters(DEFAULT_FILTERS));
+  const journeyRows = inJourneyFilter(applications, journey.filter);
+  const visible = sortApplications(filterApplications(journeyRows, filters), sortKey, direction);
   const unparsedReviews = reviews.filter((review) => !isDecisionReview(review));
   const decisionReviews = reviews.filter(isDecisionReview);
   const changeLog = aiChanges.filter((change) => change.action !== "ignored");
@@ -82,8 +95,9 @@ export function Sheet({ applications, reviews, onReload, mode, onModeChange, onA
   const gridRows = renderedRows(visible, !explicitSort);
   const activeRowIndex = activeCell ? gridRows.findIndex((application) => application.application_id === activeCell.applicationId) : -1;
   const activeColumn = activeRowIndex >= 0 ? visibleColumns.find((column) => column.key === activeCell?.column) ?? null : null;
-  const recentChanges = useMemo(() => recentAiFields(aiChanges, applications, new Date()), [aiChanges, applications]);
+  const recentChanges = useMemo(() => recentFields(automationChanges, applications, new Date()), [automationChanges, applications]);
   const recentLegendId = useId();
+  const inspected = inspectorId === null ? null : applications.find((application) => application.application_id === inspectorId) ?? null;
 
   function errorKey(application: Application, field: EditableField) {
     return JSON.stringify([application.application_id, field]);
@@ -125,6 +139,16 @@ export function Sheet({ applications, reviews, onReload, mode, onModeChange, onA
       }
     }
     void load();
+    return () => { cancelled = true; };
+  }, [aiRevision, syncRevision]);
+
+  // Reloaded with the AI changes (a sync, an undo). A failure only leaves the grid untinted: the tint is a hint.
+  useEffect(() => {
+    let cancelled = false;
+    listRecentChanges(RECENT_CHANGE_DAYS).then(
+      (changes) => { if (!cancelled) setAutomationChanges(changes); },
+      () => { if (!cancelled) setAutomationChanges([]); },
+    );
     return () => { cancelled = true; };
   }, [aiRevision, syncRevision]);
 
@@ -179,13 +203,40 @@ export function Sheet({ applications, reviews, onReload, mode, onModeChange, onA
     const created = await createApplication(values as ApplicationCreate);
     await onReload();
     setCreating(false);
-    setDetailId(created.application_id);
+    openInspector(created.application_id);
   }
 
-  async function backToGrid() {
-    setDetailId(null);
-    await onReload();
+  /** Whether the inspector may drop a draft that couldn't be saved (asks when there is one). */
+  function confirmDiscard(): boolean {
+    const fields = inspectorDrafts.current;
+    if (fields.length === 0) return true;
+    return window.confirm(`Your change to ${fields.map((field) => EDITABLE_FIELD_LABELS[field]).join(", ")} can't be saved as typed. Discard it?`);
   }
+
+  function openInspector(applicationId: string) {
+    if (applicationId !== inspectorId) {
+      if (!confirmDiscard()) return;
+      inspectorDrafts.current = [];
+      setInspectorId(applicationId);
+    }
+    setInspectorFocus((current) => current + 1);
+  }
+
+  function closeInspector(removed = false) {
+    if (inspectorId === null || (!removed && !confirmDiscard())) return;
+    inspectorDrafts.current = [];
+    setInspectorId(null);
+    setRefocusRow(inspectorId);
+  }
+
+  useLayoutEffect(() => {
+    if (refocusRow === null) return;
+    setRefocusRow(null);
+    const grid = workspace.current?.querySelector<HTMLElement>(".sheet-grid");
+    const row = Array.from(grid?.querySelectorAll<HTMLElement>("tr[data-application-id]") ?? []).find((item) => item.dataset.applicationId === refocusRow);
+    const target = row?.querySelector<HTMLElement>(".sheet-row-menu > button") ?? grid?.querySelector<HTMLElement>('[tabindex="0"]') ?? document.getElementById("sheet-search");
+    target?.focus();
+  }, [refocusRow]);
 
   function reviewsBlock(what: string, content: ReactNode) {
     if (reviewLoading) return <p role="status">Loading reviews…</p>;
@@ -205,43 +256,61 @@ export function Sheet({ applications, reviews, onReload, mode, onModeChange, onA
           return next;
         })}>Dismiss</button>
       </div>)}
-      {page === "applications" && (detailId !== null ? (
-        <ApplicationDetail applicationId={detailId} otherApplications={applications.filter((item) => item.application_id !== detailId)} onMerged={async () => { await onReload(); }} onBack={() => void backToGrid()} aiChanges={aiChanges} onAiChanged={aiChanged} />
-      ) : creating ? (
-        <section className="page" aria-labelledby="create-title">
-          <h1 id="create-title">New application</h1>
-          <ApplicationForm submitLabel="Create application" onSubmit={create} onCancel={() => setCreating(false)} />
-        </section>
-      ) : (
-        <section className="sheet-page" aria-labelledby="applications-title">
-          <div className="sheet-toolbar">
-            <div><h1 id="applications-title">Applications</h1><p className="sheet-caption">{visible.length} of {applications.length} applications</p></div>
-            <div className="sheet-actions">
-              <ColumnChooser hidden={hiddenColumns} onChange={setColumnVisible} />
-              <button type="button" className="primary" onClick={() => setCreating(true)}>New application</button>
+      <div ref={workspace} className="sheet-workspace" hidden={page !== "applications"} data-inspector-open={page === "applications" && !creating && inspectorId !== null ? "" : undefined}>
+        {page === "applications" && (creating ? (
+          <section className="page" aria-labelledby="create-title">
+            <h1 id="create-title">New application</h1>
+            <ApplicationForm submitLabel="Create application" onSubmit={create} onCancel={() => setCreating(false)} />
+          </section>
+        ) : (
+          <section className="sheet-page" aria-labelledby="applications-title">
+            <div className="sheet-toolbar">
+              <div><h1 id="applications-title">Applications</h1><p className="sheet-caption">{visible.length} of {applications.length} applications</p>{journey.filter && <JourneyFilterChip filter={journey.filter} shown={journeyRows.length} onClear={journey.clear} />}</div>
+              <div className="sheet-actions">
+                <ColumnChooser hidden={hiddenColumns} onChange={setColumnVisible} />
+                <button type="button" className="primary" onClick={() => setCreating(true)}>New application</button>
+              </div>
             </div>
-          </div>
-          {autoApplyMode === "plan" && <PlanBanner mode={autoApplyMode} onModeChange={changeMode} apply={planApply} />}
-          <div className="filters sheet-filters">
-            <div className="field"><label htmlFor="sheet-search">Search</label><input id="sheet-search" type="search" placeholder="Company or role" value={filters.search} onChange={(event) => setFilter("search", event.target.value)} /></div>
-            <div className="field"><label htmlFor="sheet-season">Season</label><select id="sheet-season" value={filters.season} onChange={(event) => setFilter("season", event.target.value as Filters["season"])}><option value={ALL}>All seasons</option>{Object.entries(SEASON_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}<option value={UNKNOWN_VALUE}>{UNKNOWN}</option></select></div>
-            <div className="field"><label htmlFor="sheet-year">Year</label><select id="sheet-year" value={filters.year} onChange={(event) => setFilter("year", event.target.value)}><option value={ALL}>All years</option>{yearOptions(applications).map((year) => <option key={year} value={String(year)}>{year}</option>)}<option value={UNKNOWN_VALUE}>{UNKNOWN}</option></select></div>
-          </div>
-          <div className="sheet-filter-row">
-            <QuickFilters applications={applications} filters={filters} onChange={setFilters} lastVisit={lastVisit} />
-            {visible.length > 0 && <p className="sheet-legend">
-              <span className="sheet-legend-swatch" aria-hidden="true" /><span id={recentLegendId}>Changed by AI in the last {RECENT_CHANGE_DAYS} days</span>
-            </p>}
-          </div>
-          {visible.length > 0 && <ProvenanceStrip application={activeColumn ? gridRows[activeRowIndex] : null} column={activeColumn} cellRef={activeColumn ? `${columnLetter(activeColumn.key)}${activeRowIndex + 1}` : null} onViewHistory={setDetailId} />}
-          {visible.length === 0 ? <p className="empty">{applications.length === 0 ? "No applications yet." : "No applications match these filters."}</p> : <SheetGrid applications={visible} columns={visibleColumns} activeCell={activeCell} onActiveCellChange={setActiveCell} allApplications={applications} pinActive={!explicitSort} newSince={lastVisit} recentChanges={recentChanges} recentHintId={recentLegendId} aiChanges={aiChanges} onAiChanged={aiChanged} sortKey={sortKey} direction={direction} onSort={sortBy} onSelect={setDetailId} onReload={onReload} onSaveError={recordSaveError} onEditStart={clearSaveError} />}
-          {applications.length > 0 && <footer className="sheet-footer">
-            <StatusTotals applications={applications} filters={filters} onChange={setFilters} />
-            <span className="sheet-sort-note">Sorted by {GRID_COLUMNS.find((column) => column.key === sortKey)?.label}</span>
-            {explicitSort && <button type="button" className="filter-button" onClick={defaultOrder}>Default order</button>}
-          </footer>}
-        </section>
-      ))}
+            {autoApplyMode === "plan" && <PlanBanner mode={autoApplyMode} onModeChange={changeMode} apply={planApply} />}
+            <div className="filters sheet-filters">
+              <div className="field"><label htmlFor="sheet-search">Search</label><input id="sheet-search" type="search" placeholder="Company or role" value={filters.search} onChange={(event) => setFilter("search", event.target.value)} /></div>
+              <div className="field"><label htmlFor="sheet-season">Season</label><select id="sheet-season" value={filters.season} onChange={(event) => setFilter("season", event.target.value as Filters["season"])}><option value={ALL}>All seasons</option>{Object.entries(SEASON_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}<option value={UNKNOWN_VALUE}>{UNKNOWN}</option></select></div>
+              <div className="field"><label htmlFor="sheet-year">Year</label><select id="sheet-year" value={filters.year} onChange={(event) => setFilter("year", event.target.value)}><option value={ALL}>All years</option>{yearOptions(applications).map((year) => <option key={year} value={String(year)}>{year}</option>)}<option value={UNKNOWN_VALUE}>{UNKNOWN}</option></select></div>
+            </div>
+            <div className="sheet-filter-row">
+              <QuickFilters applications={journeyRows} filters={filters} onChange={setFilters} lastVisit={lastVisit} />
+              {visible.length > 0 && <p className="sheet-legend">
+                <span className="sheet-legend-swatch" aria-hidden="true" /><span id={recentLegendId}>Changed by automation in the last {RECENT_CHANGE_DAYS} days</span>
+              </p>}
+            </div>
+            {visible.length > 0 && <ProvenanceStrip application={activeColumn ? gridRows[activeRowIndex] : null} column={activeColumn} cellRef={activeColumn ? `${columnLetter(activeColumn.key)}${activeRowIndex + 1}` : null} onViewHistory={openInspector} />}
+            {visible.length === 0 ? <p className="empty">{applications.length === 0 ? "No applications yet." : "No applications match these filters."}</p> : <SheetGrid applications={visible} columns={visibleColumns} activeCell={activeCell} onActiveCellChange={setActiveCell} allApplications={applications} pinActive={!explicitSort} newSince={lastVisit} recentChanges={recentChanges} recentHintId={recentLegendId} sortKey={sortKey} direction={direction} onSort={sortBy} onSelect={openInspector} onReload={onReload} onSaveError={recordSaveError} onEditStart={clearSaveError} />}
+            {applications.length > 0 && <footer className="sheet-footer">
+              <StatusTotals applications={journeyRows} filters={filters} onChange={setFilters} />
+              <span className="sheet-sort-note">Sorted by {GRID_COLUMNS.find((column) => column.key === sortKey)?.label}</span>
+              {explicitSort && <button type="button" className="filter-button" onClick={defaultOrder}>Default order</button>}
+            </footer>}
+          </section>
+        ))}
+        {/* Outside the grid, so reloads that regroup or filter out the row never unmount it. */}
+        {inspectorId !== null && <Inspector
+          key={inspectorId}
+          applicationId={inspectorId}
+          application={inspected}
+          applications={applications}
+          reviews={decisionReviews.filter((review) => review.application_id === inspectorId)}
+          inView={gridRows.some((application) => application.application_id === inspectorId)}
+          aiChanges={aiChanges}
+          onAiChanged={aiChanged}
+          onReload={onReload}
+          onSaveError={recordSaveError}
+          onEditStart={clearSaveError}
+          onDraftChange={(fields) => { inspectorDrafts.current = fields; }}
+          onClose={closeInspector}
+          focusRequest={inspectorFocus}
+          hidden={page !== "applications" || creating}
+        />}
+      </div>
       {page === "needs-you" && reviewsBlock("reviews", <ReviewQueue reviews={decisionReviews} applications={applications} onResolved={async () => { await onReload(); }} title="Needs you" />)}
       {page === "change-log" && (
         <section className="page" aria-labelledby="change-log-title">
