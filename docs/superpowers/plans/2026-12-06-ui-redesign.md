@@ -31,11 +31,12 @@ _None yet._
 | Offer outcome | New statuses `offer_accepted`, `offer_declined`, MANUAL ONLY. Rules/AI never set them (enforce + test) |
 | Priority if time runs out | UI redesign first (order of phases below) |
 | asus setup | superpowers + playwright Claude Code plugins installed user-scoped |
-| Delivery | Commit after each verified step, push `claude/redesign` to GitHub, draft PR against `claude/fable-review`. No merge, no deploy |
+| Commits | Large milestones only: one commit per verified phase, not per task (overrides AGENTS.md) |
+| Delivery | Commit per phase, push `claude/redesign` to GitHub, draft PR against `claude/fable-review`. No merge, no deploy |
 
 ## Phases (in priority order; check off as they land)
 
-- [ ] P0 Harness: local stack on WSL without Docker (DynamoDB emulated by `uvx --from "moto[server]" moto_server`
+- [x] P0 Harness: local stack on WSL without Docker (DynamoDB emulated by `uvx --from "moto[server]" moto_server`
       on 127.0.0.1:8001, tables via `scripts.create_local_tables`, uvicorn with `LOCAL_DEV_SUBJECT`, vite);
       a synthetic seed script (~400 rows with the real data SHAPE from brief.md, synthetic names, history events,
       review items incl. the reason types, AI changes incl. many ignored, a sync run in `reconnect_required`);
@@ -73,8 +74,53 @@ _None yet._
 - 2026-12-06 · Resumed after WSL OOM stall (4 GB cap). WSL now 8 GB / 8 cores: up to 3 subagents at once, 2 while the
   app-use agent or dev servers run; check `free -m` before each dispatch. Push unblocked (owner widened access);
   open question 1 removed. `.github/workflows` must not be modified. · Owner instruction on resume. · n/a
+- 2026-12-06 · npm audit fix for CI `frontend-audit` (owner note): `npm audit fix` plus exact bumps of dev deps
+  `typescript-eslint` 8.70.1→8.73.0 and `eslint` 10.11.0→10.15.0 (the remaining minimatch advisory covers eslint
+  ≤10.14.0 and typescript-eslint ≤8.72.2; chose releases ≥2 weeks old, not the newest). `npm audit`: 0
+  vulnerabilities; lint/test/typecheck/build green. · Owner instruction; CI gate. · Low: dev-only lint tooling; a
+  rule change would surface as lint errors.
+- 2026-12-06 · Added Task 0.3 (local identity fallback for `/gmail/*`): the seed revealed `GET /gmail/connection`
+  returns 401 locally because `get_current_identity` needs Cognito; the redesign's top bar and the app-use pass must
+  see the Gmail-disconnected state. Gated exactly like the existing loopback `LOCAL_DEV_SUBJECT` branch. · Needed to
+  judge P2 locally. · Auth-adjacent: if the gating were wrong it would widen local auth; covered by tests and review.
+- 2026-12-06 · Task 0.3 dropped and reverted: the identity fallback worked, but `/gmail/*` still fails locally
+  because `get_gmail_service` also needs KMS (`get_credential_cipher`) and an API Gateway event for Google OAuth.
+  Making it work would put more local-only branches into production auth/crypto wiring. Instead the app-use passes
+  stub `GET /api/gmail/connection` in the browser (Playwright route interception) with a synthetic
+  `reconnect_required` connection; the top bar's Gmail states are covered by vitest. Snapshot of the dropped work:
+  `refs/sdd/snap` history ("task-0.3-before-revert"). · Least production auth surface. · The real-browser check of
+  the Gmail states depends on a stub, not the backend.
+- 2026-12-06 · Incident (Task 0.3 implementer): one exploratory local `GET /gmail/connection` ran uvicorn without
+  `AWS_ENDPOINT_URL_DYNAMODB` and with the fake `.env.example` credentials, so boto3 may have sent one DynamoDB
+  request to AWS, which would have been rejected (invalid credentials; nothing read or written). Not repeated;
+  `scripts/dev-local.sh` always passes `--env-file ../.env.example`, which sets the local endpoint. · Recorded for
+  honesty. · n/a
+- 2026-12-06 · Per-phase commits: implementers do NOT commit; the orchestrator snapshots the working tree as
+  unreferenced commit objects (`refs/sdd/snap`, never pushed) to produce per-task review diffs, and makes one commit
+  per verified phase. · Owner commit rule + per-task review still needs diffs. · None on the branch history.
+- 2026-12-06 · Machine limits per owner on resume: 8 GB / 8 cores, ≤3 subagents (≤2 with app-use agent or dev
+  servers), overriding the brief's 4 GB/≤2 line. · Owner instruction. · n/a
 
 ## Verification log (driver appends: phase · commands run · results · what is NOT verified)
+
+- Baseline (resume, 2026-12-06, HEAD 5f63a2c + owner doc edits): backend `ruff` clean, `pytest` 1386 passed
+  (1 warning), `evaluation.run --check` exit 0; frontend lint/typecheck clean, vitest 236/236, build OK; deploy tests
+  14 OK; `sam` not installed on asus (SAM lint NOT run locally; CI runs it). After the npm audit fix: `npm audit` 0
+  vulnerabilities, lint/test(236)/typecheck/build green (re-verified after the 02:31 reboot).
+- P0 (Tasks 0.1, 0.2; 0.3 dropped): task reviews clean (0.2 after one fix round: fictitious company names, real
+  ignore-reason keys). Backend `ruff` clean, `pytest` 1410 passed (1 warning, pre-existing). Implementers verified
+  `scripts/dev-local.sh up --seed` → 400 rows through the Vite proxy (`/api/applications`), `down` frees
+  8000/8001/5173. NOT verified: Gmail connection endpoints locally (need KMS/OAuth; stubbed in browser passes);
+  company-name fictitiousness is a judgement review, not a trademark search.
+  Codex static review of the P0 commit: 2 findings in `scripts/dev-local.sh` (rollback stopped reused services;
+  stale pid could signal an unrelated process group) — fixed (pid files carry /proc start time; rollback limited to
+  services this run started), re-reviewed, covered by `scripts/test-dev-local.sh` (offline, fake services on
+  18000/18001/15173; not in CI because `.github/workflows` is off-limits). Real cycle re-run: `up --seed` →
+  `/api/applications` 200 via proxy → `status` → `down` frees all ports.
+  App-use p0 baseline (`.superpowers/sdd/…/app-use-p0-report.md`, screenshots `/tmp/app-use/p0/`): no progress
+  summary; Gmail disconnected only visible in Settings; attach is a 400-row select; AI changes a flat 365-entry list;
+  history says "by you" for automated changes, no email link/undo; raw enums in review copy; no Journey/export;
+  Cycle hidden at 375 px. Playwright MCP could not launch (no system Chrome); scripts with cached Chromium used.
 
 ## Global constraints (every task)
 
@@ -153,6 +199,18 @@ be judged against the real data SHAPE.
 - Wire `scripts/dev-local.sh up --seed`.
 - Tests (moto): the guard, row count/shape bounds, every review reason present, determinism (two runs → same rows),
   all data owned by the local subject only. Run the full backend suite.
+
+### Task 0.3 — Local identity for Gmail endpoints (added by orchestrator; DROPPED, see Decisions log)
+
+Goal: the Gmail connection endpoints work in the local stack, so the app shows the seeded Gmail state
+(`reconnect_required`) instead of a 401.
+- `get_current_identity` (`backend/app/api/dependencies.py`) needs Cognito claims and `admin_get_user`, so every
+  `/gmail/*` route that uses it returns 401 locally. Add a local-dev fallback that applies only under exactly the
+  same conditions as the existing loopback branch of `get_current_subject` (`LOCAL_DEV_SUBJECT` set, not in Lambda,
+  no `aws.event`, loopback client): return `TrackerIdentity(owner_id=<LOCAL_DEV_SUBJECT>, username="local-dev",
+  email="local-dev@example.invalid")` without calling Cognito. No header/param may influence the owner.
+- Tests: fallback works on loopback with `LOCAL_DEV_SUBJECT`; refused (401) for a non-loopback client; never used when
+  an `aws.event` is present (Cognito path unchanged); `LOCAL_DEV_SUBJECT` in Lambda still raises. Full backend suite.
 
 ### Task 1.1 — Design tokens and status colors
 

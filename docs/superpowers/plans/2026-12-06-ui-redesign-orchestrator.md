@@ -21,10 +21,13 @@ durable state: after any context compaction, re-read it and `git log --oneline -
   effort for each task via the Agent tool's `model` and `effort` parameters. Guidance: Opus/high for
   design-heavy UI, cross-cutting backend/domain changes, and reviews of risky code; Sonnet/medium for
   well-specified mechanical tasks, test additions, docs; Haiku/low for searches and log summaries.
-- Commit after each completed, verified task (small, conventional prefixes, ending with the attribution line
-  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`). Push `claude/redesign` to `origin` after each
-  phase. Record every implementation/product-detail decision in the plan's Decisions log (decision · reason ·
-  cost if wrong) and every check in the Verification log.
+- **Commits: large milestones only (owner instruction, 2026-12-06, overrides AGENTS.md "commit often").**
+  Commit once per completed, verified PHASE (P0…P8), not after every task: one focused commit per phase
+  (two at most if a phase has a clearly separable backend and frontend half). Conventional prefixes, ending
+  with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Between commits keep work safe with
+  `git stash`-free WIP on disk and keep the plan file current. Push `claude/redesign` to `origin` after each
+  phase commit. Record every implementation/product-detail decision in the plan's Decisions log (decision ·
+  reason · cost if wrong) and every check in the Verification log.
 
 ## Machine limits (WSL: 4 GB RAM, 4 cores, no Docker, no Java, no sudo)
 

@@ -58,6 +58,43 @@ response is `{"status":"ok"}`.
 
 If `npm ci` reports `EBADENGINE` or tests crash in `undici` under Node 23, run `nvm use` for Node 22.23.3, then rerun `npm ci`.
 
+## Local stack without Docker (WSL)
+
+On a machine without Docker, Java, or sudo, one script starts the whole stack:
+
+```bash
+scripts/dev-local.sh up       # moto DynamoDB :8001, API :8000, Vite :5173
+scripts/dev-local.sh up --seed  # same, plus ~400 synthetic applications
+scripts/dev-local.sh status   # which services are up
+scripts/dev-local.sh down     # stop exactly what `up` started
+```
+
+`up` runs [moto](https://docs.getmoto.org/) as a DynamoDB stand-in
+(`uvx --from "moto[server]" moto_server`), creates the tables with
+`scripts.create_local_tables` (safe to repeat), starts uvicorn, then Vite with
+the Node version from `.nvmrc` via nvm. It reads the fake values in
+`.env.example`, not `.env`. Each service runs in its own process group; pid
+files and logs live in `.local/dev/` (git-ignored), and `down` signals only the
+groups named in those pid files. A failed `up` stops what it already started,
+and `up` refuses to start a service whose port is held by another process.
+
+`up --seed` also loads ~400 synthetic applications (`scripts.seed_synthetic`,
+about 15 seconds); its fixed "now" is 2026-12-06 15:00 UTC, so relative times and
+the AI request count follow the real clock, not the seed's.
+
+Notes:
+
+- moto keeps data in memory, so `down` (or any restart) discards it. Docker's
+  DynamoDB Local volume does not apply here.
+- The first `up` downloads moto through `uvx`, so it needs network access once.
+- Sign-in is not needed. The frontend builds no auth session unless the
+  `VITE_API_BASE_URL` and `VITE_COGNITO_*` variables are set, so `AuthGate`
+  renders the app directly. Vite proxies `/api` to the API from loopback, and
+  the API treats loopback requests as `LOCAL_DEV_SUBJECT` (`local-dev-user`).
+  `http://127.0.0.1:5173/api/applications` should return
+  `{"items":[],"next_cursor":null}` on a fresh stack. Do not add `VITE_*`
+  values to a `frontend/.env*` file for local work.
+
 ## Run all checks
 
 Backend:
