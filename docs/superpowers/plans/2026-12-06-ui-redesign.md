@@ -41,7 +41,7 @@ _None yet._
       a synthetic seed script (~400 rows with the real data SHAPE from brief.md, synthetic names, history events,
       review items incl. the reason types, AI changes incl. many ignored, a sync run in `reconnect_required`);
       a documented one-command start (script or docs/DEVELOPMENT.md section). Push both branches, open draft PR.
-- [ ] P1 Visual system: CSS custom-property tokens (neutral ramp, one accent, 9 status colors distinct in
+- [x] P1 Visual system: CSS custom-property tokens (neutral ramp, one accent, 9 status colors distinct in
       lightness, spacing/type scale, radii, focus ring) from mockup A; remove the green→blue override block;
       consistent date formatting.
 - [ ] P2 App shell: slim top bar with always-visible automation status (synced N min ago / Gmail disconnected ·
@@ -95,6 +95,18 @@ _None yet._
   request to AWS, which would have been rejected (invalid credentials; nothing read or written). Not repeated;
   `scripts/dev-local.sh` always passes `--env-file ../.env.example`, which sets the local endpoint. · Recorded for
   honesty. · n/a
+- 2026-12-06 · P1 tokens: Interviewing darkened from the mockup's #5236B0 to #43289A and Rejected to a mid tint
+  (#e8afa5/#5e1c12) so every filled status differs in lightness; Offer accepted = mid-green fill, Offer declined =
+  white with dark-green outline; primary buttons stay accent blue (not the mockup's near-black); existing spacing/type
+  values kept, scales defined for later phases. · Binding "lightness, not hue alone" constraint. · Colour taste;
+  token-only to change.
+- 2026-12-06 · P1 dates: current-year dates drop the year ("Nov 6"), other years "Nov 6, 2025"; 12-hour times;
+  relative "just now / N min ago / N hr ago / yesterday / date"; null, invalid and impossible dates → "Unknown";
+  date-only strings parsed as local calendar days (no TZ shift). · Mockup A + invariant. · Copy only.
+- 2026-12-06 · Delivery mechanics: P1 and P2 ran ahead of the P0 commit with disjoint files; each phase commit is
+  built from the reviewed per-phase snapshot diff (`git apply --cached`), so phase commits stay separable while later
+  phases continue in the working tree. Each phase commit is re-verified in the `../at-p0` worktree checked out at
+  that commit. · Wall-clock. · If a snapshot diff were wrong the worktree checks would catch it.
 - 2026-12-06 · Per-phase commits: implementers do NOT commit; the orchestrator snapshots the working tree as
   unreferenced commit objects (`refs/sdd/snap`, never pushed) to produce per-task review diffs, and makes one commit
   per verified phase. · Owner commit rule + per-task review still needs diffs. · None on the branch history.
@@ -121,6 +133,11 @@ _None yet._
   summary; Gmail disconnected only visible in Settings; attach is a 400-row select; AI changes a flat 365-entry list;
   history says "by you" for automated changes, no email link/undo; raw enums in review copy; no Journey/export;
   Cycle hidden at 375 px. Playwright MCP could not launch (no system Chrome); scripts with cached Chromium used.
+
+- P1 (Tasks 1.1, 1.2): task reviews clean (1.1 after one fix round: Rejected vs Applied lightness). Status fills
+  ≥ 9 L* apart (95/86/76/64/40/27), chip text contrast ≥ 5.28:1, focus ring on all focusables; dates via
+  `format/dates.ts` everywhere (tests pinned to UTC/LA/Auckland). Frontend checks on the exact P1 commit: see next
+  line. NOT verified: browser rendering of P1 alone (seen in later passes).
 
 ## Global constraints (every task)
 

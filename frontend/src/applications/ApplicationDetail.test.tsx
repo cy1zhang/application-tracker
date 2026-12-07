@@ -45,6 +45,7 @@ const updated: ApplicationEvent = {
 
 afterEach(() => {
   vi.resetAllMocks();
+  vi.useRealTimers();
 });
 
 function renderDetail() {
@@ -52,6 +53,7 @@ function renderDetail() {
 }
 
 test("application date uses the local calendar day rather than UTC parsing", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2027, 0, 15) }); // a later year, so the year shows
   vi.mocked(getApplication).mockResolvedValue(makeApplication({ application_date: "2026-09-01" }));
   vi.mocked(listApplicationEvents).mockResolvedValue([]);
   renderDetail();

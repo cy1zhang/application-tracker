@@ -10,6 +10,7 @@ import {
   type GmailConnectionStatus,
 } from "../api/client";
 import type { SyncRun } from "../api/types";
+import { formatDateTime } from "../format/dates";
 import { navigateToGoogle } from "./navigation";
 
 const ACTIVE_POLL_MS = 15_000;
@@ -147,7 +148,7 @@ export function GmailConnection({ onSyncFinished }: { onSyncFinished?: () => Pro
           <div className="sync-status">
             <p role="status">{syncLabel(run)}</p>
             {run?.last_success_at && (
-              <p className="muted">Last successful sync: {new Date(run.last_success_at).toLocaleString()}</p>
+              <p className="muted">Last successful sync: {formatDateTime(run.last_success_at)}</p>
             )}
             {syncError && <p role="alert" className="error">{syncError}</p>}
           </div>

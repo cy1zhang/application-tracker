@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, expect, test, vi } from "vitest";
 
 import { ApiError, listAiChanges, undoAiChange } from "../api/client";
+import { formatDate } from "../format/dates";
 import { makeApplication } from "../test/fixtures";
 import { Sheet } from "./Sheet";
 
@@ -22,7 +23,10 @@ const latest = {
   source_url: "https://mail.google.com/mail/u/0/#all/new",
 };
 
-afterEach(() => vi.resetAllMocks());
+afterEach(() => {
+  vi.resetAllMocks();
+  vi.useRealTimers();
+});
 
 test("Escape dismisses the AI popover while the marker stays focused", async () => {
   vi.mocked(listAiChanges).mockResolvedValue({ items: [latest], next_cursor: null });
@@ -69,6 +73,7 @@ test("a later hand edit hides the AI marker when the field value differs", async
 });
 
 test("test_hover_shows_open_email_and_undo", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 6) }); // same year as the fixture; the day itself follows local time
   vi.mocked(listAiChanges).mockResolvedValue({ items: [latest], next_cursor: null });
   render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" />);
 
@@ -76,7 +81,7 @@ test("test_hover_shows_open_email_and_undo", async () => {
   act(() => marker.focus());
   expect(screen.getByRole("link", { name: "Open email" })).toHaveAttribute("href", latest.source_url);
   expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
-  expect(screen.getByText(/Oct 21, 2026/)).toBeInTheDocument();
+  expect(screen.getByText(formatDate(latest.received_at))).toBeInTheDocument();
 });
 
 test("marker undo reports a hand edit conflict", async () => {

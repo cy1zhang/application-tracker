@@ -65,12 +65,3 @@ export function formatFieldValue(field: string, value: FieldValue): string {
   }
   return VALUE_LABELS[field]?.[String(value)] ?? String(value);
 }
-
-const timestampFormat = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
-export function formatTimestamp(iso: string): string {
-  return timestampFormat.format(new Date(iso));
-}

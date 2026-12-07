@@ -2,7 +2,8 @@ import { useState } from "react";
 
 import { reconsiderAiChange, undoAiChange } from "../api/client";
 import type { AiChange, Application } from "../api/types";
-import { formatFieldValue, formatTimestamp, UNKNOWN } from "../applications/labels";
+import { formatFieldValue, UNKNOWN } from "../applications/labels";
+import { formatDateTime } from "../format/dates";
 import { aiChangeError } from "./aiMarkers";
 
 type Props = {
@@ -59,7 +60,7 @@ export function AiChangesTab({ changes, applications, loading, error, onRetry, o
     <ul className="ai-change-list">{changes.slice(0, visibleCount).map((change) => (
       <li key={change.message_id}>
         <span>{summary(change, applications)}</span>
-        <small>{formatTimestamp(change.received_at)}</small>
+        <small>{formatDateTime(change.received_at)}</small>
         {change.source_url && <a href={change.source_url} target="_blank" rel="noopener noreferrer">Open email</a>}
         {change.action !== "ignored" && (change.undone_at ? <span>Already undone.</span> : <button type="button" disabled={busy === change.message_id} onClick={() => void act(change, "undo")}>Undo</button>)}
         {change.action === "ignored" && !reconsidered.includes(change.message_id) && <button type="button" disabled={busy === change.message_id} onClick={() => void act(change, "reconsider")}>This was an application</button>}

@@ -13,6 +13,7 @@ import type {
   EventOrigin,
   EventType,
 } from "../api/types";
+import { formatDate, formatDateTime } from "../format/dates";
 import { ApplicationForm, buildPatch } from "./ApplicationForm";
 import { MergeForm } from "./MergeForm";
 import {
@@ -22,7 +23,6 @@ import {
   UNKNOWN,
   formatCycle,
   formatFieldValue,
-  formatTimestamp,
 } from "./labels";
 
 const EVENT_LABELS: Record<EventType, string> = {
@@ -165,12 +165,6 @@ export function ApplicationDetail({ applicationId, onBack, otherApplications = [
   );
 }
 
-function formatApplicationDate(iso: string | null): string {
-  if (iso === null) return UNKNOWN;
-  const [year, month, day] = iso.split("-").map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString(undefined, { dateStyle: "medium" });
-}
-
 function ApplicationFields({ application }: { application: Application }) {
   const rows: [string, string][] = [
     ["Company", application.company ?? UNKNOWN],
@@ -181,8 +175,8 @@ function ApplicationFields({ application }: { application: Application }) {
       "Status",
       application.status === null ? UNKNOWN : STATUS_LABELS[application.status],
     ],
-    ["Application date", formatApplicationDate(application.application_date)],
-    ["Last update", formatTimestamp(application.updated_at)],
+    ["Application date", formatDate(application.application_date)],
+    ["Last update", formatDateTime(application.updated_at)],
   ];
   return (
     <dl className="fields">
@@ -204,7 +198,7 @@ function HistoryEntry({ event }: { event: ApplicationEvent }) {
     <li>
       <p className="history-title">
         {EVENT_LABELS[event.event_type]} by {ORIGIN_LABELS[event.origin]}{" "}
-        <time dateTime={event.occurred_at}>{formatTimestamp(event.occurred_at)}</time>
+        <time dateTime={event.occurred_at}>{formatDateTime(event.occurred_at)}</time>
       </p>
       <ul>
         {changes.map(([field, change]) => {

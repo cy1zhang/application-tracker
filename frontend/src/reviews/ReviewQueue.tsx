@@ -10,7 +10,8 @@ import type {
   ReviewResolution,
 } from "../api/types";
 import { ApplicationForm, buildPatch } from "../applications/ApplicationForm";
-import { ROLE_TYPE_LABELS, SEASON_LABELS, STATUS_LABELS, formatCycle, formatTimestamp } from "../applications/labels";
+import { ROLE_TYPE_LABELS, SEASON_LABELS, STATUS_LABELS, formatCycle } from "../applications/labels";
+import { formatDateTime } from "../format/dates";
 
 const REASONS: Record<string, string> = {
   ambiguous_application: "The email could match more than one application.",
@@ -175,7 +176,7 @@ export function ReviewQueue({ reviews, applications, onResolved, onBack, title =
             <article className="review-item" key={review.message_id}>
               <div className="review-heading">
                 <h2>{review.subject || (application ? `${application.company} · ${application.role}` : "Unmatched email")}</h2>
-                {review.received_at && <time dateTime={review.received_at}>{formatTimestamp(review.received_at)}</time>}
+                {review.received_at && <time dateTime={review.received_at}>{formatDateTime(review.received_at)}</time>}
               </div>
               {review.sender && <p className="review-sender">From: {review.sender}</p>}
               {application && review.subject && <p className="review-application">Application: {application.company} · {application.role}</p>}

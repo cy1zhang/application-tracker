@@ -3,6 +3,7 @@ import { useId, useRef, useState } from "react";
 import { undoAiChange, updateApplication } from "../api/client";
 import type { AiChange, Application, ApplicationPatch } from "../api/types";
 import { UNKNOWN } from "../applications/labels";
+import { formatDate } from "../format/dates";
 import { EditableCell, type EditableField } from "./EditableCell";
 import { RowMenu } from "./RowMenu";
 import type { SortKey } from "./sorting";
@@ -86,7 +87,7 @@ function MarkedCell({ application, field, change, onSave, onReload, onAiChanged,
     {change && <>
       <button ref={markerRef} type="button" className="sheet-ai-marker" aria-label={`AI change for ${label}`} aria-expanded={popoverOpen} aria-controls={popoverId} onClick={() => setPopoverOpen(true)} />
       <span id={popoverId} className="sheet-ai-popover" hidden={!popoverOpen}>
-        <span>{new Date(change.received_at).toLocaleDateString(undefined, { dateStyle: "medium" })}</span>
+        <span>{formatDate(change.received_at)}</span>
         {change.source_url && <a href={change.source_url} target="_blank" rel="noopener noreferrer">Open email</a>}
         <button type="button" disabled={busy} onClick={() => void undo()}>Undo</button>
       </span>
