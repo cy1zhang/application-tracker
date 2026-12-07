@@ -909,7 +909,7 @@ class DynamoEmailRepository:
         self, *, owner_id: str, message_id: str,
         thread_id: str | None = None, received_at: datetime | None = None,
         subject: str | None = None, sender: str | None = None,
-        filtered: bool = False,
+        filtered: bool = False, filter_reason: str = "non_application_headers",
     ) -> StoredOutcome:
         prior = self._get_outcome(owner_id, message_id)
         if prior is not None and prior.outcome in _TERMINAL:
@@ -919,7 +919,7 @@ class DynamoEmailRepository:
             "event_id": f"gmail#{message_id}",
             "source_message_id": message_id,
             "outcome": "ignored" if filtered else "review_required",
-            "reason": "filtered:non_application_headers" if filtered else "unparseable_message",
+            "reason": f"filtered:{filter_reason}" if filtered else "unparseable_message",
         }
         if thread_id is not None:
             item["thread_id"] = thread_id

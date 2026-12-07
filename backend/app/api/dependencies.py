@@ -16,6 +16,7 @@ from app.repositories.dynamodb_auto_apply import DynamoAutoApplySettings
 from app.repositories.dynamodb_email import DynamoEmailRepository
 from app.repositories.dynamodb_gmail import DynamoGmailRepository
 from app.repositories.dynamodb_reviews import DynamoReviewRepository
+from app.repositories.dynamodb_sender_ignore import DynamoSenderIgnoreRules
 from app.repositories.dynamodb_sync import DynamoSyncRepository
 from app.services.credential_crypto import CredentialCipher
 from app.services.gmail_fetch import GmailFetchClient
@@ -188,6 +189,16 @@ def get_auto_apply_settings() -> DynamoAutoApplySettings:
     if region := os.getenv("AWS_REGION"):
         client_options["region_name"] = region
     return DynamoAutoApplySettings(
+        client=boto3.client("dynamodb", **client_options),
+        users_table=os.environ["USERS_TABLE"],
+    )
+
+
+def get_sender_ignore_repository() -> DynamoSenderIgnoreRules:
+    client_options = {}
+    if region := os.getenv("AWS_REGION"):
+        client_options["region_name"] = region
+    return DynamoSenderIgnoreRules(
         client=boto3.client("dynamodb", **client_options),
         users_table=os.environ["USERS_TABLE"],
     )

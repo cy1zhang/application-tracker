@@ -11,6 +11,7 @@ from botocore.exceptions import ClientError
 
 from app.domain.applications import EventType
 from app.domain.reviews import (
+    ReviewDismissOutcome,
     ReviewItem,
     ReviewPage,
     ReviewResolution,
@@ -348,6 +349,39 @@ class DynamoReviewRepository:
             action=resolution.action,
             application_id=application_id,
         )
+
+    def dismiss_unparseable(
+        self, *, owner_id: str, message_id: str, expected_review_version: int,
+        occurred_at: datetime,
+    ) -> ReviewDismissOutcome:
+        """Reject one unparseable-message review; repeating a dismissal is a no-op."""
+        review = self._get_review(owner_id, message_id)
+        if (
+            review is None
+            or review.get("outcome") != "review_required"
+            or review.get("reason") != "unparseable_message"
+        ):
+            return "not_found"
+        if review.get("resolution") == "reject":
+            return "dismissed"
+        if "resolution" in review or (
+            review.get("review_version", 0) != expected_review_version
+        ):
+            return "version_conflict"
+        resolved = {**review, "resolution": "reject", "resolved_at": occurred_at.isoformat()}
+        try:
+            self._transact(
+                owner_id, message_id, resolved, [],
+                expected_review_version=expected_review_version,
+            )
+        except ReviewNotFound:
+            return "not_found"
+        except ReviewAlreadyResolved:
+            latest = self._get_review(owner_id, message_id) or {}
+            return "dismissed" if latest.get("resolution") == "reject" else "version_conflict"
+        except ReviewVersionConflict:
+            return "version_conflict"
+        return "dismissed"
 
     def _transact(
         self,

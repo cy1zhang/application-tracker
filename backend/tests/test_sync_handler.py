@@ -158,3 +158,19 @@ def test_completed_sync_run_enqueues_one_ai_drain(monkeypatch, status, mode, dra
     assert publisher.sent == [
         ("sync-queue", {"mode": "ai_drain", "owner_id": "owner-a"})
     ] * drains
+
+
+def test_dependencies_pass_the_sender_ignore_rules_to_the_worker(monkeypatch) -> None:
+    from app.repositories.dynamodb_sender_ignore import DynamoSenderIgnoreRules
+
+    for key in (
+        "APPLICATIONS_TABLE", "EVENTS_TABLE", "USERS_TABLE", "SYNC_RUNS_TABLE",
+        "OAUTH_STATES_TABLE", "GMAIL_KMS_KEY_ARN", "GMAIL_OAUTH_SECRET_NAME",
+    ):
+        monkeypatch.setenv(key, key)
+    monkeypatch.setattr(sync_handler.boto3, "client", lambda *a, **k: object())
+
+    rules = sync_handler._dependencies()["sender_ignore"]
+
+    assert isinstance(rules, DynamoSenderIgnoreRules)
+    assert rules._users_table == "USERS_TABLE"

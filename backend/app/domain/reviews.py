@@ -93,6 +93,35 @@ class ReviewResolutionResult(BaseModel):
     application_id: str | None = None
 
 
+class ReviewDismissItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message_id: str = Field(min_length=1, max_length=256)
+    expected_review_version: int = Field(ge=0)
+
+
+class ReviewDismissRequest(BaseModel):
+    """Dismiss unparseable-message reviews; each item is checked and written on its own."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[ReviewDismissItem] = Field(min_length=1, max_length=100)
+
+
+# dismissed: now (or already) dismissed. not_found: this owner has no unparseable
+# review with that id. version_conflict: the review changed or was resolved otherwise.
+ReviewDismissOutcome = Literal["dismissed", "not_found", "version_conflict"]
+
+
+class ReviewDismissResult(BaseModel):
+    message_id: str
+    result: ReviewDismissOutcome
+
+
+class ReviewDismissResponse(BaseModel):
+    results: list[ReviewDismissResult]
+
+
 class LocalAiSuggestionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

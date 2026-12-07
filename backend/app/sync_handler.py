@@ -12,6 +12,7 @@ from app.repositories.dynamodb_ai import DynamoAiSettingsRepository
 from app.repositories.dynamodb_auto_apply import DynamoAutoApplySettings
 from app.repositories.dynamodb_email import DynamoEmailRepository
 from app.repositories.dynamodb_gmail import DynamoGmailRepository
+from app.repositories.dynamodb_sender_ignore import DynamoSenderIgnoreRules
 from app.repositories.dynamodb_sync import DynamoSyncRepository, StaleSyncRun
 from app.services.ai_escalation import AiEscalator
 from app.services.ai_providers import create_provider
@@ -59,6 +60,9 @@ def _dependencies():
             client=client, users_table=os.environ["USERS_TABLE"]
         ),
         "auto_apply": DynamoAutoApplySettings(
+            client=client, users_table=os.environ["USERS_TABLE"]
+        ),
+        "sender_ignore": DynamoSenderIgnoreRules(
             client=client, users_table=os.environ["USERS_TABLE"]
         ),
     }

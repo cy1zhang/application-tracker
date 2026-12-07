@@ -11,6 +11,7 @@ from app.api import (
     gmail,
     messages,
     reviews,
+    sender_ignore,
     settings,
     syncs,
 )
@@ -32,6 +33,7 @@ app.include_router(gmail.router, dependencies=_active)
 app.include_router(gmail.public_router)
 app.include_router(messages.router, dependencies=_active)
 app.include_router(reviews.router, dependencies=_active)
+app.include_router(sender_ignore.router, dependencies=_active)
 app.include_router(syncs.router, dependencies=_active)
 app.include_router(settings.router, dependencies=_active)
 app.add_exception_handler(

@@ -14,6 +14,9 @@ from app.api.dependencies import (
 )
 from app.domain.reviews import (
     LocalAiSuggestionRequest,
+    ReviewDismissRequest,
+    ReviewDismissResponse,
+    ReviewDismissResult,
     ReviewPage,
     ReviewResolution,
     ReviewResolutionResult,
@@ -75,6 +78,24 @@ def list_reviews(
         return repository.list_pending(owner_id=owner_id, limit=limit, cursor=cursor)
     except InvalidReviewCursor as error:
         raise HTTPException(status_code=422, detail="Invalid pagination cursor") from error
+
+
+@router.post("/dismiss", response_model=ReviewDismissResponse)
+def dismiss_reviews(
+    payload: ReviewDismissRequest, owner_id: Owner, repository: Repository,
+) -> ReviewDismissResponse:
+    occurred_at = datetime.now(UTC)
+    return ReviewDismissResponse(results=[
+        ReviewDismissResult(
+            message_id=item.message_id,
+            result=repository.dismiss_unparseable(
+                owner_id=owner_id, message_id=item.message_id,
+                expected_review_version=item.expected_review_version,
+                occurred_at=occurred_at,
+            ),
+        )
+        for item in payload.items
+    ])
 
 
 @router.get("/{message_id}/local-ai-input")
