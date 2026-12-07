@@ -58,7 +58,9 @@ export function GmailConnection() {
       <div>
         <h2 id="gmail-title">Gmail connection</h2>
         {status?.connected ? (
-          <p>Connected: <strong>{status.email}</strong></p>
+          run?.status === "reconnect_required"
+            ? <p>Gmail account: <strong>{status.email}</strong></p>
+            : <p>Connected: <strong>{status.email}</strong></p>
         ) : status === null && error === null ? (
           <p>Loading Gmail status…</p>
         ) : status !== null ? (

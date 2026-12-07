@@ -131,6 +131,17 @@ test("shows hint, status and usage, and never stores the key", async () => {
   setItem.mockRestore();
 });
 
+test("a stored provider this deployment doesn't offer is explained, not shown as working", async () => {
+  vi.mocked(getSettings).mockResolvedValue({ ...configured, provider: "gemini", key_hint: "x7Qd", available_providers: [] });
+  render(<AiSettings />);
+
+  expect(await screen.findByText(/ends in x7Qd/)).toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent("AI can't run: Gemini is not available in this deployment.");
+  expect(screen.queryByText("AI is on.")).not.toBeInTheDocument();
+  expect(screen.queryByText(/AI assistance is not available/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Disable AI" })).toBeInTheDocument();
+});
+
 test("shows an actionable banner when the key was rejected", async () => {
   vi.mocked(getSettings).mockResolvedValue({ ...configured, key_status: "invalid" });
   render(<AiSettings />);

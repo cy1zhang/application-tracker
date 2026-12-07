@@ -160,6 +160,9 @@ test("revoked Gmail access offers reconnect instead of another sync", async () =
 
   expect(await screen.findByText("Gmail access expired. Reconnect Gmail to sync again."))
     .toBeInTheDocument();
+  // Same story as the top bar: the account is known, but access expired; it is not "Connected".
+  expect(screen.queryByText(/Connected:/)).not.toBeInTheDocument();
+  expect(screen.getByText(/Gmail account:/)).toHaveTextContent("Gmail account: a@example.test");
   expect(screen.queryByRole("button", { name: "Sync now" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Reconnect Gmail" }));
   await waitFor(() => expect(navigateToGoogle).toHaveBeenCalledOnce());

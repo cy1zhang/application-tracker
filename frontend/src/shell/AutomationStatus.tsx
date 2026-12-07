@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { getAiQueueStatus } from "../api/client";
 import type { AiQueueStatus, AutoApplyMode, SyncRun } from "../api/types";
 import { formatDate, formatRelative } from "../format/dates";
 import { connectGmail, isSyncActive, useGmailSync, type GmailSync } from "../gmail/GmailSyncContext";
+import { routeHref } from "./routes";
 
 type Props = {
   mode: AutoApplyMode;
@@ -34,7 +35,7 @@ export function AutomationStatus({ mode, revision }: Props) {
         <div className={`automation-sync automation-sync--${view.tone}`}>
           <span role="status" aria-label="Sync status">
             <span className="automation-sync-headline">{view.headline}</span>
-            {view.detail && <> · {view.detail}</>}
+            {view.detail && <span className="automation-sync-detail"> · {view.detail}</span>}
           </span>
           {view.action === "reconnect" && <button type="button" onClick={() => void connect()}>Reconnect</button>}
           {view.action === "connect" && <button type="button" onClick={() => void connect()}>Connect Gmail</button>}
@@ -73,7 +74,8 @@ function syncView({ connection, connectionError, run }: GmailSync): SyncView | n
       return { headline: "Sync failed", detail: lastSynced(run), tone: "warn", action: "sync" };
     case "reconnect_required":
       return {
-        headline: "Gmail disconnected",
+        // Same words as Settings: the account is still linked, but Google no longer accepts its access.
+        headline: "Gmail access expired",
         detail: run.last_success_at ? `last sync ${formatDate(run.last_success_at)}` : undefined,
         tone: "warn",
         action: "reconnect",
@@ -100,14 +102,16 @@ function AiQueueSummary({ mode, revision }: { mode: AutoApplyMode; revision: num
   }, [mode, revision]);
 
   if (status === null) return null;
-  let text: string;
+  let text: ReactNode;
   let tone: Tone = "neutral";
   if (status.waiting === 0) {
     text = `AI ${status.requests_today} of ${status.daily_limit} today`;
   } else {
     const waiting = `${status.waiting} waiting for AI`;
     if (!status.provider_ready) {
-      text = `${waiting} · add a working AI provider key in Settings`;
+      // The queue status doesn't say why (no key, AI turned off, key rejected, or the provider isn't offered by this
+      // deployment); Settings shows which, so link there instead of guessing.
+      text = <>{waiting} · <a href={routeHref("settings")}>AI can't run, see Settings</a></>;
       tone = "warn";
     } else if (status.requests_today >= status.daily_limit) {
       text = `${waiting} · limit of ${status.daily_limit} reached, resumes tomorrow (UTC)`;

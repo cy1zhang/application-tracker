@@ -1,13 +1,14 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import {
   ApiError,
   getApplication,
   listApplicationEvents,
+  undoAiChange,
   updateApplication,
 } from "../api/client";
-import type { ApplicationEvent } from "../api/types";
+import type { AiChange, ApplicationEvent } from "../api/types";
 import { makeApplication } from "../test/fixtures";
 import { ApplicationDetail } from "./ApplicationDetail";
 
@@ -18,6 +19,7 @@ vi.mock("../api/client", async (importOriginal) => {
     getApplication: vi.fn(),
     listApplicationEvents: vi.fn(),
     updateApplication: vi.fn(),
+    undoAiChange: vi.fn(),
   };
 });
 
@@ -164,4 +166,81 @@ test("shows a missing application as an error", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Application not found",
   );
+});
+
+const aiChange: AiChange = {
+  message_id: "msg-1", received_at: "2026-09-22T12:00:00Z", action: "updated", reason: "ai_update",
+  application_id: "app-1", changes: { status: { before: "applied", after: "interviewing" } },
+  subject: "Synthetic update", sender: "sender@example.test", source_url: null, undone_at: null,
+};
+const aiEvent: ApplicationEvent = {
+  event_id: "gmail#msg-1", application_id: "app-1", event_type: "updated", origin: "ai",
+  occurred_at: "2026-09-22T12:00:00+00:00", changes: aiChange.changes, source_message_id: "msg-1",
+};
+const rulesEvent: ApplicationEvent = { ...aiEvent, event_id: "gmail#msg-0", origin: "rules", source_message_id: "msg-0" };
+
+function entryFor(text: string) {
+  return screen.getByText(text).closest("li.history-entry") as HTMLElement;
+}
+
+test("history offers Undo next to an AI change that still holds, then reloads", async () => {
+  const onAiChanged = vi.fn();
+  vi.mocked(getApplication)
+    .mockResolvedValueOnce(makeApplication({ status: "interviewing", version: 2 }))
+    .mockResolvedValueOnce(makeApplication({ status: "applied", version: 3 }));
+  vi.mocked(listApplicationEvents).mockResolvedValue([created, aiEvent]);
+  vi.mocked(undoAiChange).mockResolvedValue({ undone: true });
+  render(<ApplicationDetail applicationId="app-1" onBack={vi.fn()} aiChanges={[aiChange]} onAiChanged={onAiChanged} />);
+
+  await screen.findByText(/^Updated by AI/);
+  expect(within(entryFor("Company: Acme")).queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  const undo = within(entryFor("Status: Applied → Interviewing")).getByRole("button", { name: "Undo" });
+  expect(undo).toHaveAccessibleDescription(/^Updated by AI/);
+  fireEvent.click(undo);
+  await waitFor(() => expect(undoAiChange).toHaveBeenCalledWith("msg-1"));
+  await waitFor(() => expect(onAiChanged).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(getApplication).toHaveBeenCalledTimes(2));
+});
+
+test("no Undo for rules or user changes, undone AI changes, or AI values changed since", async () => {
+  vi.mocked(getApplication).mockResolvedValue(makeApplication({ status: "interviewing", version: 2 }));
+  vi.mocked(listApplicationEvents).mockResolvedValue([created, rulesEvent, updated]);
+  const { unmount } = render(<ApplicationDetail applicationId="app-1" onBack={vi.fn()} aiChanges={[{ ...aiChange, message_id: "msg-0" }]} />);
+  await screen.findByText(/^Updated by email rules/);
+  expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  unmount();
+
+  vi.mocked(listApplicationEvents).mockResolvedValue([aiEvent]);
+  const undone = render(<ApplicationDetail applicationId="app-1" onBack={vi.fn()} aiChanges={[{ ...aiChange, undone_at: "2026-09-23T12:00:00Z" }]} />);
+  await screen.findByText(/^Updated by AI/);
+  expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  undone.unmount();
+
+  vi.mocked(getApplication).mockResolvedValue(makeApplication({ status: "offer", version: 3 }));
+  render(<ApplicationDetail applicationId="app-1" onBack={vi.fn()} aiChanges={[aiChange]} />);
+  await screen.findByText(/^Updated by AI/);
+  expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+});
+
+test("a failed history Undo keeps the undo failure copy", async () => {
+  vi.mocked(getApplication).mockResolvedValue(makeApplication({ status: "interviewing", version: 2 }));
+  vi.mocked(listApplicationEvents).mockResolvedValue([aiEvent]);
+  vi.mocked(undoAiChange).mockRejectedValue(new ApiError(409, "already_undone"));
+  render(<ApplicationDetail applicationId="app-1" onBack={vi.fn()} aiChanges={[aiChange]} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Already undone.");
+});
+
+test("undoing a row the AI created closes the history", async () => {
+  const onBack = vi.fn();
+  const createdByAi: AiChange = { ...aiChange, action: "created", changes: { company: { before: null, after: "Acme" } } };
+  vi.mocked(getApplication).mockResolvedValue(makeApplication());
+  vi.mocked(listApplicationEvents).mockResolvedValue([{ ...created, event_id: "gmail#msg-1", origin: "ai", source_message_id: "msg-1" }]);
+  vi.mocked(undoAiChange).mockResolvedValue({ undone: true });
+  render(<ApplicationDetail applicationId="app-1" onBack={onBack} aiChanges={[createdByAi]} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+  await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
+  expect(getApplication).toHaveBeenCalledTimes(1);
 });

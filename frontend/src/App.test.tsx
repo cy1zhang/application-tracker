@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import App from "./App";
 import {
   ApiError,
+  applyPlan,
   createApplication,
   getApplication,
   listAllApplications,
@@ -19,13 +20,14 @@ import {
   setAutoApplyMode,
   startSync,
 } from "./api/client";
-import type { Application, ReviewItem } from "./api/types";
+import type { AiSettings, Application, ReviewItem } from "./api/types";
 import { makeApplication } from "./test/fixtures";
 
 vi.mock("./api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./api/client")>();
   return {
     ...actual,
+    applyPlan: vi.fn(),
     listAllApplications: vi.fn(),
     listAllReviews: vi.fn(),
     createApplication: vi.fn(),
@@ -572,4 +574,65 @@ test("starting tracking in Settings shows the plan on Applications", async () =>
   await waitFor(() => expect(setAutoApplyMode).toHaveBeenCalledWith("plan"));
   follow(/^Applications/);
   expect(await screen.findByText("AI analyzed 4 of 4 emails")).toBeInTheDocument();
+});
+
+test("returning from Gmail consent opens Settings with the result", async () => {
+  window.history.replaceState(null, "", "/?gmail=connected");
+  vi.mocked(listAllApplications).mockResolvedValue([internship]);
+  render(<App />);
+  expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+  expect(await screen.findByText("Gmail connected.")).toBeInTheDocument();
+  expect(window.location.search).toBe("");
+  expect(window.location.hash).toBe("#/settings");
+  expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
+});
+
+const planSettings = (mode: "plan" | "on"): AiSettings => ({
+  available_providers: [], hugging_face_host: null, provider: null, key_hint: null, enabled: false,
+  key_status: null, requests_today: 0, daily_limit: 50, usage_day: "2026-10-20", auto_apply_mode: mode,
+});
+
+test("an applied plan finishes while another page is open, and Applications then shows tracking on", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(listAllApplications).mockResolvedValue([internship]);
+    vi.mocked(getSettings).mockResolvedValue(planSettings("plan"));
+    vi.mocked(getPlanReport).mockResolvedValue({ analyzed: 3, waiting: 0, report: { counts: { create: 2, update: 1 }, reasons: {}, sample: [] } });
+    vi.mocked(applyPlan).mockResolvedValue({ queued: true });
+    const view = render(<App />);
+    await act(async () => {});
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Review plan" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm apply" }));
+    await act(async () => {});
+    expect(screen.getByText("Applying…")).toBeInTheDocument();
+
+    follow("Settings");
+    expect(screen.getByText(/waiting for you to approve its plan/)).toBeInTheDocument();
+    vi.mocked(getSettings).mockResolvedValue(planSettings("on"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+    expect(screen.getByText("Automatic tracking is on.")).toBeInTheDocument();
+
+    follow(/^Applications/);
+    await act(async () => {});
+    expect(screen.queryByRole("region", { name: "AI plan" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Applying…")).not.toBeInTheDocument();
+    view.unmount();
+  } finally { vi.useRealTimers(); }
+});
+
+test("returning to Applications re-checks a plan that the server has since applied", async () => {
+  vi.mocked(listAllApplications).mockResolvedValue([internship]);
+  vi.mocked(getSettings).mockResolvedValue(planSettings("plan"));
+  vi.mocked(getPlanReport).mockResolvedValue({ analyzed: 2, waiting: 1, report: { counts: {}, reasons: {}, sample: [] } });
+  render(<App />);
+  expect(await screen.findByText("AI analyzed 2 of 3 emails")).toBeInTheDocument();
+
+  follow("Settings");
+  vi.mocked(getSettings).mockResolvedValue(planSettings("on"));
+  follow(/^Applications/);
+  await waitFor(() => expect(screen.queryByRole("region", { name: "AI plan" })).not.toBeInTheDocument());
+  follow("Settings");
+  expect(screen.getByText("Automatic tracking is on.")).toBeInTheDocument();
 });

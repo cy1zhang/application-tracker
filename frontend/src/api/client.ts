@@ -13,10 +13,14 @@ import type {
   MergeRequest,
   PlanReportResponse,
   PlanExpectedCounts,
+  ReviewDismissItem,
+  ReviewDismissResult,
   ReviewItem,
   ReviewPage,
   ReviewResolution,
   ReviewResolutionResult,
+  SenderIgnoreRule,
+  SenderIgnoreRules,
   SyncRun,
 } from "./types";
 import { authConfig, authConfigError } from "../auth/config";
@@ -171,6 +175,32 @@ export function resolveReview(
     `/reviews/${encodeURIComponent(messageId)}/resolve`,
     { method: "POST", body: JSON.stringify(resolution) },
   );
+}
+
+/** Dismiss up to 100 unparseable reviews; each item gets its own result, so partial success is possible. */
+export async function dismissReviews(items: ReviewDismissItem[]): Promise<ReviewDismissResult[]> {
+  const body = await request<{ results: ReviewDismissResult[] }>("/reviews/dismiss", {
+    method: "POST",
+    body: JSON.stringify({ items }),
+  });
+  return body.results;
+}
+
+export function listSenderIgnoreRules(): Promise<SenderIgnoreRules> {
+  return request<SenderIgnoreRules>("/sender-ignore-rules");
+}
+
+export function addSenderIgnoreRule(kind: SenderIgnoreRule["kind"], value: string, expectedVersion: number): Promise<SenderIgnoreRules> {
+  return request<SenderIgnoreRules>("/sender-ignore-rules", {
+    method: "POST",
+    body: JSON.stringify({ kind, value, expected_version: expectedVersion }),
+  });
+}
+
+export function deleteSenderIgnoreRule(ruleId: string, expectedVersion: number): Promise<SenderIgnoreRules> {
+  return request<SenderIgnoreRules>(`/sender-ignore-rules/${encodeURIComponent(ruleId)}?expected_version=${expectedVersion}`, {
+    method: "DELETE",
+  });
 }
 
 export interface GmailConnectionStatus {

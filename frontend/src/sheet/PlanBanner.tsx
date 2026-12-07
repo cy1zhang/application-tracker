@@ -1,26 +1,28 @@
 import { useEffect, useState } from "react";
 
-import { ApiError, applyPlan, getPlanReport, getSettings, setAutoApplyMode } from "../api/client";
+import { ApiError, applyPlan, getPlanReport, setAutoApplyMode } from "../api/client";
 import type { AutoApplyMode, PlanExpectedCounts, PlanReportResponse } from "../api/types";
 import { formatCycle, STATUS_LABELS, UNKNOWN } from "../applications/labels";
+import type { PlanApply } from "./usePlanApply";
 
 type Props = {
   mode: AutoApplyMode;
   onModeChange?: (mode: AutoApplyMode) => void;
-  onReload?: () => Promise<void> | void;
+  /** Tracks a queued apply; owned by the caller so it survives this banner unmounting. Needed in plan mode. */
+  apply?: PlanApply;
 };
 
 function expectedCounts(report: PlanReportResponse): PlanExpectedCounts {
   return { analyzed: report.analyzed, create: report.report.counts.create ?? 0, update: report.report.counts.update ?? 0 };
 }
 
-export function PlanBanner({ mode, onModeChange, onReload }: Props) {
+export function PlanBanner({ mode, onModeChange, apply }: Props) {
   const [report, setReport] = useState<PlanReportResponse | null>(null);
   const [reportRevision, setReportRevision] = useState(0);
   const [reportError, setReportError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [applying, setApplying] = useState(false);
+  const applying = apply?.applying ?? false;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,35 +44,6 @@ export function PlanBanner({ mode, onModeChange, onReload }: Props) {
     void load();
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [mode, reportRevision]);
-
-  useEffect(() => {
-    if (!applying || mode !== "plan") return;
-    let cancelled = false;
-    let checking = false;
-    const interval = window.setInterval(() => {
-      if (checking) return;
-      checking = true;
-      void getSettings().then(async (settings) => {
-        if (cancelled || settings.auto_apply_mode !== "on") return;
-        window.clearInterval(interval);
-        window.clearTimeout(timeout);
-        setApplying(false);
-        onModeChange?.("on");
-        await onReload?.();
-      }).catch(() => {
-        // A transient settings error can be retried at the next interval.
-      }).finally(() => {
-        checking = false;
-      });
-    }, 5_000);
-    const timeout = window.setTimeout(() => {
-      cancelled = true;
-      window.clearInterval(interval);
-      setApplying(false);
-      setError("Still applying. Reload to check the latest status.");
-    }, 120_000);
-    return () => { cancelled = true; window.clearInterval(interval); window.clearTimeout(timeout); };
-  }, [applying, mode, onModeChange, onReload]);
 
   async function startTracking() {
     setBusy(true);
@@ -98,7 +71,7 @@ export function PlanBanner({ mode, onModeChange, onReload }: Props) {
         return;
       }
       await applyPlan(expectedCounts(current));
-      setApplying(true);
+      apply?.start();
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 409 && caught.message === "plan_changed") {
         setError("The plan changed. Review the new counts.");
@@ -127,6 +100,7 @@ export function PlanBanner({ mode, onModeChange, onReload }: Props) {
       <button type="button" aria-expanded={open} onClick={() => setOpen((current) => !current)}>Review plan</button>
     </>}
     {applying && <p role="status">Applying…</p>}
+    {apply?.error && <p role="alert">{apply.error}</p>}
     {error && <p role="alert">{error}</p>}
     {open && report && <section aria-label="AI plan report">
       <h2>Plan report</h2>

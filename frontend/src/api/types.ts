@@ -206,6 +206,30 @@ export type ReviewResolution =
   | { action: "attach"; application_id: string; expected_version: number }
   | { action: "create"; application: ReviewApplicationCreate };
 
+/** One review to dismiss in bulk (unparseable-message reviews only). */
+export interface ReviewDismissItem {
+  message_id: string;
+  expected_review_version: number;
+}
+
+export interface ReviewDismissResult {
+  message_id: string;
+  result: "dismissed" | "not_found" | "version_conflict";
+}
+
+export interface SenderIgnoreRule {
+  rule_id: string;
+  kind: "address" | "domain";
+  value: string;
+  created_at: string;
+}
+
+/** The owner's whole rule set; `version` covers every rule and goes up on each add or remove. */
+export interface SenderIgnoreRules {
+  version: number;
+  items: SenderIgnoreRule[];
+}
+
 export interface ReviewResolutionResult {
   message_id: string;
   action: ReviewResolution["action"];

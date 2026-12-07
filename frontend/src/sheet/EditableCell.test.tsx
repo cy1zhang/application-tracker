@@ -114,7 +114,7 @@ test("test_keyboard_tab_moves_between_cells", () => {
   expect(within(cells[1]).getByRole("button")).toHaveFocus();
 });
 
-test("Tab and Shift+Tab skip a Cycle cell hidden by the phone layout", () => {
+test("Tab and Shift+Tab skip a cell hidden with display: none", () => {
   const { cells } = renderGrid();
   cells[2].style.display = "none";
   fireEvent.click(within(cells[1]).getByRole("button"));

@@ -35,17 +35,19 @@ export function useHashRoute(): Route {
   const [route, setRoute] = useState(currentRoute);
 
   useEffect(() => {
-    function sync() {
-      const next = currentRoute();
-      if (window.location.hash && !parseHash(window.location.hash)) {
-        // Unknown routes are replaced, not added, so Back doesn't return to them.
-        window.history.replaceState(window.history.state, "", routeHref(next));
-      }
+    function sync(next: Route) {
+      // Unknown routes are replaced, not added, so Back doesn't return to them. A route that came from the query
+      // (the Gmail consent return) is written into the hash, because Settings removes that query once it has read it.
+      const rewrite = window.location.hash ? !parseHash(window.location.hash) : next !== DEFAULT_ROUTE;
+      if (rewrite) window.history.replaceState(window.history.state, "", routeHref(next));
       setRoute(next);
     }
-    sync();
-    window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
+    // The route read at first render: child effects (Settings) run before this one and may already have
+    // removed "?gmail=…" from the address.
+    sync(route);
+    const onHashChange = () => sync(currentRoute());
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
   return route;

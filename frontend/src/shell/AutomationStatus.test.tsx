@@ -73,7 +73,7 @@ test("reconnect_required warns with the last sync date and reconnects through Go
   renderStatus();
 
   const status = await syncStatus();
-  expect(status).toHaveTextContent("Gmail disconnected · last sync Nov 27");
+  expect(status).toHaveTextContent("Gmail access expired · last sync Nov 27");
   expect(status.closest(".automation-sync")).toHaveClass("automation-sync--warn");
   expect(screen.queryByRole("button", { name: "Sync now" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
@@ -84,7 +84,7 @@ test("reconnect_required without a successful sync leaves the date out", async (
   vi.mocked(getLatestSync).mockResolvedValue({ ...run, status: "reconnect_required", last_success_at: null });
   renderStatus();
   const status = await syncStatus();
-  expect(status).toHaveTextContent(/^Gmail disconnected$/);
+  expect(status).toHaveTextContent(/^Gmail access expired$/);
 });
 
 test.each(["pending", "running"] as const)("a %s run shows Syncing… and disables Sync now", async (state) => {
@@ -168,13 +168,22 @@ const aiSummary = () => screen.findByRole("status", { name: "AI queue" });
 
 test.each([
   [{ ...queue, waiting: 4 }, "4 waiting for AI · 12 of 50 requests today"],
-  [{ ...queue, waiting: 1, provider_ready: false }, "1 waiting for AI · add a working AI provider key in Settings"],
+  [{ ...queue, waiting: 1, provider_ready: false }, "1 waiting for AI · AI can't run, see Settings"],
   [{ ...queue, waiting: 4, requests_today: 50 }, "4 waiting for AI · limit of 50 reached, resumes tomorrow (UTC)"],
   [queue, "AI 12 of 50 today"],
 ])("summarizes the AI queue while automatic tracking runs", async (status, text) => {
   vi.mocked(getAiQueueStatus).mockResolvedValue(status);
   renderStatus({ mode: "on" });
   expect(await aiSummary()).toHaveTextContent(text);
+});
+
+test("when AI can't run, the hint links to Settings, where the reason is shown", async () => {
+  vi.mocked(getAiQueueStatus).mockResolvedValue({ ...queue, waiting: 6, provider_ready: false });
+  renderStatus({ mode: "on" });
+  const summary = await aiSummary();
+  expect(summary).toHaveClass("automation-ai--warn");
+  expect(summary).not.toHaveTextContent(/key/i);
+  expect(screen.getByRole("link", { name: "AI can't run, see Settings" })).toHaveAttribute("href", "#/settings");
 });
 
 test("waiting mail is flagged when AI cannot run", async () => {

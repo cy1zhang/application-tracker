@@ -192,7 +192,7 @@ test("Needs you shows the review queue", () => {
 
   expect(screen.getByRole("heading", { name: "Needs you" })).toBeInTheDocument();
   expect(screen.getByText("Synthetic evidence")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Accept proposal" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Yes, set Interviewing" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Open email" })).toHaveAttribute("href", "https://example.test/email");
   expect(screen.queryByRole("button", { name: "Analyze with Ollama" })).not.toBeInTheDocument();
 });

@@ -23,10 +23,9 @@ export function TopBar({ email, onSignOut, mode, revision, showStatus, navigatio
           <rect x="1" y="1" width="20" height="20" rx="5" className="top-bar-mark" />
           <path d="M6 8h10M6 11.5h10M6 15h6M9.5 5v13" className="top-bar-mark-lines" strokeWidth="1.4" fill="none" />
         </svg>
-        Application Tracker
+        <span className="top-bar-wordmark-text">Application Tracker</span>
       </span>
       {navigation && <nav className="top-bar-nav" aria-label="Primary">{navigation}</nav>}
-      <div className="top-bar-spacer" />
       {showStatus && <AutomationStatus mode={mode} revision={revision} />}
       {onSignOut && <UserMenu email={email} onSignOut={onSignOut} />}
     </header>

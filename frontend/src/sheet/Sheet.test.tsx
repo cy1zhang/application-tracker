@@ -1,14 +1,14 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { ApiError, getAiQueueStatus, listAiChanges, updateApplication } from "../api/client";
+import { ApiError, getAiQueueStatus, listAiChanges, listSenderIgnoreRules, updateApplication } from "../api/client";
 import type { ReviewItem } from "../api/types";
 import { makeApplication } from "../test/fixtures";
 import { Sheet } from "./Sheet";
 
 vi.mock("../api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api/client")>();
-  return { ...actual, getAiQueueStatus: vi.fn(), listAiChanges: vi.fn(), updateApplication: vi.fn() };
+  return { ...actual, getAiQueueStatus: vi.fn(), listAiChanges: vi.fn(), listSenderIgnoreRules: vi.fn(), updateApplication: vi.fn() };
 });
 
 const acme = makeApplication({ application_id: "a", company: "Acme" });
@@ -27,6 +27,7 @@ const unparsedReview: ReviewItem = {
 beforeEach(() => {
   vi.mocked(getAiQueueStatus).mockResolvedValue({ waiting: 0, requests_today: 0, daily_limit: 50, provider_ready: true });
   vi.mocked(listAiChanges).mockResolvedValue({ items: [], next_cursor: null });
+  vi.mocked(listSenderIgnoreRules).mockResolvedValue({ version: 0, items: [] });
 });
 
 afterEach(() => vi.resetAllMocks());
@@ -68,8 +69,8 @@ test("Needs you holds decision reviews; unparsed mail is on Ignored mail", () =>
   expect(screen.getByText("Application received")).toBeInTheDocument();
   expect(screen.queryByText("Synthetic evidence")).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Open email" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Dismiss email" })).toBeInTheDocument();
-  expect(screen.getByRole("region", { name: "Ignored by AI" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Dismiss" })).toBeInTheDocument();
+  expect(screen.getByRole("list", { name: "Senders" })).toBeInTheDocument();
 });
 
 test("no page keeps the sheet mounted but shows nothing (another page such as Settings is open)", () => {
@@ -129,9 +130,7 @@ test("test_header_click_toggles_sort", () => {
   fireEvent.click(status);
   expect(rows()).toEqual(["Acme", "Late", "Globex", "Early"]);
 
-  expect(screen.queryByRole("columnheader", { name: "Applied" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("columnheader", { name: /Last update/ })).not.toBeInTheDocument();
-  expect(screen.getAllByRole("columnheader").map((cell) => cell.getAttribute("aria-label") ?? cell.textContent)).toEqual(["Company", "Role", "Cycle", "Status", "Actions"]);
+  expect(screen.getAllByRole("columnheader").map((cell) => cell.getAttribute("aria-label") ?? cell.textContent)).toEqual(["Row", "Company", "Role", "Cycle", "Status", "Role type", "Applied", "Last update", "Actions"]);
 });
 
 test("test_search_and_filters_reduce_rows", () => {
@@ -142,7 +141,7 @@ test("test_search_and_filters_reduce_rows", () => {
   expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(2);
   expect(screen.getByRole("cell", { name: "Globex" })).toBeInTheDocument();
 
-  fireEvent.change(screen.getByLabelText("Status"), { target: { value: "offer" } });
+  fireEvent.click(within(screen.getByRole("group", { name: "Status" })).getByRole("button", { name: "Offer 0" }));
   expect(screen.getByText("No applications match these filters.")).toBeInTheDocument();
 });
 

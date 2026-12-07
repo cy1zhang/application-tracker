@@ -3,7 +3,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { ApiError, updateApplication } from "../api/client";
 import type { Application, ApplicationPatch, ApplicationValues, ApplicationStatus, RoleType, Season } from "../api/types";
 import { buildPatch } from "../applications/ApplicationForm";
+import { StatusChip } from "../applications/StatusChip";
 import { ROLE_TYPE_LABELS, SEASON_LABELS, STATUS_LABELS, UNKNOWN, formatCycle } from "../applications/labels";
+import { formatDate } from "../format/dates";
 
 export type EditableField = "company" | "role" | "role_type" | "cycle" | "status" | "application_date";
 
@@ -15,12 +17,16 @@ type Props = {
   onConflict: () => Promise<void> | void;
   onSaveError?: (application: Application, field: EditableField, message: string) => void;
   onEditStart?: (application: Application, field: EditableField) => void;
+  /** The grid is one Tab stop: only the active cell's button is in the Tab order. */
+  tabIndex?: number;
+  /** Id of an element describing the cell's value (e.g. the recent-change legend). */
+  describedBy?: string;
 };
 
 export const EDITABLE_FIELD_LABELS: Record<EditableField, string> = {
   company: "Company",
   role: "Role",
-  role_type: "Type",
+  role_type: "Role type",
   cycle: "Cycle",
   status: "Status",
   application_date: "Applied",
@@ -28,16 +34,17 @@ export const EDITABLE_FIELD_LABELS: Record<EditableField, string> = {
 
 const CONFLICT_MESSAGE = "Changed elsewhere. Latest loaded; press Enter to save your edit again";
 
-function displayValue(application: Application, field: EditableField): string {
+export function displayValue(application: Application, field: EditableField): string {
   switch (field) {
     case "cycle": return formatCycle(application.season, application.year);
     case "role_type": return ROLE_TYPE_LABELS[application.role_type ?? "unknown"];
     case "status": return application.status === null ? UNKNOWN : STATUS_LABELS[application.status];
+    case "application_date": return formatDate(application.application_date);
     default: return application[field] ?? UNKNOWN;
   }
 }
 
-export function EditableCell({ application, field, onSave, onSaved, onConflict, onSaveError, onEditStart }: Props) {
+export function EditableCell({ application, field, onSave, onSaved, onConflict, onSaveError, onEditStart, tabIndex, describedBy }: Props) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
   const [season, setSeason] = useState<Season | "">("");
@@ -144,7 +151,7 @@ export function EditableCell({ application, field, onSave, onSaved, onConflict, 
     const cell = document.activeElement?.closest("td");
     const table = cell?.closest("table");
     if (!cell || !table) return false;
-    // The phone layout hides Cycle with display: none; Tab must skip it.
+    // Tab must skip any cell hidden with display: none.
     const cells = Array.from(table.querySelectorAll("tbody td")).filter((item) => item.querySelector("[data-sheet-cell]") && getComputedStyle(item).display !== "none");
     const next = cells[cells.indexOf(cell) + (backward ? -1 : 1)];
     const button = next?.querySelector<HTMLButtonElement>("[data-sheet-cell] > button");
@@ -207,7 +214,7 @@ export function EditableCell({ application, field, onSave, onSaved, onConflict, 
       ) : (
         <input disabled={isSaving} aria-busy={isSaving} maxLength={field === "company" || field === "role" ? 200 : undefined} aria-label={EDITABLE_FIELD_LABELS[field]} type={field === "application_date" ? "date" : "text"} value={value} onChange={(event) => setValue(event.target.value)} autoFocus />
       ) : (
-        <button ref={editButton} type="button" className="sheet-cell-button" aria-label={`Edit ${EDITABLE_FIELD_LABELS[field]}: ${displayValue(application, field)} (${rowContext})`} title={`Edit ${EDITABLE_FIELD_LABELS[field]}`} onClick={startEditing}>{displayValue(application, field)}</button>
+        <button ref={editButton} type="button" tabIndex={tabIndex} className="sheet-cell-button" aria-label={`Edit ${EDITABLE_FIELD_LABELS[field]}: ${displayValue(application, field)} (${rowContext})`} aria-describedby={describedBy} title={`Edit ${EDITABLE_FIELD_LABELS[field]}`} onClick={startEditing}>{field === "status" ? <StatusChip status={application.status} /> : displayValue(application, field)}</button>
       )}
       {error && <span role="alert" className="sheet-cell-error">{error}</span>}
     </span>

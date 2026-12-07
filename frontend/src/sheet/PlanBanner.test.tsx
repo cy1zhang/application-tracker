@@ -171,6 +171,28 @@ test("stops checking settings after two minutes when apply stays pending", async
   }
 });
 
+test("a timed-out apply's message doesn't reappear after tracking leaves plan mode and returns", async () => {
+  vi.useFakeTimers();
+  try {
+    const view = renderSheet("plan");
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Review plan" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm apply" }));
+    await act(async () => {});
+    await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
+    expect(screen.getByText("Still applying. Reload to check the latest status.")).toBeInTheDocument();
+    view.rerender(<Sheet applications={[]} reviews={[]} onReload={vi.fn()} mode="on" />);
+    view.rerender(<Sheet applications={[]} reviews={[]} onReload={vi.fn()} mode="plan" />);
+    await act(async () => {});
+    expect(screen.getByRole("region", { name: "AI plan" })).toBeInTheDocument();
+    expect(screen.queryByText("Still applying. Reload to check the latest status.")).not.toBeInTheDocument();
+    view.unmount();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("stops applying after two minutes even if a settings request hangs", async () => {
   vi.useFakeTimers();
   try {

@@ -5,7 +5,10 @@ import {
   ApiError,
   applyPlan,
   createApplication,
+  addSenderIgnoreRule,
   deleteAccount,
+  deleteSenderIgnoreRule,
+  dismissReviews,
   disconnectGmail,
   getAccountStatus,
   getGmailConnection,
@@ -13,6 +16,7 @@ import {
   getPlanReport,
   getSettings,
   listAllApplications,
+  listSenderIgnoreRules,
   setAutoApplyMode,
   startGmailConnection,
   startSync,
@@ -208,4 +212,28 @@ test("423 and 410 responses announce the account state", async () => {
     window.removeEventListener("account-deleting", deleting);
     window.removeEventListener("account-deleted", deleted);
   }
+});
+
+test("sender-ignore rules and bulk dismiss use the Task 4.2 routes and bodies", async () => {
+  const rules = { version: 1, items: [{ rule_id: "r1", kind: "address", value: "deals@shop.example", created_at: "2026-12-01T00:00:00Z" }] };
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(fakeResponse(rules))
+    .mockResolvedValueOnce(fakeResponse(rules, 201))
+    .mockResolvedValueOnce(fakeResponse({ version: 2, items: [] }))
+    .mockResolvedValueOnce(fakeResponse({ results: [{ message_id: "m1", result: "dismissed" }] }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  await expect(listSenderIgnoreRules()).resolves.toEqual(rules);
+  await addSenderIgnoreRule("address", "deals@shop.example", 0);
+  await deleteSenderIgnoreRule("r1", 1);
+  await expect(dismissReviews([{ message_id: "m1", expected_review_version: 0 }])).resolves.toEqual([{ message_id: "m1", result: "dismissed" }]);
+
+  expect(fetchMock.mock.calls.map(([url, init]) => [url, init?.method ?? "GET"])).toEqual([
+    ["/api/sender-ignore-rules", "GET"],
+    ["/api/sender-ignore-rules", "POST"],
+    ["/api/sender-ignore-rules/r1?expected_version=1", "DELETE"],
+    ["/api/reviews/dismiss", "POST"],
+  ]);
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ kind: "address", value: "deals@shop.example", expected_version: 0 });
+  expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ items: [{ message_id: "m1", expected_review_version: 0 }] });
 });

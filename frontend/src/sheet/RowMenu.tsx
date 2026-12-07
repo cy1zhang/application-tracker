@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { ApiError, deleteApplication } from "../api/client";
-import type { Application } from "../api/types";
+import type { AiChange, Application } from "../api/types";
 import { ApplicationDetail } from "../applications/ApplicationDetail";
 import { MergeForm } from "../applications/MergeForm";
 import { UNKNOWN } from "../applications/labels";
@@ -10,11 +10,16 @@ type Props = {
   application: Application;
   candidates?: Application[];
   onChanged: () => Promise<void> | void;
+  /** AI changes, so the history drawer can offer Undo. */
+  aiChanges?: AiChange[];
+  /** Called when the drawer closes after an AI change was undone in it. Deferred, because reloading the grid can
+   *  move this row to another group (remounting it and its drawer) or remove it. */
+  onAiChanged?: () => Promise<void> | void;
 };
 
 const MENU_OPEN_EVENT = "sheet-row-menu-open";
 
-export function RowMenu({ application, candidates = [], onChanged }: Props) {
+export function RowMenu({ application, candidates = [], onChanged, aiChanges, onAiChanged }: Props) {
   const drawerTitleId = useId();
   const [open, setOpen] = useState(false);
   const [drawer, setDrawer] = useState<"history" | "merge" | null>(null);
@@ -25,6 +30,9 @@ export function RowMenu({ application, candidates = [], onChanged }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const label = `${application.company ?? UNKNOWN} · ${application.role ?? UNKNOWN}`;
+  const aiChangedInDrawer = useRef(false);
+  const latestOnAiChanged = useRef(onAiChanged);
+  latestOnAiChanged.current = onAiChanged;
 
   useEffect(() => {
     if (drawer) closeRef.current?.focus();
@@ -59,8 +67,7 @@ export function RowMenu({ application, candidates = [], onChanged }: Props) {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
-        setDrawer(null);
-        triggerRef.current?.focus();
+        closeDrawer();
         return;
       }
       if (event.key !== "Tab") return;
@@ -86,6 +93,10 @@ export function RowMenu({ application, candidates = [], onChanged }: Props) {
   function closeDrawer() {
     setDrawer(null);
     triggerRef.current?.focus();
+    if (aiChangedInDrawer.current) {
+      aiChangedInDrawer.current = false;
+      void latestOnAiChanged.current?.();
+    }
   }
 
   async function remove() {
@@ -130,7 +141,7 @@ export function RowMenu({ application, candidates = [], onChanged }: Props) {
       <button ref={closeRef} type="button" className="sheet-drawer-close" onClick={closeDrawer}>Close</button>
       <span id={drawerTitleId} hidden>{drawer === "history" ? "Application history" : "Merge duplicate"}</span>
       {drawer === "history" ? (
-        <ApplicationDetail applicationId={application.application_id} otherApplications={candidates} onMerged={async () => { await onChanged(); }} onBack={closeDrawer} />
+        <ApplicationDetail applicationId={application.application_id} otherApplications={candidates} onMerged={async () => { await onChanged(); }} onBack={closeDrawer} aiChanges={aiChanges} onAiChanged={() => { aiChangedInDrawer.current = true; }} />
       ) : (
         <MergeForm retained={application} candidates={candidates} onMerged={async () => { closeDrawer(); await onChanged(); }} onReload={async () => { await onChanged(); }} onCancel={closeDrawer} />
       )}

@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 
 import {
   ApiError,
   getApplication,
   listApplicationEvents,
+  undoAiChange,
   updateApplication,
 } from "../api/client";
 import type {
+  AiChange,
   Application,
   ApplicationEvent,
   ApplicationValues,
@@ -14,7 +16,9 @@ import type {
   EventType,
 } from "../api/types";
 import { formatDate, formatDateTime } from "../format/dates";
+import { aiChangeError, canUndoAiChange } from "../sheet/aiMarkers";
 import { ApplicationForm, buildPatch } from "./ApplicationForm";
+import { sourceEmailUrl } from "./history";
 import { MergeForm } from "./MergeForm";
 import {
   FIELD_LABELS,
@@ -51,9 +55,13 @@ interface ApplicationDetailProps {
   onBack: () => void;
   otherApplications?: Application[];
   onMerged?: () => Promise<void>;
+  /** AI changes; history offers Undo next to an AI change that can still be undone. */
+  aiChanges?: AiChange[];
+  /** Called after an AI change is undone (reloads the grid and the AI change list). */
+  onAiChanged?: () => Promise<void> | void;
 }
 
-export function ApplicationDetail({ applicationId, onBack, otherApplications = [], onMerged }: ApplicationDetailProps) {
+export function ApplicationDetail({ applicationId, onBack, otherApplications = [], onMerged, aiChanges = [], onAiChanged }: ApplicationDetailProps) {
   const [data, setData] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -97,6 +105,13 @@ export function ApplicationDetail({ applicationId, onBack, otherApplications = [
     }
     setEditing(false);
     await load();
+  }
+
+  async function undone(change: AiChange) {
+    await onAiChanged?.();
+    // Undoing a created row deletes it, so there is no history left to show.
+    if (change.action === "created") onBack();
+    else await load();
   }
 
   async function reloadLatest() {
@@ -156,7 +171,11 @@ export function ApplicationDetail({ applicationId, onBack, otherApplications = [
           <h2 id="history-title">History</h2>
           <ol className="history" aria-labelledby="history-title">
             {data.events.map((event) => (
-              <HistoryEntry key={event.event_id} event={event} />
+              <HistoryEntry key={event.event_id} event={event} onUndone={undone} undoable={
+                event.origin === "ai" && event.source_message_id
+                  ? aiChanges.find((change) => change.message_id === event.source_message_id && canUndoAiChange(change, data.application))
+                  : undefined
+              } />
             ))}
           </ol>
         </>
@@ -190,16 +209,38 @@ function ApplicationFields({ application }: { application: Application }) {
   );
 }
 
-function HistoryEntry({ event }: { event: ApplicationEvent }) {
+function HistoryEntry({ event, undoable, onUndone }: { event: ApplicationEvent; undoable?: AiChange; onUndone: (change: AiChange) => Promise<void> }) {
+  const titleId = useId();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function undo() {
+    if (!undoable) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await undoAiChange(undoable.message_id);
+      await onUndone(undoable);
+    } catch (caught) {
+      setError(aiChangeError(caught, undoable));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const changes = Object.entries(event.changes)
     .filter(([, change]) => change.before !== change.after)
     .sort(([a], [b]) => FIELD_ORDER.indexOf(a) - FIELD_ORDER.indexOf(b));
   return (
-    <li>
+    <li className="history-entry">
       <p className="history-title">
-        {EVENT_LABELS[event.event_type]} by {ORIGIN_LABELS[event.origin]}{" "}
-        <time dateTime={event.occurred_at}>{formatDateTime(event.occurred_at)}</time>
+        <span id={titleId}>
+          {EVENT_LABELS[event.event_type]} by {ORIGIN_LABELS[event.origin]}{" "}
+          <time dateTime={event.occurred_at}>{formatDateTime(event.occurred_at)}</time>
+        </span>
+        {undoable && <>{" "}<button type="button" aria-describedby={titleId} disabled={busy} onClick={() => void undo()}>Undo</button></>}
       </p>
+      {error && <p role="alert" className="error">{error}</p>}
       <ul>
         {changes.map(([field, change]) => {
           const label = FIELD_LABELS[field] ?? field;
@@ -217,7 +258,7 @@ function HistoryEntry({ event }: { event: ApplicationEvent }) {
         ))}
       </ul>
       {event.thread_id ? (
-        <a className="history-source" href={`https://mail.google.com/mail/u/0/#all/${encodeURIComponent(event.thread_id)}`} target="_blank" rel="noopener noreferrer">Open source email</a>
+        <a className="history-source" href={sourceEmailUrl(event.thread_id)} target="_blank" rel="noopener noreferrer">Open source email</a>
       ) : event.source_message_id ? <p className="history-source">Linked to email</p> : null}
       {event.merged_application_id && <p className="history-source">Includes the duplicate application’s history.</p>}
     </li>

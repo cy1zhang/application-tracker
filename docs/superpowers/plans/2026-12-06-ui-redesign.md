@@ -47,13 +47,13 @@ _None yet._
 - [x] P2 App shell: slim top bar with always-visible automation status (synced N min ago / Gmail disconnected ·
       last sync · Reconnect / AI queue), real top-level navigation: Applications · Needs you (n, accent) ·
       Journey · Change log · Ignored mail · Settings (Settings no longer an inline panel pushing the grid down).
-- [ ] P3 Grid: 32px rows, sticky header, frozen Company column, columns incl. Role type / Applied / Last update
+- [x] P3 Grid (rules-origin tints follow in Task 3.5): 32px rows, sticky header, frozen Company column, columns incl. Role type / Applied / Last update
       (relative, sortable) + column chooser; 7(+2) distinct status chips; status totals bar that filters
       (multi-select); quick filters Active / New since last visit / Missing cycle; active pipeline pinned above
       the rest; active-cell selection + arrow keys; formula/provenance strip for the selected cell;
       recent-change tints + legend replacing the triangle markers; Undo moves to history. Keep inline editing
       semantics (Enter/Esc, version conflicts) and existing tests green. Mobile: no hidden Cycle; table scrolls.
-- [ ] P4 Needs you (B): question-first cards per review reason, friendly labels (no raw enums), candidate rows
+- [x] P4 Needs you (B): question-first cards per review reason, friendly labels (no raw enums), candidate rows
       for matching ("matches 3 of your 19 X rows — which one?"), compact evidence; Ignored mail with subject +
       snippet, bulk dismiss non-recruiting, per-sender "Always ignore" (owner-scoped; cross-user + stale tests).
 - [ ] P5 History inspector (C): right panel for the selected row; editable fields; timeline with origin
@@ -114,6 +114,48 @@ _None yet._
   Plan banner stays on Applications (Settings links to it in plan mode). Nav counts only on Applications and Needs you
   (Change log / Ignored mail counts return in P4). AiQueueStatus caption removed (moved into the top bar). · Always
   visible status needs live data; brief. · One extra light request per minute.
+- 2026-12-06 · P3 grid (3.1/3.2): column order follows mockup A (Company, Role, Cycle, Status, Role type, Applied,
+  Last update); Company frozen and not hideable; default sort Last update desc. Totals bar sits in the grid footer (as
+  in the mockup), counts follow all other filters (search/season/year/quick filters) but ignore the status selection;
+  replaces the Status dropdown. Pinned active pipeline (OA/Interviewing/Offer) above "Everything else" until any
+  column header is clicked (even Last update again); "Default order" restores sort + pinning. "New since last visit":
+  one visit = one page load; the previous visit's timestamp is read once per load and the load start is saved, so the
+  filter is stable all session; first visit → filter disabled. · Mockup + brief. · UX taste; local to Sheet/visits.
+- 2026-12-06 · P4 sender-ignore rules (4.2): stored on the owner's existing Users item (no new table, no SAM change;
+  wiped with the account); one version for the whole rule set; kinds `address` (exact, case-insensitive; plus-tags not
+  merged) and `domain` (also matches subdomains, never `notexample.com` for `example.com`); bare values only; cap 500.
+  Filter runs first in every mode (incl. unparseable mail) and records `filtered:sender_ignored`; a rule beats
+  application-looking mail (recover via "This was an application"). Forward-only: mail already queued for AI before
+  the rule is added is still drained. Bulk dismiss `POST /reviews/dismiss` ≤ 100 items, unparseable reviews only,
+  per-item `dismissed|not_found|version_conflict`, 200 on partial success. · Brief + least schema change. · Cap/size
+  cost on a hot item (review: consider 100); concurrent identical adds can 409 instead of 200.
+- 2026-12-06 · P2 fixes (Task 2.3): plan-apply tracking moved to `usePlanApply` in the always-mounted Sheet (survives
+  route changes; re-checks server mode on return); slim bar 53 px at 1440, two DOM-ordered grid rows below 1440
+  (wordmark+nav / status+account), 85 px at 375×812; `?gmail=` return read before Settings strips it; top bar says
+  "Gmail access expired" and "AI can't run, see Settings" from `provider_ready` (locally `.env.example` has no
+  `AI_MODEL_GEMINI`, so the seeded key can't run — real data, not a bug); Settings says "Gmail account: …".
+  · Codex review + app-use p2. · Copy only.
+- 2026-12-06 · P3 keyboard model: the grid is one Tab stop (ARIA grid, roving tabindex); arrows move the active cell in
+  rendered order; Tab/Shift+Tab move between editable cells only while editing (save + move), otherwise leave the
+  grid. Replaces the old Tab-between-cells-when-not-editing. · Brief ("no Tab hijack"). · Users used to Tab
+  navigation must use arrows.
+- 2026-12-06 · P4 triage (4.1/4.3): one question-first card per review with copy for every backend reason key (test
+  guards it); unlinked cards list candidate rows by normalized company ("Matches N of your M <company> rows") and
+  never pre-select; attach does not change fields (backend attach is identity-only) and the notice says so. Ignored
+  mail merges unreadable reviews and AI-ignored mail grouped by sender. Bulk dismiss covers ONLY unreadable,
+  unlinked mail from senders the owner chose to always ignore (no inference from other mail's classification;
+  confirmation lists senders + counts; irreversible). "Always ignore" offers address or domain, address-only for
+  webmail and a built-in list of generic recruiting-platform domains. · Ambiguous → user decides; no silent loss. ·
+  Bulk button rarely shows until the owner adds rules; platform list needs upkeep.
+- 2026-12-06 · P3 tints (3.4): triangle markers replaced by a tint on cells whose latest AI change (by email
+  received time — no applied time exists) is within 7 days, not undone, and still the cell's value; user edits never
+  tinted; legend + aria-describedby; Undo moved next to the AI entry in the row history (shown only when the server
+  checks would pass; same API call and copy); strip gains "View history". Rules-origin tints need backend data →
+  Task 3.5. · Brief. · Mail queued >7 days before processing never tints.
+- 2026-12-06 · P3 and P4 commits: P3 (grid) and P4 (triage) frontend work ran interleaved and share `Sheet.tsx` and
+  `styles.css`, so they land as one frontend commit plus one P4 backend commit (the brief allows two per phase when
+  backend and frontend separate); P2 fixes (Task 2.3) ride in the frontend commit. Task 3.5 (rules-origin tints) lands
+  with P6. · Splitting shared files by hunk risks a broken intermediate commit. · Coarser history.
 - 2026-12-06 · Per-phase commits: implementers do NOT commit; the orchestrator snapshots the working tree as
   unreferenced commit objects (`refs/sdd/snap`, never pushed) to produce per-task review diffs, and makes one commit
   per verified phase. · Owner commit rule + per-task review still needs diffs. · None on the branch history.
@@ -286,6 +328,25 @@ Source: `A-Sheet-Grid.dc.html` (top bar), `B-Command-Overview.dc.html` (status i
 - Keyboard: nav is a list of links with `aria-current="page"`.
 - Update existing tests to the new structure; add routing tests.
 
+### Task 2.3 — Shell fixes from Codex review and app-use p2 (added by orchestrator)
+
+Sources: Codex branch review (P0–P2) and `.superpowers/sdd/2026-12-06-ui-redesign/app-use-p2-report.md`.
+- PlanBanner completion tracking must survive route changes: today `Sheet.tsx` unmounts `PlanBanner` off the
+  Applications route, cancelling its 5 s settings poll and `applying` state; returning shows stale plan mode though the
+  backend switched to `on`. Keep the tracking in shared state (or always mounted) and re-check the server mode on
+  return. Test: apply → navigate away → poll result → return shows `on`.
+- Slim top bar per mockup A: one row on desktop (status inline, not its own row; target ≤ 56 px tall at 1440). At
+  ≤ 560 px the header must not take more than ~15% of a 375×812 viewport: nav on one horizontally scrollable row (or
+  a compact menu), status condensed to one line with the action kept reachable. No document horizontal scroll.
+- `/?gmail=connected` must open Settings with its message (check `AuthGate.tsx` stripping/redirect ordering; test).
+- Status consistency: the top bar's Gmail and AI-queue wording must agree with Settings for the same data (e.g.
+  Settings "Connected … access expired" vs top bar "Gmail disconnected"; top bar "add a working AI provider key" while
+  Settings shows a key and "AI is on"). Find the source of each disagreement (frontend logic vs seeded data), fix the
+  frontend wording/logic to one truthful story, and record the cause. Never claim a state the data doesn't show.
+- AI-queue hint links to `#/settings` (real link).
+- Nav count badges present right after reload on every route (app-use saw them missing ~1.8 s after reload; if it is
+  only loading latency, show nothing rather than a wrong count, and record it).
+
 ### Task 3.1 — Grid layout: density, sticky header, frozen company, columns, chooser
 
 Source: `A-Sheet-Grid.dc.html`.
@@ -318,6 +379,16 @@ Source: `A-Sheet-Grid.dc.html`.
   visit — record the rule), plus a legend ("Changed by automation recently"). No marker on old changes.
 - Undo leaves the cell editor; it lives in the row history (P5 inspector; until then in the existing history
   drawer). Keep the undo API calls and their failure copy.
+
+### Task 3.5 — Rules-origin recent-change tints (added by orchestrator)
+
+- Task 3.4 tints only AI changes because no bulk source of rules-originated field changes exists
+  (`list_ai_changes` keeps only `is_ai_change` items; application items carry no per-field origin). Add a read-only,
+  owner-scoped endpoint returning recent automation field changes (origin `rules` or `ai`, last N days, per
+  application+field: latest change time, origin, after value, source message id), built from the owner's audit events
+  (sibling of the existing owner-events query), bounded; cross-user + window tests.
+- Frontend: tint uses it for rules and AI alike with the same rule as 3.4 (latest automation change, not undone, still
+  the cell's value, within 7 days); legend "Changed by automation in the last 7 days"; strip unchanged.
 
 ### Task 4.1 — Needs you: question-first triage cards
 
