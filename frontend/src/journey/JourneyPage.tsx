@@ -268,6 +268,19 @@ function Chart({ journey, layout, scope, filters, applications, selection, onSel
   const days = journey.no_response_days;
   const nodes = new Map<string, PlacedNode>(layout.nodes.map((node) => [node.id, node]));
   const { summary, title, description } = chartText(journey, scope);
+  // The scroll hint shows wherever the chart is wider than its box (the drawing keeps 11px labels, so this happens
+  // well above phone widths); the stylesheet also shows it on narrow screens where this can't be measured.
+  const scroller = useRef<HTMLDivElement>(null);
+  const [overflowing, setOverflowing] = useState(false);
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const check = () => setOverflowing(box.scrollWidth > box.clientWidth + 1);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [layout]);
   return (
     <>
       <p className="journey-summary">{summary} Select a stage or band to list its applications.</p>
@@ -282,8 +295,8 @@ function Chart({ journey, layout, scope, filters, applications, selection, onSel
       >
         Skip to table
       </button>
-      <p className="journey-scroll-hint" aria-hidden="true">Scroll sideways to see the whole chart</p>
-      <div className="journey-sankey-scroll">
+      <p className="journey-scroll-hint" aria-hidden="true" data-overflowing={overflowing ? "" : undefined}>Scroll sideways to see the whole chart</p>
+      <div className="journey-sankey-scroll" ref={scroller}>
         <JourneySankey
           layout={layout} title={title} description={description} selection={selection} onSelect={onSelect}
         />

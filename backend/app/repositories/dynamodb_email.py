@@ -1,5 +1,6 @@
 from dataclasses import dataclass, replace
 from datetime import datetime
+from decimal import Decimal
 from enum import Enum
 from typing import Any, Literal
 
@@ -25,7 +26,7 @@ from app.repositories.dynamodb_reviews import (
 from app.repositories.dynamodb_sync import StaleSyncRun
 from app.services.ai_extraction import ValidatedExtraction
 from app.services.auto_apply import AutoDecision, MessageRef
-from app.services.email_rules import RuleDecision
+from app.services.email_rules import RuleDecision, invited_round
 from app.services.gmail_message import ParsedGmailMessage
 from app.services.plan_report import PlannedItem
 
@@ -116,26 +117,70 @@ def is_queued(item: dict[str, Any]) -> bool:
 
 
 def extraction_from_plan(plan: dict[str, Any]) -> ValidatedExtraction:
-    """Rebuild the validated extraction stored in an item's ai_plan map."""
+    """Rebuild the validated extraction stored in an item's ai_plan map.
+
+    The stored map is checked again, since it is data at rest: a value that is
+    not exactly what save_plan writes (another spelling of a status, a round
+    outside 1-99 or without the quote that invites to it, a fractional year)
+    yields an extraction marked ``invalid_plan``, which decide sends to review.
+    One bad plan therefore never stops the plans behind it."""
+    try:
+        return _extraction_from_plan(plan)
+    except (ValueError, TypeError):
+        return ValidatedExtraction(
+            company=None, role=None, employment_type=None, season=None, year=None,
+            status=None, requisition_id=None, evidence={}, status_in_subject_only=False,
+            invalid_plan=True,
+        )
+
+
+def _extraction_from_plan(plan: dict[str, Any]) -> ValidatedExtraction:
     def enum(kind, key):
         return kind(plan[key]) if plan.get(key) is not None else None
 
+    def text(key):
+        value = plan.get(key)
+        if value is not None and not isinstance(value, str):
+            raise TypeError(key)
+        return value
+
+    def whole(key):
+        value = plan.get(key)
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, int | Decimal) or (
+            value != int(value)
+        ):
+            raise ValueError(key)
+        return int(value)
+
+    evidence = dict(plan.get("evidence", {}))
+    if not all(isinstance(quote, str) for quote in evidence.values()):
+        raise TypeError("evidence")
+    interview_round = whole("interview_round")
+    if interview_round is not None and not (
+        1 <= interview_round <= 99
+        and invited_round(evidence.get("interview_round", "")) == interview_round
+    ):
+        raise ValueError("interview_round")
     return ValidatedExtraction(
-        company=plan.get("company"),
-        role=plan.get("role"),
+        company=text("company"),
+        role=text("role"),
         employment_type=enum(RoleType, "employment_type"),
         season=enum(Season, "season"),
-        year=int(plan["year"]) if plan.get("year") is not None else None,
+        year=whole("year"),
         status=enum(ApplicationStatus, "status"),
-        requisition_id=plan.get("requisition_id"),
-        evidence=dict(plan.get("evidence", {})),
+        requisition_id=text("requisition_id"),
+        evidence=evidence,
         status_in_subject_only=bool(plan.get("status_in_subject_only", False)),
         kind=enum(ApplicationKind, "kind"),
-        interview_round=(
-            int(plan["interview_round"])
-            if plan.get("interview_round") is not None else None
-        ),
+        interview_round=interview_round,
     )
+
+
+def _round_in_domain(value: object) -> bool:
+    """An absent round, or a whole number 1-99 (the InterviewRound domain)."""
+    return value is None or (type(value) is int and 1 <= value <= 99)
 
 
 class _AiSettingsStale(Exception):
@@ -682,6 +727,7 @@ class DynamoEmailRepository:
             or decision.fields.get("status") is None
             or extraction.kind != ApplicationKind.APPLICATION_UPDATE
             or not automation_may_set_status(decision.fields["status"])
+            or not _round_in_domain(decision.fields.get("interview_round"))
             or not automation_may_set_round(
                 decision.fields.get("interview_round"), None, decision.fields["status"]
             )
@@ -725,6 +771,13 @@ class DynamoEmailRepository:
             return demote("missing_application")
         if application["version"] != application_version:
             return demote("ai_proposal")
+        # Automation never clears a field (an explicit null status would move a
+        # row off an offer outcome; a null round would erase a known round) and
+        # never writes a round outside 1-99. A decision like that is tampered.
+        if None in decision.fields.values() or not _round_in_domain(
+            decision.fields.get("interview_round")
+        ):
+            return review("review_required", "needs_look", rule_reason="ai_invalid_output")
         current_status = application.get("status")
         if not automation_may_set_status(decision.fields.get("status"), current_status):
             return review("review_required", "needs_look", rule_reason="status_regression")

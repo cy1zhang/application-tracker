@@ -3324,6 +3324,37 @@
   "note": "Hypothetical round."
  },
  {
+  "id": "R-round_ambiguous-04",
+  "category": "round_ambiguous",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Saltmarsh Energy",
+    "role": "Grid Analytics Intern",
+    "status": "interviewing",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t1"
+    ],
+    "requisitions": [],
+    "corrections": []
+   }
+  ],
+  "message": {
+   "subject": "Next steps",
+   "sender": "Saltmarsh Energy Recruiting <recruiting@saltmarsh.example.test>",
+   "body": "Hi Sam,\n\nSaltmarsh Energy invites you to a second round interview or a third round interview for Grid Analytics Intern.\n\nBest,\nRecruiting Team",
+   "thread_id": "t1",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "review_required",
+   "application": "a1"
+  },
+  "note": "Alternative rounds: only the first is inside the matched invitation, so the whole sentence is read and no round is set."
+ },
+ {
   "id": "R-offer_outcome-01",
   "category": "offer_outcome",
   "applications": [

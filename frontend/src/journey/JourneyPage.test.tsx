@@ -4,7 +4,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiError, getJourney } from "../api/client";
 import { makeApplication } from "../test/fixtures";
 import { JourneyPage } from "./JourneyPage";
-import { exampleJourney } from "../test/journeyFixtures";
+import { layoutJourney, minRenderedWidth } from "./layout";
+import { exampleJourney, fullLadderJourney } from "../test/journeyFixtures";
 
 vi.mock("../api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api/client")>();
@@ -266,6 +267,35 @@ test("a scroll cue under the chart tells narrow screens it moves sideways", asyn
   const hint = screen.getByText("Scroll sideways to see the whole chart");
   expect(hint).toHaveAttribute("aria-hidden", "true");
   expect(hint.compareDocumentPosition(screen.getByRole("group", { name: /Journey of/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("the chart renders at least as wide as keeps its labels at 11px, scrolling inside its box (Task 7.3)", async () => {
+  vi.mocked(getJourney).mockResolvedValue(fullLadderJourney());
+  const chart = await renderPage();
+  const width = minRenderedWidth(layoutJourney(fullLadderJourney()));
+  expect(width).toBeGreaterThan(1700);
+  expect(chart.style.minWidth).toBe(`${width}px`);
+  expect(chart.parentElement).toHaveClass("journey-sankey-scroll");
+  expect(screen.getByText("Scroll sideways to see the whole chart")).toBeInTheDocument();
+});
+
+test("the scroll cue is marked whenever the chart is measured wider than its box, at any screen width", async () => {
+  const observed: Array<() => void> = [];
+  vi.stubGlobal("ResizeObserver", class { constructor(callback: () => void) { observed.push(callback); } observe() {} disconnect() {} });
+  const scrollWidth = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(1700);
+  const clientWidth = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(932);
+  try {
+    await renderPage();
+    const hint = screen.getByText("Scroll sideways to see the whole chart");
+    await waitFor(() => expect(hint).toHaveAttribute("data-overflowing"));
+    clientWidth.mockReturnValue(1800);
+    act(() => observed.forEach((callback) => callback()));
+    await waitFor(() => expect(hint).not.toHaveAttribute("data-overflowing"));
+  } finally {
+    scrollWidth.mockRestore();
+    clientWidth.mockRestore();
+    vi.unstubAllGlobals();
+  }
 });
 
 test("the not-shown buttons stay the same elements when applications reload, so focus and Tab order hold", async () => {

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
-import { crowdedJourney, exampleJourney, lopsidedJourney } from "../test/journeyFixtures";
-import { SANKEY, layoutJourney } from "./layout";
+import { crowdedJourney, exampleJourney, fullLadderJourney, lopsidedJourney } from "../test/journeyFixtures";
+import { SANKEY, layoutJourney, minRenderedWidth } from "./layout";
 import { displayLabel, linkKey, selectionIds, toneOf } from "./model";
 
 function byId<T extends { id: string }>(items: T[], id: string): T {
@@ -264,4 +264,38 @@ test("round stages sit between Interviewing and Offer; the owner's offer outcome
   expect(tones["interviewing>round_2"]).toBe("forward");
   expect(tones["offer>offer.accepted"]).toBe("offer");
   expect(tones["offer>offer.declined"]).toBe("offer");
+});
+
+// Task 7.3 (Codex layout P2, app-use p7): labels rendered at about 5px (390) and 6-7px (1440) once round stages and
+// offer outcomes widened the layout to ~2,000 units. Rendered size = labelFont × rendered width / layout width.
+test.each([
+  ["example", exampleJourney], ["lopsided", lopsidedJourney], ["crowded", crowdedJourney], ["full ladder", fullLadderJourney],
+])("the %s drawing never renders so narrow that labels drop below 11px or thin bands vanish", (_, journey) => {
+  const layout = layoutJourney(journey());
+  const scale = minRenderedWidth(layout) / layout.width;
+  expect(SANKEY.labelFont * scale).toBeGreaterThanOrEqual(11);
+  expect(SANKEY.minBand * scale).toBeGreaterThanOrEqual(2.5);
+});
+
+test("with every round stage and offer outcome the layout is about 2,000 units, so its box scrolls instead", () => {
+  const layout = layoutJourney(fullLadderJourney());
+  expect(layout.width).toBeGreaterThan(1800);
+  // Wider than the ~932px chart box measured at a 1440px desktop (and every phone): it scrolls sideways.
+  expect(minRenderedWidth(layout)).toBeGreaterThan(1440);
+});
+
+test("a journey without many columns fits the ~932px chart box of a 1440px desktop without scrolling", () => {
+  expect(minRenderedWidth(layoutJourney(exampleJourney()))).toBeLessThanOrEqual(932);
+  expect(minRenderedWidth({ width: SANKEY.width })).toBeLessThanOrEqual(932);
+});
+
+test("an offer without an outcome yet leaves Offer as an Offer open band, so Offer's outflows add up (Task 7.3)", () => {
+  const layout = layoutJourney(fullLadderJourney());
+  const offer = byId(layout.nodes, "offer");
+  const open = byId(layout.nodes, "offer.waiting");
+  expect(open.displayLabel).toBe("Offer open");
+  expect(open.column).toBe(offer.column + 1);
+  const outflow = layout.links.filter((link) => link.source === "offer");
+  expect(outflow.reduce((total, link) => total + link.value, 0)).toBe(offer.value);
+  expect(outflow.find((link) => link.target === "offer.waiting")!.tone).toBe("waiting");
 });

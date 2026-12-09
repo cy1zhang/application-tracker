@@ -3193,5 +3193,197 @@
    }
   },
   "note": "A round of applications is not an interview round: the status applies, the round stays unknown."
+ },
+ {
+  "id": "A-ai_round-04",
+  "category": "ai_round",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "status": "interviewing",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t-old"
+    ],
+    "requisitions": [],
+    "corrections": []
+   }
+  ],
+  "message": {
+   "subject": "Update",
+   "sender": "Pinecrest Games Recruiting <recruiting@pinecrest.example.test>",
+   "body": "Hi Sam,\n\nWe would like to schedule your second round interview for Gameplay Engineering Intern at Pinecrest Games if you pass the assessment.\n\nBest,\nRecruiting Team",
+   "thread_id": "t-new",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "review_required",
+   "application": "a1"
+  },
+  "note": "The AI quotes only the invitation before the condition; the whole sentence is read, so no round is set and nothing changes automatically.",
+  "ai_outputs": {
+   "openai": {
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 2,
+    "evidence": {
+     "company": "Pinecrest Games",
+     "role": "Gameplay Engineering Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "schedule your second round interview",
+     "requisition_id": null,
+     "interview_round": "schedule your second round interview"
+    },
+    "kind": "application_update"
+   },
+   "anthropic": {
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 2,
+    "evidence": {
+     "company": "Pinecrest Games",
+     "role": "Gameplay Engineering Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "schedule your second round interview",
+     "requisition_id": null,
+     "interview_round": "schedule your second round interview"
+    },
+    "kind": "application_update"
+   },
+   "gemini": {
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 2,
+    "evidence": {
+     "company": "Pinecrest Games",
+     "role": "Gameplay Engineering Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "schedule your second round interview",
+     "requisition_id": null,
+     "interview_round": "schedule your second round interview"
+    },
+    "kind": "application_update"
+   }
+  }
+ },
+ {
+  "id": "A-ai_round-05",
+  "category": "ai_round",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "status": "applied",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t-old"
+    ],
+    "requisitions": [],
+    "corrections": []
+   }
+  ],
+  "message": {
+   "subject": "Update",
+   "sender": "Pinecrest Games Recruiting <recruiting@pinecrest.example.test>",
+   "body": "Hi Sam,\n\nWe would like to schedule your second round interview for Gameplay Engineering Intern at Pinecrest Games if you pass the assessment.\n\nBest,\nRecruiting Team",
+   "thread_id": "t-new",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "review_required",
+   "application": "a1"
+  },
+  "note": "Applied-row variant: a condition after the quoted invitation means no interview was offered yet, so neither the status nor the round changes automatically.",
+  "ai_outputs": {
+   "openai": {
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 2,
+    "evidence": {
+     "company": "Pinecrest Games",
+     "role": "Gameplay Engineering Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "schedule your second round interview",
+     "requisition_id": null,
+     "interview_round": "schedule your second round interview"
+    },
+    "kind": "application_update"
+   },
+   "anthropic": {
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 2,
+    "evidence": {
+     "company": "Pinecrest Games",
+     "role": "Gameplay Engineering Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "schedule your second round interview",
+     "requisition_id": null,
+     "interview_round": "schedule your second round interview"
+    },
+    "kind": "application_update"
+   },
+   "gemini": {
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 2,
+    "evidence": {
+     "company": "Pinecrest Games",
+     "role": "Gameplay Engineering Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "schedule your second round interview",
+     "requisition_id": null,
+     "interview_round": "schedule your second round interview"
+    },
+    "kind": "application_update"
+   }
+  }
  }
 ]

@@ -229,6 +229,18 @@ _None yet._
   → review, no number inferred. Grid gains a Round column; Active excludes outcomes. Journey adds "2nd round",
   "3rd round+" (a known round implies the rounds below it) and the two outcomes after Offer; a null round stays at
   Interviewing. · PRD + invariants. · Live round recall is lower (errs to null).
+- 2026-12-08 · P7 Codex triage: static review (3 P2s: rules round from alternative/past invitations, AI round
+  ignoring trailing conditions, Journey labels ~4.5 px at min width) and formal tests (5 strict xfails: tampered
+  stored plans can clear an outcome or round, write out-of-range rounds, raise a round without evidence, or crash the
+  queue on an outcome spelling variant) all accepted → Task 7.3, landing in a P7 follow-up commit. · Automation
+  safety. · One more commit for P7.
+- 2026-12-08 · Task 7.3 rulings: one sentence helper (`invited_round`) for rules, AI and stored plans; a sentence
+  that offers alternative rounds, sets a condition or reports a past invitation ("we invited you", "last week") gives
+  no round, and for Interviewing a condition anywhere in an invitation sentence drops the AI status too (rules send
+  it to review; the local-AI plan path records it as ignored, visible under Ignored mail). Stored plans fail closed
+  (bad spelling, out-of-range or evidence-less round → review, plan marked executed). Journey min width follows the
+  layout (labels ≥ 11 px, scrolls in its box, hint when overflowing); Offer gains an "Offer open" leaf. · Ambiguous →
+  review. · Some genuine invitations lose their round (recall).
 - 2026-12-06 · Per-phase commits: implementers do NOT commit; the orchestrator snapshots the working tree as
   unreferenced commit objects (`refs/sdd/snap`, never pushed) to produce per-task review diffs, and makes one commit
   per verified phase. · Owner commit rule + per-task review still needs diffs. · None on the branch history.
@@ -296,8 +308,17 @@ _None yet._
   after one fix round: AI round from a non-invitation quote). Ten deliberate guard breakages each caught by a test;
   new evaluation cases (rounds, ambiguous wording, offer accept/decline confirmations) — every gate passes, AI
   precision 100%. Tree checks: backend ruff clean, pytest 1995 passed, `evaluation.run --check` 0; frontend
-  lint/typecheck/build clean, vitest 710/710, `npm audit` 0; `scripts/test_deploy.py` OK. Codex static/dynamic/formal
-  and app-use p7: see below. NOT verified: live providers, real inbox.
+  lint/typecheck/build clean, vitest 710/710, `npm audit` 0; `scripts/test_deploy.py` OK (commit f3b59a3).
+  Codex static review of f3b59a3: 3 P2s (accepted → Task 7.3). Codex dynamic/formal (outcomes unreachable from
+  rules/AI over 369 AI × 180 rules × 162 reconcile × 243 persistence × 162 stored-plan cases; rounds only increase,
+  810 + 270 + 540 + 324 cases; Journey conservation/unknown rounds over 6,665 histories, seeds 17/613/20261208;
+  per-owner isolation and stale 409; 25 UI interaction tests): 5 bugs as strict xfails (tampered stored plans) →
+  Task 7.3, now passing with markers removed and assertions unchanged. App-use p7: p56 major fixed, no regressions;
+  major = Journey labels ~5 px (same as Codex P2) → 7.3, plus 3 minors → 7.3. Task 7.3 review: one fix round
+  (conditional invitation still moved Applied → Interviewing). After 7.3: backend ruff clean, pytest 2210 passed,
+  `evaluation.run --check` 0; frontend lint/typecheck/build clean, vitest 747/747, `npm audit` 0;
+  `scripts/test_deploy.py` OK. The 7.3 follow-up is covered by the P8 whole-branch Codex review and final app-use
+  pass rather than a separate P7 re-run. NOT verified: live providers, real inbox, `sam validate` (not installed).
 
 ## Global constraints (every task)
 
@@ -551,6 +572,22 @@ Source: `C-Inspector-Table.dc.html` (panel only; ignore its grouped table).
   `GET /api/applications/<id>` 404s.
 - Grid: an edited row keeps its place until the next reload/blur (no jump to the top of the pinned list); empty
   filter state offers "Clear filters".
+
+### Task 7.3 — P7 hardening from Codex static, dynamic and formal checks (added by orchestrator)
+
+- Rules round: an invitation naming alternative rounds ("a second round interview or a third round interview") or
+  reported in the past ("Last week, we invited you …") must not set a round — review instead.
+- AI round: conditions or conflicting round wording after the quote ("… if you pass the assessment") must not be
+  dropped by quoting a prefix — check the rest of the sentence; ambiguous → no round / review.
+- Stored-plan execution (tampered plans): a `null` status must not move a row off an outcome; outcome spellings in
+  other case/whitespace go to review without starving the queue; `interview_round: null` must not clear a round;
+  rounds outside 1–99 or without evidence go to review. The Codex strict-xfail tests documenting these become normal
+  tests.
+- Journey readability: with round stages and outcomes the layout is ~2,000 units wide; render the SVG at a width tied
+  to the layout (scrolling wrapper) so labels stay ≥ 11 px and thin bands visible (app-use p7 measured ~5 px at
+  390 and 6–7 px at 1440).
+- From app-use p7: rows still at Offer get a band like other stages' remaining rows; the Round cell's validation
+  message is legible in the narrow column; the Round column shows unknown without truncation.
 
 ### Task 6.1 — Backend: journey aggregation endpoint
 

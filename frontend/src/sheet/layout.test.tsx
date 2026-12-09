@@ -131,3 +131,48 @@ test("recently changed cells get the teal automation tint with a corner dot; the
   expect(cycle).toHaveAttribute("data-recent-change");
   expect(getComputedStyle(cycle).background).toContain("repeating-linear-gradient");
 });
+
+// Task 7.3 (app-use p7): "Unknown" was cut to "Unkno..." in the 76px Round column, and a round error wrapped over
+// three lines inside it and was clipped at the row edge.
+test("the Round column fits Unknown in muted italics", () => {
+  applyStyles(1440);
+  render(<SheetGrid applications={[makeApplication({ status: "interviewing", interview_round: null })]} sortKey="company" direction="asc" onSort={vi.fn()} onSelect={vi.fn()} onReload={vi.fn()} />);
+  const cell = screen.getByRole("button", { name: /^Edit Interview round: Unknown/ }).closest("td")!;
+  expect(cell).toHaveAttribute("data-unknown");
+  // "Unknown" in italic 13px Inter measured 60px in Chromium; the cell has 10px padding each side.
+  expect(parseFloat(getComputedStyle(cell).width) - 20).toBeGreaterThanOrEqual(60);
+});
+
+test("a Round error opens below the cell instead of wrapping inside the narrow column", async () => {
+  applyStyles(1440);
+  render(<SheetGrid applications={[makeApplication({ status: "applied", interview_round: null })]} sortKey="company" direction="asc" onSort={vi.fn()} onSelect={vi.fn()} onReload={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: /^Edit Interview round:/ }));
+  const input = screen.getByRole("spinbutton", { name: "Interview round" });
+  fireEvent.change(input, { target: { value: "2" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  const error = await screen.findByRole("alert");
+  expect(error).toHaveTextContent("Set the status to Interviewing or later before adding a round.");
+  const style = getComputedStyle(error);
+  expect(style.position).toBe("absolute");
+  expect(style.width).toBe("max-content");
+  expect(style.maxWidth).toBe("260px");
+  expect(style.whiteSpace).toBe("normal");
+  // Below the sticky header (3) and frozen columns (2); the cell itself is the containing block (no :has needed).
+  expect(style.zIndex).toBe("1");
+  expect(error.closest("td")).toHaveClass("sheet-col-interview_round");
+  expect(getComputedStyle(error.closest("td")!).position).toBe("relative");
+  expect(input).toHaveAttribute("aria-describedby", error.id);
+  expect(input).toHaveAccessibleDescription("Set the status to Interviewing or later before adding a round.");
+});
+
+test("errors in wide columns stay inline", async () => {
+  applyStyles(1440);
+  render(<SheetGrid applications={[makeApplication()]} sortKey="company" direction="asc" onSort={vi.fn()} onSelect={vi.fn()} onReload={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: /^Edit Cycle:/ }));
+  const year = screen.getByRole("spinbutton", { name: "Year" });
+  fireEvent.change(year, { target: { value: "2027.5" } });
+  fireEvent.keyDown(year, { key: "Enter" });
+  const error = await screen.findByRole("alert");
+  expect(error).not.toHaveClass("sheet-cell-error--popover");
+  expect(getComputedStyle(error).position).not.toBe("absolute");
+});

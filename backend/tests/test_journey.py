@@ -138,16 +138,20 @@ def flows(journey) -> dict[tuple[str, str], int]:
     return {(link.source, link.target): link.value for link in journey.links}
 
 
-def test_linear_progression_to_offer_stays_at_offer() -> None:
+def test_linear_progression_to_offer_ends_at_offer_open() -> None:
+    # Task 7.3: an offer without an outcome is a band to "Offer open", like every
+    # other stage's rows that are still there, so Offer's outflows add up.
     journey = run([row("a", [S.APPLIED, S.OA_RECEIVED, S.INTERVIEWING, S.OFFER])])
 
     assert flows(journey) == {
         ("applied", "oa_received"): 1,
         ("oa_received", "interviewing"): 1,
         ("interviewing", "offer"): 1,
+        ("offer", "offer.waiting"): 1,
     }
-    offer = next(node for node in journey.nodes if node.id == "offer")
-    assert offer.remaining == 1
+    nodes = {node.id: node for node in journey.nodes}
+    assert (nodes["offer"].remaining, nodes["offer.waiting"].remaining) == (0, 1)
+    assert nodes["offer.waiting"].label == "Offer open"
     assert_conserved(journey, 1)
 
 
@@ -161,20 +165,21 @@ def test_manual_offer_outcomes_end_after_offer() -> None:
     assert paths(journey) == {
         "accepted": ["applied", "interviewing", "offer", "offer.accepted"],
         "declined": ["applied", "interviewing", "offer", "offer.declined"],
-        "pending": ["applied", "offer"],
+        "pending": ["applied", "offer", "offer.waiting"],
     }
     nodes = {node.id: node for node in journey.nodes}
     assert (nodes["offer.accepted"].label, nodes["offer.declined"].label) == (
         "Accepted offer", "Declined offer",
     )
-    assert (nodes["offer"].value, nodes["offer"].remaining) == (3, 1)
+    assert (nodes["offer"].value, nodes["offer"].remaining) == (3, 0)
+    assert nodes["offer.waiting"].remaining == 1
     assert_conserved(journey, 3)
 
 
 def test_an_outcome_reopened_by_the_owner_follows_the_current_status() -> None:
     journey = run([row("a", [S.OFFER, S.OFFER_ACCEPTED], current=S.OFFER)])
 
-    assert paths(journey) == {"a": ["applied", "offer"]}
+    assert paths(journey) == {"a": ["applied", "offer", "offer.waiting"]}
 
 
 def test_known_rounds_climb_interview_round_stages() -> None:
@@ -476,7 +481,7 @@ def test_labels_are_unique_for_sankeymatic_export() -> None:
     journey = run(every_end)
 
     labels = [node.label for node in journey.nodes]
-    assert len(labels) == len(set(labels)) == 26
+    assert len(labels) == len(set(labels)) == 27
     assert_conserved(journey, len(every_end))
 
 
@@ -573,7 +578,7 @@ def test_exhaustive_paths_are_valid_and_never_invent_stages() -> None:
         if current in (S.REJECTED, S.WITHDRAWN):
             assert end == f"{stages[-1]}.{current.value}"
         elif current == S.OFFER:
-            assert end == "offer"
+            assert end == "offer.waiting"
         elif current == S.OFFER_ACCEPTED:
             assert end == "offer.accepted"
         elif current == S.OFFER_DECLINED:

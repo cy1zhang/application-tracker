@@ -1,6 +1,6 @@
 import { useId, type KeyboardEvent } from "react";
 
-import { SANKEY, type PlacedLink, type PlacedNode, type SankeyLayout } from "./layout";
+import { SANKEY, minRenderedWidth, type PlacedLink, type PlacedNode, type SankeyLayout } from "./layout";
 import { ROOT_ID, type Selection } from "./model";
 
 type Props = {
@@ -44,6 +44,7 @@ export function JourneySankey({ layout, title, description, selection, onSelect 
   return (
     <svg
       className="journey-sankey" viewBox={`0 0 ${layout.width} ${layout.height}`} role="group"
+      style={{ minWidth: `${minRenderedWidth(layout)}px` }}
       aria-labelledby={titleId} aria-describedby={descId} data-selection={selection ? "" : undefined}
     >
       <title id={titleId}>{title}</title>

@@ -3,7 +3,9 @@ import { OUTCOME_ORDER, ROOT_ID, displayLabel, linkKey, toneOf, type Tone } from
 
 /** Geometry in viewBox units. The drawing scales to its container; the height grows with the data. */
 export const SANKEY = {
-  width: 1120,
+  /** Least drawing width. 1056 units render at 930px with 11px labels, inside the ~932px chart box measured at a
+   * 1440px desktop, so a journey without many columns fits there without scrolling. */
+  width: 1056,
   /** Room left of the root node for its label and count. */
   left: 150,
   /** Least room right of the last column for its labels (more when they are longer). */
@@ -21,6 +23,10 @@ export const SANKEY = {
   maxPerApplication: 24,
   /** Height the whole flow (flow_total) is scaled to, before minimum widths and label slots. */
   flowHeight: 420,
+  /** Label font size in viewBox units (styles.css `.journey-node text`). */
+  labelFont: 12.5,
+  /** Smallest label size the drawing may render at, in CSS px; see minRenderedWidth. */
+  minLabelPx: 11,
   /** Width allowed per label character (12.5px sans, semibold name). Measured in Chromium with the fallback sans font: 7.3 to 8.0 per character, so this is the widest seen. */
   charWidth: 8,
   /** Gap between a label's name and its count, and between a node and its label. */
@@ -32,6 +38,16 @@ export const SANKEY = {
   /** Room a band keeps to bend between the end of one column's labels and the next column. */
   bend: 72,
 } as const;
+
+/**
+ * The narrowest the drawing may render, in CSS px: below this its labels would be smaller than SANKEY.minLabelPx
+ * (rendered size = labelFont × rendered width / layout width). The SVG fills its box when the box is wider and
+ * scrolls sideways inside it otherwise, so a wide layout (round stages and offer outcomes, ~2,000 units) keeps
+ * readable labels and visible thin bands instead of shrinking into the box.
+ */
+export function minRenderedWidth(layout: { width: number }): number {
+  return Math.ceil((layout.width * SANKEY.minLabelPx) / SANKEY.labelFont);
+}
 
 /** Where a node's label is drawn, in viewBox units (estimated from text length, see SANKEY.charWidth). */
 export type LabelBox = { x: number; y: number; width: number; height: number };

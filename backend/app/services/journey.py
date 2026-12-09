@@ -3,8 +3,9 @@
 Every application in the flow starts at the root ``applied`` node (the population
 of applications in scope), climbs the stage ladder through the stages its history
 actually recorded, and ends at exactly one node: an exit (rejected/withdrawn) from
-the highest stage it reached, a waiting/no-response outcome, the owner's offer
-outcome (accepted/declined), or a stage with no waiting outcome (``offer``).
+the highest stage it reached, a waiting/no-response outcome (every stage has a
+waiting leaf; Offer's is "Offer open"), or the owner's offer outcome
+(accepted/declined).
 Stages are never inferred: a row first recorded at ``interviewing`` flows
 root -> interviewing without an OA stage.
 
@@ -57,8 +58,8 @@ from app.repositories.applications import ApplicationRepository
 class Stage:
     id: str
     label: str
-    # Outcome nodes leaving this stage. A stage without "waiting" keeps the
-    # applications that are still at it as the node's own `remaining`.
+    # Outcome nodes leaving this stage. Rows still at the stage end at its
+    # "waiting" leaf (every stage has one), so each stage's outflows add up.
     outcomes: dict[Outcome, str] = field(default_factory=dict)
 
 
@@ -95,6 +96,9 @@ STAGES: tuple[Stage, ...] = (
         "declined": "Declined offer",
         "rejected": "Rejected after offer",
         "withdrawn": "Withdrew after offer",
+        # An offer with no recorded outcome yet, drawn as a band like every
+        # other stage's rows that are still there.
+        "waiting": "Offer open",
     }),
 )
 ROOT = STAGES[0].id

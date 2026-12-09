@@ -60,11 +60,63 @@ ROUND_INVITATION = re.compile(
     rf"|round {_NUMBER} (?:of )?interviews?)\b",
     re.IGNORECASE,
 )
-# Wording that places a named round in the past.
+# Wording that places a named round in the past, including the bare past tense
+# "we invited you to a second round interview" (a report, not an invitation).
 PAST_ROUND = re.compile(
-    r"\b(?:completed?|after|following|last|previous|thanks? (?:you )?for)\b",
+    r"\b(?:completed?|after|following|last|previous(?:ly)?|thanks? (?:you )?for"
+    r"|ago|earlier|yesterday|already|had|invited you)\b",
     re.IGNORECASE,
 )
+# Another round offered beside the invited one: "a second or third round",
+# "a second round interview or a third round interview", "second-round or
+# final-round", "round 2 or round 3", "second/third round". Only round-shaped
+# words count: an ordinal or "round"/"final"/"next"..., never a bare number, so
+# "on 1/15 at 2pm", "with 2 or 3 members" or "between 1 and 3 pm" are not
+# alternatives.
+_ROUND_ALTERNATIVE = re.compile(
+    r"(?:\b(?:or|and|nor|either|versus|vs)\b|[/&–])\s*\(?\s*(?:an? |the )?"
+    rf"(?:{_ORDINAL}|round|final|next|later|another|further|additional"
+    r"|subsequent)\b",
+    re.IGNORECASE,
+)
+# A condition anywhere in the sentence: "if you pass the assessment", "provided
+# you complete the take-home", "once you complete ...", "subject to ...".
+# "Let us know when you are available" asks for availability; it is no condition.
+_CONDITION = re.compile(
+    r"\b(?:if|unless|provided|providing|assuming|once|upon|pending|subject to"
+    r"|contingent|conditional|depending|should you|as long as|so long as|in case"
+    r"|whether|when you(?!(?:'re| are) (?:available|free)\b)|before you)\b",
+    re.IGNORECASE,
+)
+# Shared with AI validation: an interview invitation with a condition anywhere in
+# its sentence supports no interviewing status either.
+CONDITION = _CONDITION
+
+
+def invited_round(sentence: str) -> int | None:
+    """The interview round a whole sentence plainly invites to, else None.
+
+    The one round check shared by rules, AI quote validation and stored plans.
+    It reads the whole sentence, not only the matched or quoted part, and is
+    conservative: a sentence that also offers another round, sets a condition,
+    or reports the invitation in the past names no round (the round stays
+    unknown and rules send the mail to review)."""
+    sentence = " ".join(sentence.split())
+    if (
+        ROUND_INVITATION.search(sentence) is None
+        or _ROUND_ALTERNATIVE.search(sentence)
+        or _CONDITION.search(sentence)
+        or PAST_ROUND.search(sentence)
+    ):
+        return None
+    return round_number(sentence)
+
+
+def _round_doubt(sentence: str) -> str:
+    """The review reason for a round invitation ``invited_round`` refused."""
+    if _ROUND_ALTERNATIVE.search(sentence) or round_number(sentence) is None:
+        return "conflicting_stages"
+    return "nonaffirmative_event"
 
 
 def round_number(text: str) -> int | None:
@@ -253,9 +305,29 @@ def classify_message(
     }
     if len(found) > 1 and len({status for status, _ in found}) > 1:
         return RuleDecision(outcome="review_required", reason="conflicting_stages")
-    rounds = {round_number(match.group(0)) for _, match in found} - {None}
+    # A round comes only from a sentence that plainly invites to it. The whole
+    # sentence is read, not only the match: "a second round interview or a third
+    # round interview", "last week, we invited you ..." or "... provided you
+    # complete the take-home" set no round and go to review.
+    rounds: set[int] = set()
+    doubts: list[tuple[str, re.Match[str]]] = []
+    for _, match in found:
+        if round_number(match.group(0)) is None:
+            continue
+        sentence = _round_sentence_at(stage_content, match.start())
+        value = invited_round(sentence)
+        if value is None:
+            doubts.append((_round_doubt(sentence), match))
+        else:
+            rounds.add(value)
     if len(rounds) > 1:
         return RuleDecision(outcome="review_required", reason="conflicting_stages")
+    if doubts:
+        reason, match = doubts[0]
+        return RuleDecision(
+            outcome="review_required", reason=reason,
+            status=ApplicationStatus.INTERVIEWING, evidence=match.group(0),
+        )
     if len(cycles) > 1:
         return RuleDecision(outcome="review_required", reason="conflicting_cycles")
     if len({value.casefold() for value in requisitions}) > 1:
@@ -452,6 +524,15 @@ def _is_hypothetical(content: str, position: int) -> bool:
 def _sentence_at(content: str, position: int) -> str:
     start = max(content.rfind(char, 0, position) for char in ".!?;\n") + 1
     ends = [content.find(char, position) for char in ".!?;\n"]
+    end = min((value for value in ends if value >= 0), default=len(content))
+    return content[start:end]
+
+
+def _round_sentence_at(content: str, position: int) -> str:
+    """The sentence around ``position`` with hard-wrapped lines joined, so a
+    condition on the next line still counts."""
+    start = max(content.rfind(char, 0, position) for char in ".!?;") + 1
+    ends = [content.find(char, position) for char in ".!?;"]
     end = min((value for value in ends if value >= 0), default=len(content))
     return content[start:end]
 

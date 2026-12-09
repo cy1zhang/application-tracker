@@ -7,12 +7,11 @@ from pydantic import ValidationError
 from app.domain.ai import ApplicationKind, ExtractionOutput
 from app.domain.applications import ApplicationStatus, RoleType, Season
 from app.services.email_rules import (
+    CONDITION,
     HYPOTHETICAL,
-    PAST_ROUND,
-    ROUND_INVITATION,
     UNCERTAIN,
     ApplicationCandidate,
-    round_number,
+    invited_round,
 )
 from app.services.gmail_message import ParsedGmailMessage
 
@@ -75,6 +74,11 @@ _INJECTION = re.compile(
 )
 
 
+# An invitation or scheduling sentence: a condition anywhere in it ("... if you
+# pass the assessment") means no interview has been offered yet.
+_INVITATION = re.compile(r"\b(?:invit\w*|schedul\w*)\b", re.IGNORECASE)
+
+
 class InvalidExtraction(Exception):
     pass
 
@@ -100,6 +104,8 @@ class ValidatedExtraction:
     kind: ApplicationKind | None = None
     # Kept only with an interviewing status and a quote naming that round.
     interview_round: int | None = None
+    # A stored plan that failed its integrity check; decide sends it to review.
+    invalid_plan: bool = False
 
 
 def _normalize(text: str) -> str:
@@ -213,7 +219,8 @@ def _unsafe_context(
 
     Hedges and negations are checked from the sentence start through the end of
     the quote, so a trailing clause ("... and will contact you if there is a
-    match") does not discard an affirmative status. Lines are joined first
+    match") does not discard an affirmative status; a round is also checked
+    over the whole sentence. Lines are joined first
     because plain-text email is often hard-wrapped mid-sentence.
     """
     for name, text in sections:
@@ -226,6 +233,22 @@ def _unsafe_context(
         if any(
             not _supports(field, value, part[: part.index(quote) + len(quote)])
             for part in containing
+        ):
+            return True
+        # An interview invitation is read from the whole sentence too, so a
+        # quoted prefix cannot hide a later condition. (Other statuses keep the
+        # prefix-only rule: "... and will contact you if there is a match" does
+        # not discard an applied status.)
+        if (
+            field == "status" and value == ApplicationStatus.INTERVIEWING
+            and any(_INVITATION.search(part) and CONDITION.search(part) for part in containing)
+        ):
+            return True
+        # A round is read from the whole sentence: a provider quoting only
+        # "invite you to a second round interview" must not hide "... if you pass
+        # the assessment" or "... or a third round interview" after it.
+        if field == "interview_round" and any(
+            invited_round(part) != value for part in containing
         ):
             return True
     return False
@@ -276,9 +299,5 @@ def _supports(field: str, value: object, quote: str) -> bool:
     if field == "interview_round":
         # The quote itself must invite to that round; a past round or a round of
         # something else ("second round of applications") is not one.
-        return (
-            ROUND_INVITATION.search(quote) is not None
-            and PAST_ROUND.search(quote) is None
-            and round_number(quote) == value
-        )
+        return invited_round(quote) == value
     return re.search(_CUES[value], lowered) is not None

@@ -786,7 +786,8 @@ tbody tr:last-child td {
 /* Role takes the remaining width (at least 300px of the 1240px minimum). */
 .sheet-grid .sheet-col-cycle { width: 168px; }
 .sheet-grid .sheet-col-status { width: 152px; }
-.sheet-grid .sheet-col-interview_round { width: 76px; }
+/* Room for "Unknown" in muted italics (60px at 13px Inter, measured) plus the 10px paddings. */
+.sheet-grid .sheet-col-interview_round { width: 84px; }
 .sheet-grid .sheet-col-role_type { width: 148px; }
 .sheet-grid .sheet-col-application_date { width: 92px; }
 .sheet-grid .sheet-col-updated_at { width: 104px; }
@@ -1082,6 +1083,27 @@ tbody tr:last-child td {
   display: block;
   color: var(--color-danger);
   white-space: normal;
+}
+
+/* Narrow grid columns (Round, Applied): the message opens below the cell, over the next rows, instead of wrapping
+   into a 60px column and growing the row. The inspector keeps it inline. The cell is its containing block; z-index 1
+   keeps it above the rows below but under the sticky header (3) and the frozen gutter and Company columns (2). */
+.sheet-grid td.sheet-col-interview_round,
+.sheet-grid td.sheet-col-application_date { position: relative; }
+.sheet-grid .sheet-cell-error--popover {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  z-index: 1;
+  width: max-content;
+  max-width: 260px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-text) 16%, transparent);
+  font-size: var(--text-sm);
+  line-height: 1.35;
 }
 
 .settings-page { max-width: 880px; }
@@ -1495,8 +1517,11 @@ tbody tr:last-child td {
     linear-gradient(to right, color-mix(in srgb, var(--color-text) 22%, transparent), transparent) left center / 14px 100% no-repeat scroll,
     linear-gradient(to left, color-mix(in srgb, var(--color-text) 22%, transparent), transparent) right center / 14px 100% no-repeat scroll;
 }
-/* Only where the chart is wider than its box (its 720px minimum); sighted cue, so hidden from screen readers. */
+/* Only where the chart is wider than its box: measured (data-overflowing), and always on screens up to 860px, where
+   the minimum width (set inline from the layout so labels render at 11px or more) always overflows. Sighted cue, so
+   hidden from screen readers. */
 .journey-scroll-hint { display: none; margin: var(--space-2) 0 0; color: var(--color-text-muted); font-size: var(--text-sm); }
+.journey-scroll-hint[data-overflowing] { display: block; }
 @media (max-width: 860px) {
   .journey-scroll-hint { display: block; }
 }
@@ -1505,7 +1530,8 @@ tbody tr:last-child td {
 .journey-skip:not(:focus) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .journey-skip:focus { margin: var(--space-1) 0; padding: 4px var(--space-2); font-size: var(--text-md); }
 .journey-table table:focus-visible { outline-offset: 2px; }
-.journey-sankey { display: block; width: 100%; min-width: 720px; height: auto; font-family: var(--font-sans); }
+/* min-width comes from the layout (minRenderedWidth in journey/layout.ts). */
+.journey-sankey { display: block; width: 100%; height: auto; font-family: var(--font-sans); }
 
 /* Band (and legend swatch) colours by tone. */
 .journey-band { fill-opacity: 0.8; cursor: pointer; transition: fill-opacity 120ms; }

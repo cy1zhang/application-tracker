@@ -142,3 +142,67 @@ export function crowdedJourney(): Journey {
     status_history: [],
   };
 }
+
+/**
+ * The whole ladder with round stages and the owner's offer outcomes (columns 0-6, every node label the backend
+ * can send): the widest layout, about 2,000 units. 400 applications.
+ */
+export function fullLadderJourney(): Journey {
+  const specs: Array<[string, string, number, number, number]> = [
+    ["applied", "Applied", 0, 400, 0],
+    ["oa_received", "OA received", 1, 30, 0],
+    ["applied.rejected", "Rejected, no interview", 1, 70, 70],
+    ["applied.withdrawn", "Withdrew early", 1, 4, 4],
+    ["applied.no_response", "No response", 1, 260, 260],
+    ["applied.waiting", "Still waiting", 1, 10, 10],
+    ["interviewing", "Interviewing", 2, 36, 0],
+    ["oa_received.rejected", "Rejected after OA", 2, 6, 6],
+    ["oa_received.withdrawn", "Withdrew after OA", 2, 1, 1],
+    ["oa_received.waiting", "Awaiting OA result", 2, 7, 7],
+    ["round_2", "2nd round", 3, 20, 0],
+    ["interviewing.rejected", "Rejected after interview", 3, 8, 8],
+    ["interviewing.withdrawn", "Withdrew after interview", 3, 2, 2],
+    ["interviewing.waiting", "Still interviewing", 3, 6, 6],
+    ["round_3", "3rd round+", 4, 10, 0],
+    ["round_2.rejected", "Rejected after 2nd round", 4, 4, 4],
+    ["round_2.withdrawn", "Withdrew after 2nd round", 4, 1, 1],
+    ["round_2.waiting", "Still in 2nd round", 4, 3, 3],
+    ["offer", "Offer", 5, 14, 0],
+    ["round_3.rejected", "Rejected after 3rd+ round", 5, 2, 2],
+    ["round_3.withdrawn", "Withdrew after 3rd+ round", 5, 1, 1],
+    ["round_3.waiting", "Still in 3rd+ round", 5, 1, 1],
+    ["offer.accepted", "Accepted offer", 6, 3, 3],
+    ["offer.declined", "Declined offer", 6, 2, 2],
+    ["offer.rejected", "Rejected after offer", 6, 1, 1],
+    ["offer.withdrawn", "Withdrew after offer", 6, 1, 1],
+    ["offer.waiting", "Offer open", 6, 7, 7],
+  ];
+  const nodes = specs.map(([id, label, column, value, remaining]) => ({ ...node(id, label, column, value, remaining) }));
+  const flows: Array<[string, string, number]> = [
+    ["applied", "oa_received", 30], ["applied", "applied.rejected", 70], ["applied", "applied.withdrawn", 4],
+    ["applied", "applied.no_response", 260], ["applied", "applied.waiting", 10], ["applied", "interviewing", 22],
+    ["applied", "offer", 1], ["applied", "round_2", 3],
+    ["oa_received", "oa_received.rejected", 6], ["oa_received", "oa_received.withdrawn", 1],
+    ["oa_received", "oa_received.waiting", 7], ["oa_received", "interviewing", 14], ["oa_received", "round_2", 2],
+    ["interviewing", "interviewing.rejected", 8], ["interviewing", "interviewing.withdrawn", 2],
+    ["interviewing", "interviewing.waiting", 6], ["interviewing", "round_2", 15], ["interviewing", "offer", 5],
+    ["round_2", "round_2.rejected", 4], ["round_2", "round_2.withdrawn", 1], ["round_2", "round_2.waiting", 3],
+    ["round_2", "round_3", 10], ["round_2", "offer", 2],
+    ["round_3", "round_3.rejected", 2], ["round_3", "round_3.withdrawn", 1], ["round_3", "round_3.waiting", 1],
+    ["round_3", "offer", 6],
+    ["offer", "offer.accepted", 3], ["offer", "offer.declined", 2], ["offer", "offer.rejected", 1],
+    ["offer", "offer.withdrawn", 1], ["offer", "offer.waiting", 7],
+  ];
+  return {
+    as_of: "2026-12-01T00:00:00Z", no_response_days: 30, total: 400, flow_total: 400, status_event_count: 600,
+    nodes,
+    links: flows.map(([source, target, value]) => link(source, target, ids(`${source}-${target}-`, value))),
+    excluded: [
+      { key: "unknown_cycle", label: "Unknown cycle", count: 0, application_ids: [] },
+      { key: "unknown_role_type", label: "Unknown role type", count: 0, application_ids: [] },
+      { key: "unknown_date", label: "Unknown application date", count: 0, application_ids: [] },
+      { key: "unknown_status", label: "Unknown status", count: 0, application_ids: [] },
+    ],
+    status_history: [],
+  };
+}

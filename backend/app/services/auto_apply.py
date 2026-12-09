@@ -115,6 +115,8 @@ def decide(
     message_ref: MessageRef,
     candidates: list[ApplicationCandidate],
 ) -> AutoDecision:
+    if extraction.invalid_plan:
+        return AutoDecision("needs_look", "ai_invalid_output", None, {})
     if extraction.kind != ApplicationKind.APPLICATION_UPDATE:
         kind = extraction.kind.value if extraction.kind else "unknown"
         return AutoDecision("ignore", f"not_application:{kind}", None, {})

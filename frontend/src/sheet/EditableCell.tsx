@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { ApiError, updateApplication } from "../api/client";
 import type { Application, ApplicationPatch, ApplicationValues, ApplicationStatus, RoleType, Season } from "../api/types";
@@ -45,6 +45,9 @@ export const EDITABLE_FIELD_LABELS: Record<EditableField, string> = {
 /** Shown for a round the row's status can't hold yet (before interviewing); not an unknown to fill in. */
 const NOT_APPLICABLE = "Not applicable";
 
+/** Fields in columns too narrow for a message: in the grid their error opens below the cell instead of wrapping in it. */
+const POPOVER_ERROR_FIELDS: ReadonlySet<EditableField> = new Set(["interview_round", "application_date"]);
+
 const CONFLICT_MESSAGE = "Changed elsewhere. Latest loaded; press Enter to save your edit again";
 
 export function displayValue(application: Application, field: EditableField): string {
@@ -76,6 +79,7 @@ export function EditableCell({ application, field, onSave, onSaved, onConflict, 
   const [valueBadInput, setValueBadInput] = useState(false);
   const [yearBadInput, setYearBadInput] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const errorId = useId();
   const saving = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
   const cancelled = useRef(false);
@@ -263,11 +267,11 @@ export function EditableCell({ application, field, onSave, onSaved, onConflict, 
             : (Object.keys(STATUS_LABELS) as ApplicationStatus[]).map((option) => <option key={option} value={option}>{STATUS_LABELS[option]}</option>)}
         </select>
       ) : (
-        <input disabled={isSaving} aria-busy={isSaving} maxLength={field === "company" || field === "role" ? 200 : undefined} aria-label={EDITABLE_FIELD_LABELS[field]} type={field === "application_date" ? "date" : field === "interview_round" ? "number" : "text"} {...(field === "interview_round" ? { min: 1, max: 99, step: 1, inputMode: "numeric" as const } : {})} value={value} onChange={(event) => setValue(event.target.value)} onInput={(event) => setValueBadInput(event.currentTarget.validity.badInput)} autoFocus />
+        <input disabled={isSaving} aria-busy={isSaving} maxLength={field === "company" || field === "role" ? 200 : undefined} aria-label={EDITABLE_FIELD_LABELS[field]} type={field === "application_date" ? "date" : field === "interview_round" ? "number" : "text"} {...(field === "interview_round" ? { min: 1, max: 99, step: 1, inputMode: "numeric" as const } : {})} value={value} onChange={(event) => setValue(event.target.value)} onInput={(event) => setValueBadInput(event.currentTarget.validity.badInput)} aria-describedby={error ? errorId : undefined} autoFocus />
       ) : (
         <button ref={editButton} type="button" tabIndex={tabIndex} className="sheet-cell-button" aria-label={`Edit ${EDITABLE_FIELD_LABELS[field]}: ${displayValue(application, field)} (${rowContext})`} aria-describedby={describedBy} aria-keyshortcuts={keyShortcuts} title={`Edit ${EDITABLE_FIELD_LABELS[field]}`} onClick={startEditing}>{cellContent(application, field)}</button>
       )}
-      {error && <span role="alert" className="sheet-cell-error">{error}</span>}
+      {error && <span id={errorId} role="alert" className={`sheet-cell-error${POPOVER_ERROR_FIELDS.has(field) ? " sheet-cell-error--popover" : ""}`}>{error}</span>}
     </span>
   );
 }
