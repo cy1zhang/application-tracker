@@ -1,39 +1,54 @@
 # UI redesign: sheet grid + triage + history inspector + Journey (2026-12-06)
 
-## Morning summary (2026-12-07, run stopped early by the owner)
+## Morning summary (2026-12-09, run complete)
 
-**Landed on `claude/redesign`** (commits 37672b2..HEAD, all pushed; nothing merged or deployed; no AWS calls):
-- P0 local stack without Docker + synthetic seed (37672b2), P1 tokens/status colours/dates (749529d), P2 app shell
-  and automation status (3563c96).
-- P3 grid + P4 triage: efc59b1 (P4 backend: sender-ignore rules, bulk dismiss) and b8353ed (P3/P4 frontend + P2
-  fixes).
-- Last commit (P5/P6 partial + Task 3.5, all task-reviewed): Task 5.1 history inspector panel (replaces the detail
-  page and History drawer; stable grid body so unsaved edits survive regrouping; one Tab stop); Task 5.2a
-  (always-ignore rules list, per-row accessible names, Needs-you busy state, 404 refetch loop fixed); Task 3.5
-  (`GET /applications/recent-changes`, teal tint + dot for rules and AI changes); Tasks 6.1–6.3 Journey (`GET
-  /journey`, Sankey view with table alternative and grid hand-off, SankeyMATIC/SVG/PNG/CSV exports); Codex
-  interaction tests for P3/P4 (grid, triage, sender-ignore API).
-- Checks on that last commit's tree: backend ruff clean, pytest 1582 passed; frontend lint/typecheck/build clean,
-  vitest 593/593.
+**All phases P0–P8 landed on `claude/redesign`** (commits 37672b2..827d14a, all pushed to draft PR #2, base
+`claude/fable-review`). Nothing merged, nothing deployed, no AWS calls, no connector use; synthetic data only.
 
-**Unfinished:**
-- Task 5.2b (375 px top bar clipping, totals bar above the fold, edited-row jump, Clear filters) — stopped before
-  any edits. Task 6.4 (dated status history in /journey + CSV, 6.3 export fixes) — partial, unreviewed, on branch
-  `claude/redesign-wip`. So P5 and P6 are not checked off.
-- P7 (new statuses, interview rounds) and P8 not started. NOT done: Codex static review of the last commit, Codex
-  dynamic tests and formal analyses for P6, app-use passes after P5/P6, the final whole-branch Codex review and
-  the final app-use pass. HANDOFF.md not updated (owner instruction).
+| Phase | What landed | Commit(s) |
+|---|---|---|
+| P0 | Local stack without Docker (`scripts/dev-local.sh`, moto) + deterministic synthetic seed | 37672b2 |
+| P1 | Design tokens, status colours, shared date formatting | 749529d |
+| P2 | App shell, top-level navigation, automation status, Gmail chip | 3563c96 |
+| P3 / P4 | Spreadsheet grid (sort, filter, quick filters, inline edit, totals); Needs-you triage, Ignored mail, owner-scoped sender-ignore rules, bulk dismiss | efc59b1, b8353ed |
+| P5 | History inspector (replaces detail page and drawer), rules/AI change tints, narrow-screen menu, totals above the grid, Clear filters | cd51b0b, 32bce31 |
+| P6 | Journey (`GET /journey`): Sankey with table alternative, grid hand-off, dated status history, SankeyMATIC/SVG/PNG/CSV exports | cd51b0b, 32bce31 |
+| P7 | Manual-only `offer_accepted` / `offer_declined`; nullable `interview_round` (Round column, editors, chips); shared automation guards on every path; rules/AI raise rounds only from explicit, unconditional, present invitations; Journey round stages, "Offer open", outcomes; Journey/inspector follow-ups (Task 6.5) | f3b59a3, 3c7bd87 |
+| P8 | Final-review fixes: fail-closed AI quote checks, undo with retained rounds (no 500), inspector drafts kept across failed saves, Journey fits a 1440 desktop, searchable merge picker, mouse status save, skip link and focus fixes | 827d14a |
 
-**Deferred minors** (for the final review to triage): 4.2 dismiss cap 500/hot item; 3.1 sort localeCompare; Ignored
-mail nav count; AiChangesTab unused ignored-entry code; frontend sender parsing narrower than backend; tint vs
-active-row only by hue inside active row (3.4, partly fixed by 3.5); 7-day window by received time; no-op null→null
-create changes can hide a merged row's tint; forced-colors loses tint+dot; plan apply doesn't refresh tints until
-the next sync; events partition read has no projection (reads Gmail items); one malformed audit item fails the
-whole journey; group label rows lost rowgroup semantics; Undo fetches history twice; Esc in inline review/merge
-form closes the whole panel; one unexplained browser editor loss on regroup; Journey light tints and Withdrawn vs
-Offer under red-green CVD (labelled); react-dom/server lazy chunk (62 kB gz) for SVG export; review notice names
-not unique for repeated subjects; group row lacks a pointer to the rules list. Flaky under load (passed on rerun):
-App tests "sync finishing as completed refreshes" and "creates an application and opens it in the inspector".
+**Checks on 827d14a's tree:** backend ruff clean, pytest 2224 passed, `evaluation.run --check` exit 0 (AI precision
+100%); frontend lint/typecheck/build clean, vitest 772/772, `npm audit` 0 vulnerabilities; `scripts/test_deploy.py`
+OK. Every task passed a spec + quality review (at most 1 fix round each). Codex static review per phase, Codex
+dynamic + formal tests for P3, P4, P6 and P7 (outcomes unreachable from automation, rounds only increase, Journey
+conservation, per-owner isolation), a final whole-branch Codex review (3 findings, all fixed), and Claude app-use
+passes after P0, P2, P3/P4, P5/P6, P7 and P8. A targeted browser re-check of the P8 fixes on 827d14a (p8b) found no blockers or majors.
+
+**NOT verified:** live Gmail sync and live AI providers with the owner's keys; real-inbox quality of the new round
+rules (the checks are deliberately strict, so live round recall will be lower and some genuine invitations will go
+to review); AWS deployment; `sam validate` (SAM CLI not installed in WSL; CI runs it); screen readers; Firefox and
+Safari native-select behaviour (Chromium only); exactly 375 px.
+
+**Superseded:** branch `claude/redesign-wip` (aab3e37) — its Task 6.4 work was finished, reviewed and landed in
+32bce31. It was left untouched as instructed; it can be deleted.
+
+**Open questions for the owner:** none blocking. Decide when to merge PR #2 into `claude/fable-review` (and later
+`main`) and when to deploy.
+
+**Known issues / deferred minors** (none blocking; full list per task in the Decisions log):
+- Automation recall trade-offs (safe direction): rules/AI drop the round for "Following your first interview…",
+  "pleased to offer you a second round interview", conditions anywhere in the invitation sentence; the provider
+  prompt doesn't ask to quote the invitation clause.
+- Journey: a manual jump to an outcome is drawn through Offer; the CSV has no round column; outcome nodes reuse the
+  offer colour; PNG export can take over a minute with no busy state; ~50 px of the chart sits below the fold at
+  1440×900, and clicking a band there scrolls the page down to the selection panel so the chart leaves the
+  screen; the backend's `status_event_count` is no longer used by the UI.
+- Grid/inspector: the Change log page is still a plain list; rows can reorder after a second edit; Round shows
+  "Unknown" on outcome rows; Esc returns focus to "Row actions" rather than the originating cell; Needs you fires two
+  404 fetches for a missing row; the merge picker can't find a row with neither company nor role; closing the
+  inspector while a save stalls has no "Saving…" feedback.
+- Smaller: Settings › AI gives no way to switch away from an unavailable provider; Delete row's confirm doesn't say
+  rows can be recovered; Menu badge repeats the page name; forced-colors mode loses the change tint; react-dom/server
+  lazy chunk (62 kB gz) for SVG export; two App tests are flaky under load (pass on rerun).
 
 Branch: `claude/redesign` (off `claude/fable-review` @ 873c000). Draft PR base: `claude/fable-review`.
 Driver: Claude (Opus) orchestrator running unattended on asus (WSL), using subagent-driven development.
@@ -332,7 +347,8 @@ _None yet._
   (review clean; follow-up for desktop band-click scroll). Final tree: backend ruff clean, pytest 2224 passed,
   `evaluation.run --check` 0; frontend lint/typecheck/build clean, vitest 772/772, `npm audit` 0;
   `scripts/test_deploy.py` OK. `sam validate` not run (SAM CLI not installed locally; CI runs it). A targeted
-  browser re-check of the 8.2 fixes on the final commit follows below. NOT verified: live Gmail/AI providers, real
+  browser re-check of the 8.2 fixes on 827d14a (app-use p8b): no blockers or majors; every 8.2 item confirmed; new
+  minor: a band click at 1440 scrolls the chart off screen. NOT verified: live Gmail/AI providers, real
   inbox quality, AWS deployment, screen readers, Firefox/Safari native-select behaviour.
 
 ## Global constraints (every task)
