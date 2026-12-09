@@ -1,5 +1,19 @@
 # Handoff: tracker refresh
 
+## December 9, 2026 — UI redesign complete on `claude/redesign` (not merged, not deployed)
+
+- An unattended orchestrator run built phases P0–P8 of `docs/superpowers/plans/2026-12-06-ui-redesign.md`. It is on `claude/redesign` (37672b2..827d14a), in draft PR #2 against `claude/fable-review`. Full morning summary, decisions and verification log are in that plan.
+- **What changed:**
+  - Spreadsheet grid with totals, Needs-you triage, Ignored mail with sender-ignore rules.
+  - A history inspector panel and rules/AI change tints.
+  - Journey (Sankey) with exports.
+  - Manual-only statuses `offer_accepted` / `offer_declined`, plus a nullable `interview_round`. Rules and AI raise the round only from explicit invitations; ambiguous mail goes to review.
+  - Local stack without Docker (`scripts/dev-local.sh up --seed`).
+- **Checks on 827d14a:** backend 2,224 passed, ruff clean, evaluation gate exit 0; frontend 772 passed, lint, typecheck and build clean; `npm audit` 0; deploy tests OK. Codex reviewed each phase plus the whole branch, Codex dynamic and formal tests cover P3, P4, P6 and P7, and Claude app-use passes ran on the local stack.
+- **Not verified:** live Gmail and live providers; real-inbox quality of the stricter round rules (expect lower round recall); AWS deployment; `sam validate` (no SAM CLI in WSL); screen readers; Firefox/Safari.
+- The development deployment still runs `claude/fable-review` (a19c9de). Merging PR #2 and deploying both need the owner.
+- `claude/redesign-wip` (aab3e37) is superseded by 32bce31 and can be deleted.
+
 ## November 20, 2026 — `claude/fable-review` deployed to development
 
 - Deployed `a19c9de` with `./scripts/deploy.sh` on the owner's request. CloudFormation `app-tracker-dev` `UPDATE_COMPLETE` at 15:48 UTC; all four Lambda packages (API, sync worker, dispatcher, account deletion) verified to contain `ai_queue_drain.py`. API health `ok`; `/ai-queue/status` without a token returns 401. Hosted app serves the verified build (`index-C9aPzKaH.js`, `index-C8Vr4Xtr.css`). SAM lint and 14 deploy tests passed on the Mac before deploying.

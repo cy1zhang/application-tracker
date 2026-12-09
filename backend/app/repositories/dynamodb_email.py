@@ -1,5 +1,6 @@
 from dataclasses import dataclass, replace
 from datetime import datetime
+from decimal import Decimal
 from enum import Enum
 from typing import Any, Literal
 
@@ -7,7 +8,13 @@ from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.exceptions import ClientError
 
 from app.domain.ai import ApplicationKind
-from app.domain.applications import ApplicationStatus, RoleType, Season
+from app.domain.applications import (
+    ApplicationStatus,
+    RoleType,
+    Season,
+    automation_may_set_round,
+    automation_may_set_status,
+)
 from app.repositories.dynamodb import APPLICATION_FIELDS, field_times_for
 from app.repositories.dynamodb_ai import AiSettingsChanged
 from app.repositories.dynamodb_reviews import (
@@ -19,7 +26,7 @@ from app.repositories.dynamodb_reviews import (
 from app.repositories.dynamodb_sync import StaleSyncRun
 from app.services.ai_extraction import ValidatedExtraction
 from app.services.auto_apply import AutoDecision, MessageRef
-from app.services.email_rules import RuleDecision
+from app.services.email_rules import RuleDecision, invited_round
 from app.services.gmail_message import ParsedGmailMessage
 from app.services.plan_report import PlannedItem
 
@@ -44,7 +51,7 @@ _RECONSIDER_CONDITION = (
 )
 _PROPOSAL_FIELDS = (
     "company", "role", "employment_type", "season", "year", "status",
-    "requisition_id",
+    "requisition_id", "interview_round",
 )
 
 
@@ -110,22 +117,70 @@ def is_queued(item: dict[str, Any]) -> bool:
 
 
 def extraction_from_plan(plan: dict[str, Any]) -> ValidatedExtraction:
-    """Rebuild the validated extraction stored in an item's ai_plan map."""
+    """Rebuild the validated extraction stored in an item's ai_plan map.
+
+    The stored map is checked again, since it is data at rest: a value that is
+    not exactly what save_plan writes (another spelling of a status, a round
+    outside 1-99 or without the quote that invites to it, a fractional year)
+    yields an extraction marked ``invalid_plan``, which decide sends to review.
+    One bad plan therefore never stops the plans behind it."""
+    try:
+        return _extraction_from_plan(plan)
+    except (ValueError, TypeError):
+        return ValidatedExtraction(
+            company=None, role=None, employment_type=None, season=None, year=None,
+            status=None, requisition_id=None, evidence={}, status_in_subject_only=False,
+            invalid_plan=True,
+        )
+
+
+def _extraction_from_plan(plan: dict[str, Any]) -> ValidatedExtraction:
     def enum(kind, key):
         return kind(plan[key]) if plan.get(key) is not None else None
 
+    def text(key):
+        value = plan.get(key)
+        if value is not None and not isinstance(value, str):
+            raise TypeError(key)
+        return value
+
+    def whole(key):
+        value = plan.get(key)
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, int | Decimal) or (
+            value != int(value)
+        ):
+            raise ValueError(key)
+        return int(value)
+
+    evidence = dict(plan.get("evidence", {}))
+    if not all(isinstance(quote, str) for quote in evidence.values()):
+        raise TypeError("evidence")
+    interview_round = whole("interview_round")
+    if interview_round is not None and not (
+        1 <= interview_round <= 99
+        and invited_round(evidence.get("interview_round", "")) == interview_round
+    ):
+        raise ValueError("interview_round")
     return ValidatedExtraction(
-        company=plan.get("company"),
-        role=plan.get("role"),
+        company=text("company"),
+        role=text("role"),
         employment_type=enum(RoleType, "employment_type"),
         season=enum(Season, "season"),
-        year=int(plan["year"]) if plan.get("year") is not None else None,
+        year=whole("year"),
         status=enum(ApplicationStatus, "status"),
-        requisition_id=plan.get("requisition_id"),
-        evidence=dict(plan.get("evidence", {})),
+        requisition_id=text("requisition_id"),
+        evidence=evidence,
         status_in_subject_only=bool(plan.get("status_in_subject_only", False)),
         kind=enum(ApplicationKind, "kind"),
+        interview_round=interview_round,
     )
+
+
+def _round_in_domain(value: object) -> bool:
+    """An absent round, or a whole number 1-99 (the InterviewRound domain)."""
+    return value is None or (type(value) is int and 1 <= value <= 99)
 
 
 class _AiSettingsStale(Exception):
@@ -574,8 +629,18 @@ class DynamoEmailRepository:
             )
         if application["version"] != application_version:
             return self._stale_application(owner_id, message, decision)
+        if not automation_may_set_status(decision.status, application.get("status")):
+            return self._save_outcome(
+                owner_id, message, "review_required", "status_regression", decision
+            )
+        if not automation_may_set_round(
+            decision.interview_round, application.get("interview_round"), decision.status
+        ):
+            return self._save_outcome(
+                owner_id, message, "review_required", "round_regression", decision
+            )
         proposed = {"status": decision.status.value}
-        for field in ("season", "year"):
+        for field in ("season", "year", "interview_round"):
             value = getattr(decision, field)
             if value is not None:
                 proposed[field] = value.value if isinstance(value, Enum) else value
@@ -661,6 +726,11 @@ class DynamoEmailRepository:
             decision.fields.get("company") is None
             or decision.fields.get("status") is None
             or extraction.kind != ApplicationKind.APPLICATION_UPDATE
+            or not automation_may_set_status(decision.fields["status"])
+            or not _round_in_domain(decision.fields.get("interview_round"))
+            or not automation_may_set_round(
+                decision.fields.get("interview_round"), None, decision.fields["status"]
+            )
         ):
             raise InvalidCreateDecision("invalid create decision")
         existing = self._get_event_item(owner_id, message.message_id)
@@ -701,6 +771,21 @@ class DynamoEmailRepository:
             return demote("missing_application")
         if application["version"] != application_version:
             return demote("ai_proposal")
+        # Automation never clears a field (an explicit null status would move a
+        # row off an offer outcome; a null round would erase a known round) and
+        # never writes a round outside 1-99. A decision like that is tampered.
+        if None in decision.fields.values() or not _round_in_domain(
+            decision.fields.get("interview_round")
+        ):
+            return review("review_required", "needs_look", rule_reason="ai_invalid_output")
+        current_status = application.get("status")
+        if not automation_may_set_status(decision.fields.get("status"), current_status):
+            return review("review_required", "needs_look", rule_reason="status_regression")
+        if not automation_may_set_round(
+            decision.fields.get("interview_round"), application.get("interview_round"),
+            decision.fields.get("status") or current_status,
+        ):
+            return review("review_required", "needs_look", rule_reason="round_regression")
         proposed = {
             field: value.value if isinstance(value, Enum) else value
             for field, value in decision.fields.items()
@@ -883,9 +968,12 @@ class DynamoEmailRepository:
             item["requisition_id"] = decision.requisition_id
         if outcome == "review_required":
             for key, value in (
-                ("proposed_status", extraction.status),
+                # A review never proposes an offer outcome.
+                ("proposed_status", extraction.status
+                 if automation_may_set_status(extraction.status) else None),
                 ("proposed_season", extraction.season),
                 ("proposed_year", extraction.year),
+                ("proposed_interview_round", extraction.interview_round),
             ):
                 if value is not None:
                     item[key] = value.value if isinstance(value, Enum) else value
@@ -909,7 +997,7 @@ class DynamoEmailRepository:
         self, *, owner_id: str, message_id: str,
         thread_id: str | None = None, received_at: datetime | None = None,
         subject: str | None = None, sender: str | None = None,
-        filtered: bool = False,
+        filtered: bool = False, filter_reason: str = "non_application_headers",
     ) -> StoredOutcome:
         prior = self._get_outcome(owner_id, message_id)
         if prior is not None and prior.outcome in _TERMINAL:
@@ -919,7 +1007,7 @@ class DynamoEmailRepository:
             "event_id": f"gmail#{message_id}",
             "source_message_id": message_id,
             "outcome": "ignored" if filtered else "review_required",
-            "reason": "filtered:non_application_headers" if filtered else "unparseable_message",
+            "reason": f"filtered:{filter_reason}" if filtered else "unparseable_message",
         }
         if thread_id is not None:
             item["thread_id"] = thread_id
@@ -1100,10 +1188,11 @@ class DynamoEmailRepository:
         for field in ("season", "year"):
             if field in proposed and application[field] not in {None, proposed[field]}:
                 return "review_required", "cycle_conflict"
+        # .get: rows stored before rounds existed have no interview_round.
         changes = {
-            field: {"before": application[field], "after": value}
+            field: {"before": application.get(field), "after": value}
             for field, value in proposed.items()
-            if application[field] != value
+            if application.get(field) != value
         }
         if not changes:
             return "ignored", "no_change"
@@ -1274,7 +1363,7 @@ class DynamoEmailRepository:
                 item["sender"] = message.sender[:_MAX_HEADER]
         if decision.application_id is not None:
             item["application_id"] = decision.application_id
-        if decision.status is not None:
+        if decision.status is not None and automation_may_set_status(decision.status):
             item["proposed_status"] = decision.status.value
         if decision.season is not None:
             item["proposed_season"] = (
@@ -1284,6 +1373,8 @@ class DynamoEmailRepository:
             )
         if decision.year is not None:
             item["proposed_year"] = decision.year
+        if decision.interview_round is not None:
+            item["proposed_interview_round"] = decision.interview_round
         if decision.requisition_id is not None:
             item["requisition_id"] = decision.requisition_id
         if decision.origin == "ai":

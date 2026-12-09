@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A · Sheet — Applications grid</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#fff}
+a{color:#2456c4}a:hover{color:#1a3f8f}
+*{box-sizing:border-box}
+button,input{font:inherit;color:inherit}
+.row{display:grid;grid-template-columns:44px 200px minmax(300px,1fr) 168px 132px 148px 92px 104px 40px;min-width:1240px}
+.c{height:32px;display:flex;align-items:center;gap:6px;padding:0 10px;border:0;border-right:1px solid #E7E8EA;border-bottom:1px solid #E7E8EA;background:#fff;text-align:left;font-size:13px;white-space:nowrap;overflow:hidden;min-width:0;cursor:default}
+.c:focus-visible,.btn:focus-visible,.tab:focus-visible{outline:2px solid #2B59C3;outline-offset:-2px}
+.hd{background:#F6F7F8;font-size:12px;font-weight:600;color:#3C434D}
+.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.chip{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:4px;font-size:12px;font-weight:500;white-space:nowrap}
+.btn{height:28px;padding:0 10px;border:1px solid #D5D8DD;border-radius:6px;background:#fff;font-size:13px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+.s0{position:sticky;left:0;z-index:2}
+.s1{position:sticky;left:44px;z-index:2;box-shadow:1px 0 0 #D5D8DD}
+.tab{display:inline-flex;align-items:center;gap:7px;padding:0 14px;border:0;background:transparent;font-size:13px;color:#3C434D;cursor:pointer;white-space:nowrap}
+.sw{width:12px;height:12px;border-radius:3px;border:1px solid rgba(0,0,0,.12);flex:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</helmet>
+<div style="width:100%;min-height:1240px;display:flex;flex-direction:column;background:#fff;color:#1B1F24;font-family:'IBM Plex Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums">
+
+  <header style="display:flex;align-items:center;gap:16px;height:52px;padding:0 16px;border-bottom:1px solid #E3E5E8;flex-wrap:wrap">
+    <div style="display:flex;align-items:center;gap:9px;font-weight:600;font-size:15px;letter-spacing:-0.01em">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22"><rect x="1" y="1" width="20" height="20" rx="5" fill="#1B1F24"></rect><path d="M6 8h10M6 11.5h10M6 15h6M9.5 5v13" stroke="#fff" stroke-width="1.4" fill="none"></path></svg>
+      Application Tracker
+    </div>
+    <div style="position:relative;width:420px;max-width:100%">
+      <label for="q" class="sr">Search applications</label>
+      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" style="position:absolute;left:10px;top:9px" fill="none" stroke="#646B76" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5 14 14"></path></svg>
+      <input id="q" type="search" placeholder="Search 398 applications by company, role, or email" style="width:100%;height:33px;border:1px solid #D5D8DD;border-radius:7px;padding:0 34px 0 32px;font-size:13px;background:#F9FAFB">
+      <span class="mono" style="position:absolute;right:8px;top:7px;font-size:11px;color:#4F5661;border:1px solid #D5D8DD;border-radius:4px;padding:1px 5px;background:#fff">/</span>
+    </div>
+    <div style="flex:1"></div>
+    <div role="status" style="display:flex;align-items:center;gap:8px;height:32px;padding:0 4px 0 12px;border-radius:16px;background:#FFF1E0;border:1px solid #EFC594;color:#7A4100;font-size:13px">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#B5600B" stroke-width="1.6"><path d="M8 2 15 14H1z"></path><path d="M8 6.5v3.5M8 12v.2"></path></svg>
+      <span style="font-weight:600">Gmail disconnected</span>
+      <span aria-hidden="true">·</span>
+      <span>last sync Nov 27</span>
+      <button class="btn" style="height:24px;border-radius:12px;border-color:#D99A55;background:#fff;color:#7A4100;font-weight:600;font-size:12px">Reconnect</button>
+    </div>
+    <span style="font-size:12px;color:#4F5661">Auto-tracking on · AI 0 of 50 today</span>
+    <button class="btn" aria-label="Settings" style="width:32px;padding:0;justify-content:center;border-color:transparent">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#3C434D" stroke-width="1.4"><circle cx="8" cy="8" r="2.2"></circle><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"></path></svg>
+    </button>
+    <div aria-label="Account" style="width:30px;height:30px;border-radius:50%;background:#E4E7EB;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#2F3640">RM</div>
+  </header>
+
+  <div style="display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px;border-bottom:1px solid #E3E5E8;background:#FAFAFB;flex-wrap:wrap">
+    <button class="btn">Cycle: All cycles <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#4F5661" stroke-width="1.5"><path d="M2 3.5 5 6.5 8 3.5"></path></svg></button>
+    <button class="btn">Role type: All <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#4F5661" stroke-width="1.5"><path d="M2 3.5 5 6.5 8 3.5"></path></svg></button>
+    <span style="width:1px;height:20px;background:#DADDE1;margin:0 4px"></span>
+    <button class="btn"><span style="width:7px;height:7px;border-radius:50%;background:#2B59C3"></span>New since last visit <span class="mono" style="font-size:12px;color:#1E3F8A;font-weight:500">9</span></button>
+    <button class="btn"><span class="sw" style="{{needSw}}"></span>Missing cycle <span class="mono" style="font-size:12px;color:#6B4A00;font-weight:500">154</span></button>
+    <sc-if value="{{hasFilter}}" hint-placeholder-val="{{ false }}">
+      <button class="btn" onClick="{{clearFilter}}" style="background:#EEF3FD;border-color:#9DB4E8;color:#1E3F8A">Status is {{filter}} <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#1E3F8A" stroke-width="1.6"><path d="M2 2l6 6M8 2 2 8"></path></svg><span class="sr">Clear filter</span></button>
+    </sc-if>
+    <div style="flex:1"></div>
+    <div style="display:flex;align-items:center;gap:12px;font-size:12px;color:#3C434D">
+      <span style="display:inline-flex;align-items:center;gap:6px"><span class="sw" style="background:#E3ECFC"></span>Changed by rules</span>
+      <span style="display:inline-flex;align-items:center;gap:6px"><span class="sw" style="background:#EDE6FA"></span>Changed by AI</span>
+      <span style="display:inline-flex;align-items:center;gap:6px"><span class="sw" style="{{needSw}}"></span>Needs input</span>
+      <span style="color:#5B626C">Last 7 days, unreviewed</span>
+      <button class="btn" style="height:24px;border:0;background:transparent;color:#2456c4;padding:0 4px;font-size:12px">Mark all reviewed</button>
+    </div>
+    <span style="width:1px;height:20px;background:#DADDE1;margin:0 4px"></span>
+    <button class="btn"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#3C434D" stroke-width="1.4"><rect x="2" y="2.5" width="12" height="11" rx="1.5"></rect><path d="M6 2.5v11M10 2.5v11"></path></svg>Columns 7 of 11</button>
+    <button class="btn" style="background:#1B1F24;border-color:#1B1F24;color:#fff"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="1.6"><path d="M6 1.5v9M1.5 6h9"></path></svg>Add row</button>
+  </div>
+
+  <div style="display:flex;align-items:stretch;min-height:44px;border-bottom:1px solid #E3E5E8;font-size:13px;flex-wrap:wrap">
+    <div class="mono" aria-label="Selected cell" style="width:72px;display:flex;align-items:center;justify-content:center;border-right:1px solid #E3E5E8;font-weight:500;color:#1B1F24;background:#F9FAFB">{{f.ref}}</div>
+    <div style="width:96px;display:flex;align-items:center;padding:0 12px;border-right:1px solid #E3E5E8;font-size:12px;font-weight:600;color:#4F5661">{{f.field}}</div>
+    <div style="display:flex;align-items:center;padding:0 14px;border-right:1px solid #E3E5E8;max-width:440px;min-width:0">
+      <sc-if value="{{f.isStatus}}" hint-placeholder-val="{{ true }}"><span class="chip" style="{{f.chip}}">{{f.value}}</span></sc-if>
+      <sc-if value="{{f.isText}}" hint-placeholder-val="{{ false }}"><span class="t" style="font-weight:500">{{f.value}}</span></sc-if>
+    </div>
+    <div style="flex:1;display:flex;align-items:center;gap:9px;padding:0 14px;min-width:0">
+      <span class="chip" style="{{f.whoStyle}}">{{f.who}}</span>
+      <sc-if value="{{f.hasChange}}" hint-placeholder-val="{{ true }}">
+        <span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><span style="color:#4F5661;text-decoration:line-through;text-decoration-color:#9AA0A8">{{f.from}}</span><svg aria-hidden="true" width="14" height="10" viewBox="0 0 14 10" fill="none" stroke="#4F5661" stroke-width="1.4"><path d="M1 5h11M8.5 1.5 12 5 8.5 8.5"></path></svg><span style="font-weight:600">{{f.to}}</span></span>
+      </sc-if>
+      <sc-if value="{{f.hasNote}}" hint-placeholder-val="{{ false }}"><span class="t" style="color:#3C434D">{{f.note}}</span></sc-if>
+      <sc-if value="{{f.hasEmail}}" hint-placeholder-val="{{ true }}">
+        <span class="t" style="color:#4F5661">from email <span style="color:#1B1F24">“{{f.subject}}”</span> · {{f.sender}}</span>
+      </sc-if>
+      <sc-if value="{{f.hasDate}}" hint-placeholder-val="{{ true }}"><span style="color:#4F5661;white-space:nowrap">· {{f.date}}</span></sc-if>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;padding:0 12px">
+      <sc-if value="{{f.hasEmail}}" hint-placeholder-val="{{ true }}">
+        <a href="#" style="font-size:13px;display:inline-flex;align-items:center;gap:5px;padding:0 6px;text-decoration:none"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="3" width="13" height="10" rx="1.5"></rect><path d="m2 4 6 5 6-5"></path></svg>Open email</a>
+      </sc-if>
+      <button class="btn"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#3C434D" stroke-width="1.4"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.5V8l2.5 1.5"></path></svg>View history</button>
+      <sc-if value="{{f.canUndo}}" hint-placeholder-val="{{ true }}">
+        <button class="btn"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#3C434D" stroke-width="1.4"><path d="M4 6h6a3.5 3.5 0 0 1 0 7H6"></path><path d="M6.5 3.5 4 6l2.5 2.5"></path></svg>Undo</button>
+      </sc-if>
+      <sc-if value="{{f.needAction}}" hint-placeholder-val="{{ false }}">
+        <button class="btn" style="background:#1B1F24;border-color:#1B1F24;color:#fff">Set cycle</button>
+      </sc-if>
+    </div>
+  </div>
+
+  <div role="grid" aria-label="Applications" style="flex:1;overflow:auto;position:relative">
+    <div style="position:sticky;top:0;z-index:3">
+      <div class="row" aria-hidden="true">
+        <div class="c hd s0" style="height:22px;background:#EEF0F2"></div>
+        <sc-for list="{{letters}}" as="l" hint-placeholder-count="8">
+          <div class="c hd mono" style="{{l.style}}">{{l.k}}</div>
+        </sc-for>
+      </div>
+      <div class="row" role="row">
+        <div class="c hd s0" style="background:#EEF0F2"></div>
+        <div class="c hd s1" role="columnheader">Company</div>
+        <div class="c hd" role="columnheader">Role</div>
+        <div class="c hd" role="columnheader">Cycle</div>
+        <div class="c hd" role="columnheader">Status</div>
+        <div class="c hd" role="columnheader">Role type</div>
+        <div class="c hd" role="columnheader">Applied</div>
+        <div class="c hd" role="columnheader" aria-sort="descending" style="color:#1E3F8A">Last update <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#1E3F8A" stroke-width="1.6"><path d="M5 1.5v7M2 5.5l3 3 3-3"></path></svg></div>
+        <div class="c hd"><span class="sr">Actions</span></div>
+      </div>
+    </div>
+
+    <sc-if value="{{hasActive}}" hint-placeholder-val="{{ true }}">
+      <div style="min-width:1240px;height:30px;display:flex;align-items:center;background:#F3F5F8;border-bottom:1px solid #E7E8EA">
+        <div style="position:sticky;left:0;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12px;color:#3C434D">
+          <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#3C434D" stroke-width="1.6"><path d="M2 3.5 5 6.5 8 3.5"></path></svg>
+          <span style="font-weight:600">Active pipeline</span><span class="mono" style="color:#4F5661">17</span>
+          <span style="color:#5B626C">OA, interviewing and offer · pinned above the rest</span>
+        </div>
+      </div>
+      <sc-for list="{{active}}" as="r" hint-placeholder-count="7">
+        <div class="row" role="row">
+          <button class="c s0 mono" style="{{r.numStyle}}" onClick="{{r.on.company}}" aria-label="{{r.rowLabel}}">{{r.n}}<sc-if value="{{r.isNew}}" hint-placeholder-val="{{ false }}"><span style="width:6px;height:6px;border-radius:50%;background:#2B59C3;margin-left:auto"></span></sc-if></button>
+          <button class="c s1" style="{{r.st.company}}" onClick="{{r.on.company}}"><span class="t" style="font-weight:500">{{r.c}}</span></button>
+          <button class="c" style="{{r.st.role}}" onClick="{{r.on.role}}" title="{{r.r}}"><span class="t">{{r.r}}</span></button>
+          <button class="c" style="{{r.st.cycle}}" onClick="{{r.on.cycle}}"><span class="t" style="{{r.cyStyle}}">{{r.cyMain}}</span><sc-if value="{{r.hasSub}}" hint-placeholder-val="{{ false }}"><span class="t" style="{{r.cySubStyle}}">{{r.cySub}}</span></sc-if></button>
+          <button class="c" style="{{r.st.status}}" onClick="{{r.on.status}}"><span class="chip" style="{{r.chip}}">{{r.s}}</span></button>
+          <button class="c" style="{{r.st.type}}" onClick="{{r.on.type}}"><span class="t" style="{{r.tStyle}}">{{r.t}}</span></button>
+          <button class="c" style="{{r.st.applied}}" onClick="{{r.on.applied}}"><span style="{{r.aStyle}}">{{r.aText}}</span></button>
+          <button class="c" style="{{r.st.updated}}" onClick="{{r.on.updated}}"><span style="color:#3C434D">{{r.u}}</span></button>
+          <div class="c" style="padding:0;justify-content:center">
+            <sc-if value="{{r.isSel}}" hint-placeholder-val="{{ false }}"><button class="btn" aria-label="Open row details" style="width:28px;height:24px;padding:0;justify-content:center;border-color:transparent"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#3C434D" stroke-width="1.4"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"></rect><path d="M10 2.5v11"></path></svg></button></sc-if>
+          </div>
+        </div>
+      </sc-for>
+      <sc-if value="{{showMore}}" hint-placeholder-val="{{ true }}">
+        <div style="min-width:1240px;height:32px;display:flex;align-items:center;border-bottom:1px solid #E7E8EA">
+          <button class="btn" style="position:sticky;left:44px;border:0;background:transparent;color:#2456c4;font-size:12px;margin-left:44px">Show 10 more active rows</button>
+        </div>
+      </sc-if>
+    </sc-if>
+
+    <sc-if value="{{hasOther}}" hint-placeholder-val="{{ true }}">
+      <div style="min-width:1240px;height:30px;display:flex;align-items:center;background:#F3F5F8;border-bottom:1px solid #E7E8EA">
+        <div style="position:sticky;left:0;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12px;color:#3C434D">
+          <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#3C434D" stroke-width="1.6"><path d="M2 3.5 5 6.5 8 3.5"></path></svg>
+          <span style="font-weight:600">Everything else</span><span class="mono" style="color:#4F5661">381</span>
+        </div>
+      </div>
+      <sc-for list="{{other}}" as="r" hint-placeholder-count="18">
+        <div class="row" role="row">
+          <button class="c s0 mono" style="{{r.numStyle}}" onClick="{{r.on.company}}" aria-label="{{r.rowLabel}}">{{r.n}}<sc-if value="{{r.isNew}}" hint-placeholder-val="{{ false }}"><span style="width:6px;height:6px;border-radius:50%;background:#2B59C3;margin-left:auto"></span></sc-if></button>
+          <button class="c s1" style="{{r.st.company}}" onClick="{{r.on.company}}"><span class="t" style="font-weight:500">{{r.c}}</span></button>
+          <button class="c" style="{{r.st.role}}" onClick="{{r.on.role}}" title="{{r.r}}"><span class="t">{{r.r}}</span></button>
+          <button class="c" style="{{r.st.cycle}}" onClick="{{r.on.cycle}}"><span class="t" style="{{r.cyStyle}}">{{r.cyMain}}</span><sc-if value="{{r.hasSub}}" hint-placeholder-val="{{ false }}"><span class="t" style="{{r.cySubStyle}}">{{r.cySub}}</span></sc-if></button>
+          <button class="c" style="{{r.st.status}}" onClick="{{r.on.status}}"><span class="chip" style="{{r.chip}}">{{r.s}}</span></button>
+          <button class="c" style="{{r.st.type}}" onClick="{{r.on.type}}"><span class="t" style="{{r.tStyle}}">{{r.t}}</span></button>
+          <button class="c" style="{{r.st.applied}}" onClick="{{r.on.applied}}"><span style="{{r.aStyle}}">{{r.aText}}</span></button>
+          <button class="c" style="{{r.st.updated}}" onClick="{{r.on.updated}}"><span style="color:#3C434D">{{r.u}}</span></button>
+          <div class="c" style="padding:0;justify-content:center">
+            <sc-if value="{{r.isSel}}" hint-placeholder-val="{{ false }}"><button class="btn" aria-label="Open row details" style="width:28px;height:24px;padding:0;justify-content:center;border-color:transparent"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#3C434D" stroke-width="1.4"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"></rect><path d="M10 2.5v11"></path></svg></button></sc-if>
+          </div>
+        </div>
+      </sc-for>
+    </sc-if>
+  </div>
+
+  <nav aria-label="Workbook sheets" style="display:flex;align-items:stretch;height:38px;padding:0 8px;gap:2px;background:#F1F2F4;border-top:1px solid #D5D8DD;overflow-x:auto">
+    <button class="tab" aria-current="page" style="background:#fff;color:#1B1F24;font-weight:600;box-shadow:inset 0 -2px 0 #2B59C3,1px 0 0 #D5D8DD,-1px 0 0 #D5D8DD">Applications <span class="mono" style="font-size:12px;color:#4F5661;font-weight:400">398</span></button>
+    <button class="tab">Needs you <span style="min-width:20px;height:18px;padding:0 6px;border-radius:9px;background:#2B59C3;color:#fff;font-size:11px;font-weight:600;display:inline-flex;align-items:center;justify-content:center">6</span></button>
+    <button class="tab">Journey</button>
+    <button class="tab">Change log <span class="mono" style="font-size:12px;color:#4F5661">14</span></button>
+    <button class="tab">Ignored mail <span class="mono" style="font-size:12px;color:#4F5661">212</span></button>
+  </nav>
+  <footer style="display:flex;align-items:center;gap:4px;min-height:34px;padding:0 10px;border-top:1px solid #E3E5E8;background:#fff;font-size:12px;flex-wrap:wrap">
+    <span style="color:#4F5661;margin-right:6px">Status</span>
+    <sc-for list="{{counts}}" as="k" hint-placeholder-count="7">
+      <button class="btn" onClick="{{k.on}}" aria-pressed="{{k.pressed}}" style="{{k.style}}"><span class="sw" style="{{k.sw}}"></span>{{k.label}} <span class="mono" style="font-weight:500">{{k.n}}</span></button>
+    </sc-for>
+    <div style="flex:1"></div>
+    <span style="color:#4F5661">{{shown}} · Sorted by Last update</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.state || {};
+    const selI = s.selI === undefined ? 3 : s.selI;
+    const selC = s.selC || 'status';
+    const filter = s.filter || '';
+    const COLS = ['company','role','cycle','status','type','applied','updated'];
+    const LET = {company:'A',role:'B',cycle:'C',status:'D',type:'E',applied:'F',updated:'G'};
+    const NAME = {company:'Company',role:'Role',cycle:'Cycle',status:'Status',type:'Role type',applied:'Applied',updated:'Last update'};
+    const need = 'background:repeating-linear-gradient(135deg,#FFF6D9 0 5px,#FBE7AE 5px 6px);';
+    const TINT = {rules:'background:#E9F0FD;', ai:'background:#F1EBFB;', need:need};
+    const CHIP = {
+      'Applied':'background:#EDF0F4;color:#39465A;',
+      'OA received':'background:#F5D37A;color:#4A3300;',
+      'Interviewing':'background:#5236B0;color:#fff;',
+      'Offer':'background:#1C6A40;color:#fff;',
+      'Rejected':'background:#F7E7E4;color:#8A3528;',
+      'Withdrawn':'background:#fff;color:#57534D;box-shadow:inset 0 0 0 1px #C3BEB6;',
+      'Unknown':'background:#fff;color:#57534D;border:1px dashed #948D82;font-style:italic;'
+    };
+    const WHO = {
+      rules:['Set by rules','background:#E3ECFC;color:#1E3F8A;'],
+      ai:['Set by AI · Gemini','background:#ECE4FA;color:#4B2C91;'],
+      you:['Edited by you','background:#EEF0F2;color:#3C434D;'],
+      need:['Needs input','background:#FCEBB8;color:#5E4100;']
+    };
+    const D = [
+      {c:'Tessellate AI',r:'Software Engineer Intern (Backend) – Summer 2027',y:'Summer 2027',s:'Interviewing',t:'Internship',a:'Sep 12',u:'3 h ago',nw:1,tint:{status:'ai'},stat:{by:'ai',from:'OA received',to:'Interviewing',subj:'Interview availability – Tessellate AI',date:'Dec 6, 9:12 AM'}},
+      {c:'Halcyon Bio',r:'Computational Biology Software Intern – Summer 2027',y:'Summer 2027',s:'OA received',t:'Internship',a:'Oct 2',u:'1 d ago',nw:1,tint:{status:'rules'},stat:{by:'rules',from:'Applied',to:'OA received',subj:'Your Halcyon Bio coding challenge',date:'Dec 5'}},
+      {c:'Northwind Robotics',r:'2027 Summer Intern, BS/MS, Software Engineering – Perception',y:'Summer 2027',s:'Interviewing',t:'Internship',a:'Sep 3',u:'2 d ago',stat:{by:'you',from:'OA received',to:'Interviewing',date:'Dec 4'}},
+      {c:'Copperline Trading',r:'Quant Developer Intern',y:'Summer 2027',s:'OA received',t:'Internship',a:'Oct 19',u:'2 d ago',tint:{status:'rules'},stat:{by:'rules',from:'Applied',to:'OA received',subj:'Next steps: Online assessment',date:'Dec 4'}},
+      {c:'Vantage Orbital',r:'Ground Software Engineering Intern',y:'Summer 2027',s:'Offer',t:'Internship',a:'Aug 28',u:'6 d ago',stat:{by:'rules',from:'Interviewing',to:'Offer',subj:'Your offer from Vantage Orbital',date:'Nov 30'}},
+      {c:'Meridian Grid',r:'Grid Software Engineer Intern, Distributed Systems (Req. R-204417)',y:'2027 (season unknown)',s:'Interviewing',t:'Internship',a:'Sep 30',u:'1 wk ago',stat:{by:'ai',from:'Applied',to:'Interviewing',subj:'Interview availability – Meridian Grid',date:'Nov 27'}},
+      {c:'Kestrel Security',r:'Security Engineering Intern – Detection & Response, Summer 2027',y:'Summer 2027',s:'Interviewing',t:'Internship',a:'Oct 8',u:'2 wk ago',stat:{by:'rules',from:'OA received',to:'Interviewing',subj:'Interview invitation: Kestrel Security',date:'Nov 21'}},
+      {c:'Larkspur Capital',r:'Software Engineering Intern, Summer 2027 – Trading Platforms',y:'Summer 2027',s:'Rejected',t:'Internship',a:'Oct 4',u:'5 h ago',nw:1,tint:{status:'ai'},stat:{by:'ai',from:'Applied',to:'Rejected',subj:'Update on your candidacy',date:'Dec 6, 6:40 AM'}},
+      {c:'Brightwater Health',r:'Software Engineer Co-op – Spring 2027',y:'Spring 2027',s:'Applied',t:'Co-op',a:'Nov 30',u:'6 d ago',nw:1,tint:{company:'rules',role:'rules'}},
+      {c:'Fernhill Systems',r:'Embedded Firmware Intern',y:'Unknown',s:'Applied',t:'Internship',a:'Nov 29',u:'1 wk ago',tint:{cycle:'need'}},
+      {c:'Orbital Freight',r:'Software Engineer, New Grad 2027 – Routing & Optimization',y:'2027 (season unknown)',s:'Applied',t:'New grad full-time',a:'Nov 18',u:'1 wk ago'},
+      {c:'Juniper Mobility',r:'Mobile Engineering Intern (iOS/Android) – Summer 2027',y:'Summer 2027',s:'Rejected',t:'Internship',a:'Sep 22',u:'1 wk ago',stat:{by:'rules',from:'Applied',to:'Rejected',subj:'Your application to Juniper Mobility',date:'Nov 26'}},
+      {c:'Stonebridge Analytics',r:'Data Engineering Intern',y:'Summer (year unknown)',s:'Applied',t:'Internship',a:'Nov 14',u:'2 wk ago'},
+      {c:'Alder & Finch',r:'Technology Analyst Intern, Summer 2027 – Engineering Division',y:'Summer 2027',s:'Withdrawn',t:'Internship',a:'Sep 9',u:'2 wk ago',stat:{by:'you',from:'Applied',to:'Withdrawn',date:'Nov 20'}},
+      {c:'Pinecrest Games',r:'Gameplay Engineering Intern – Summer 2027',y:'Summer 2027',s:'Rejected',t:'Internship',a:'Sep 15',u:'2 wk ago',stat:{by:'rules',from:'Applied',to:'Rejected',subj:'Update on your candidacy',date:'Nov 19'}},
+      {c:'Cobalt Ridge',r:'Software Development Engineer Intern – 2027 (Multiple Locations) – Job ID 7731042',y:'Summer 2027',s:'Applied',t:'Internship',a:'Oct 27',u:'3 wk ago'},
+      {c:'Saltmarsh Energy',r:'Controls Software Intern',y:'Unknown',s:'Unknown',t:'Unknown',a:'',u:'3 wk ago',cb:'ai',tint:{cycle:'need'}},
+      {c:'Lumen Fabrication',r:'Manufacturing Software Engineering Intern, Summer 2027',y:'Summer 2027',s:'Rejected',t:'Internship',a:'Sep 6',u:'3 wk ago',stat:{by:'rules',from:'Applied',to:'Rejected',subj:'Update on your candidacy',date:'Nov 14'}},
+      {c:'Riverbend Logistics',r:'Software Engineer Intern – Summer 2027',y:'Summer 2027',s:'Applied',t:'Internship',a:'Oct 30',u:'1 mo ago'},
+      {c:'Northwind Robotics',r:'2027 Summer Intern, BS/MS, Software Engineering – Motion Planning',y:'Summer 2027',s:'Rejected',t:'Internship',a:'Sep 3',u:'1 mo ago',stat:{by:'rules',from:'Applied',to:'Rejected',subj:'Your application to Northwind Robotics',date:'Nov 3'}},
+      {c:'Quarry Labs',r:'Infrastructure Engineering Intern',y:'Summer 2027',s:'Applied',t:'Internship',a:'Oct 11',u:'1 mo ago',cb:'you'},
+      {c:'Tessellate AI',r:'Machine Learning Engineer Intern – Summer 2027 (PhD/MS)',y:'Summer 2027',s:'Rejected',t:'Internship',a:'Sep 12',u:'1 mo ago',stat:{by:'ai',from:'Applied',to:'Rejected',subj:'Update on your candidacy',date:'Oct 31'}},
+      {c:'Halcyon Bio',r:'Software Engineer Intern, Lab Automation',y:'2027 (season unknown)',s:'Applied',t:'Internship',a:'Oct 2',u:'1 mo ago'},
+      {c:'Meridian Grid',r:'Software Engineer Intern – Summer 2027',y:'Summer 2027',s:'Rejected',t:'Internship',a:'Sep 30',u:'2 mo ago',stat:{by:'rules',from:'Applied',to:'Rejected',subj:'Update on your candidacy',date:'Oct 9'}},
+      {c:'Kestrel Security',r:'Software Engineering Intern',y:'Summer 2027',s:'Applied',t:'Internship',a:'Oct 8',u:'2 mo ago',cb:'you'}
+    ];
+    const slug = c => c.toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-');
+    const mk = (r, i) => {
+      const st = {}, on = {};
+      const isSel = i === selI;
+      COLS.forEach(c => {
+        const t = r.tint && r.tint[c];
+        let css = t ? TINT[t] : (isSel ? 'background:#F6F8FD;' : '');
+        if (isSel && c === selC) css += 'box-shadow:inset 0 0 0 2px #2B59C3;';
+        st[c] = css;
+        on[c] = () => this.setState({selI: i, selC: c});
+      });
+      let cyMain = r.y, cySub = '';
+      if (r.y === 'Unknown') { cyMain = 'Unknown'; cySub = 'set cycle'; }
+      else if (r.y.indexOf('(season unknown)') > -1) { cyMain = r.y.slice(0, 4); cySub = 'season unknown'; }
+      else if (r.y.indexOf('(year unknown)') > -1) { cyMain = r.y.split(' ')[0]; cySub = 'year unknown'; }
+      return Object.assign({}, r, {
+        n: i + 1, rowLabel: 'Select row ' + (i + 1), isSel, st, on,
+        chip: CHIP[r.s],
+        cyMain, cySub, hasSub: !!cySub, isNew: !!r.nw,
+        cyStyle: r.y === 'Unknown' ? 'color:#5E4100;font-weight:500;' : '',
+        cySubStyle: r.y === 'Unknown' ? 'color:#7A5600;text-decoration:underline;text-underline-offset:2px;font-size:12px;' : 'color:#5B626C;font-size:12px;',
+        tStyle: r.t === 'Unknown' ? 'color:#5B626C;font-style:italic;' : '',
+        aText: r.a || 'Unknown', aStyle: r.a ? '' : 'color:#5B626C;font-style:italic;',
+        numStyle: 'justify-content:flex-start;font-size:11px;padding:0 6px 0 8px;' + (isSel ? 'background:#DCE6FA;color:#1E3F8A;font-weight:600;' : 'background:#F6F7F8;color:#4F5661;')
+      });
+    };
+    const all = D.map(mk);
+    const keep = r => !filter || r.s === filter;
+    const active = all.slice(0, 7).filter(keep);
+    const other = all.slice(7).filter(keep);
+
+    const R = D[selI];
+    const val = {company:R.c, role:R.r, cycle:R.y, status:R.s, type:R.t, applied:R.a || 'Unknown', updated:R.u};
+    const f = {ref: LET[selC] + (selI + 1), field: NAME[selC], value: val[selC], isStatus: selC === 'status', isText: selC !== 'status', chip: CHIP[R.s],
+      hasChange:false, hasNote:false, hasEmail:false, hasDate:false, canUndo:false, needAction:false};
+    let who = 'you', p = null;
+    if (selC === 'cycle' && R.y === 'Unknown') {
+      who = 'need'; f.hasNote = true; f.needAction = true;
+      f.note = 'No season or year found in the email or the role title. Left blank on purpose.';
+    } else if ((selC === 'status' || selC === 'updated') && R.stat) {
+      p = R.stat; who = p.by; f.hasChange = true; f.from = p.from; f.to = p.to;
+      f.canUndo = p.by !== 'you' && !!(R.tint && R.tint.status);
+    } else {
+      const by = R.cb || 'rules';
+      who = by;
+      p = by === 'you' ? {date: (R.a || 'Oct 2') + ', 2026'} : {subj: (by === 'ai' ? 'Thanks for your interest in ' : 'Your application to ') + R.c, date: (R.a || 'Nov 15') + ', 2026'};
+      f.hasNote = true; f.note = by === 'you' ? 'Row added by hand' : 'Row created';
+    }
+    if (p) {
+      f.hasDate = !!p.date; f.date = p.date;
+      if (p.subj) { f.hasEmail = true; f.subject = p.subj; f.sender = 'careers@' + slug(R.c) + '.example'; }
+    }
+    const whoArr = WHO[who];
+    f.who = (selC !== 'status' && selC !== 'updated' && who !== 'need' && who !== 'you') ? whoArr[0].replace('Set by', 'Created by') : (who === 'you' && !R.stat ? 'Entered by you' : whoArr[0]);
+    f.whoStyle = whoArr[1];
+
+    const TOT = [['Applied',279],['OA received',4],['Interviewing',12],['Offer',1],['Rejected',96],['Withdrawn',4],['Unknown',2]];
+    const counts = TOT.map(([label, n]) => {
+      const on = filter === label;
+      return {label, n, pressed: on ? 'true' : 'false', sw: CHIP[label] + 'border-radius:3px;',
+        style: 'height:24px;padding:0 8px;font-size:12px;' + (on ? 'background:#EEF3FD;border-color:#2B59C3;color:#1E3F8A;' : 'border-color:transparent;background:transparent;'),
+        on: () => this.setState({filter: on ? '' : label})};
+    });
+    return {
+      f, active, other, counts, filter,
+      hasFilter: !!filter, hasActive: active.length > 0, hasOther: other.length > 0, showMore: !filter,
+      needSw: need,
+      clearFilter: () => this.setState({filter: ''}),
+      shown: filter ? (active.length + other.length) + ' of ' + (TOT.find(x => x[0] === filter)[1]) + ' ' + filter + ' shown' : '25 of 398 shown',
+      letters: COLS.map(c => ({k: LET[c], style: 'height:22px;justify-content:center;font-weight:500;font-size:11px;' + (c === selC ? 'background:#DCE6FA;color:#1E3F8A;' : 'background:#EEF0F2;color:#4F5661;') + (c === 'company' ? 'position:sticky;left:44px;z-index:2;' : '')})).concat([{k: '', style: 'height:22px;background:#EEF0F2;'}])
+    };
+  }
+}
+</script>
+</body>
+</html>

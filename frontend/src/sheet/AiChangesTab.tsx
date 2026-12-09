@@ -2,7 +2,8 @@ import { useState } from "react";
 
 import { reconsiderAiChange, undoAiChange } from "../api/client";
 import type { AiChange, Application } from "../api/types";
-import { formatFieldValue, formatTimestamp, UNKNOWN } from "../applications/labels";
+import { formatFieldValue, UNKNOWN } from "../applications/labels";
+import { formatDateTime } from "../format/dates";
 import { aiChangeError } from "./aiMarkers";
 
 type Props = {
@@ -12,6 +13,7 @@ type Props = {
   error: string | null;
   onRetry: () => void;
   onChanged: () => Promise<void> | void;
+  emptyMessage?: string;
 };
 
 function summary(change: AiChange, applications: Application[]): string {
@@ -31,7 +33,7 @@ function summary(change: AiChange, applications: Application[]): string {
   return `${company} → ${field ? formatFieldValue(field, value.after) : UNKNOWN}`;
 }
 
-export function AiChangesTab({ changes, applications, loading, error, onRetry, onChanged }: Props) {
+export function AiChangesTab({ changes, applications, loading, error, onRetry, onChanged, emptyMessage = "No AI changes yet." }: Props) {
   const [visibleCount, setVisibleCount] = useState(50);
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -55,11 +57,11 @@ export function AiChangesTab({ changes, applications, loading, error, onRetry, o
   return <div className="ai-changes">
     {actionError && <p role="alert" className="error">{actionError}</p>}
     {error && <div role="alert" className="error"><p>Could not load AI changes: {error}</p><button type="button" disabled={loading} onClick={onRetry}>Retry AI changes</button></div>}
-    {changes.length === 0 && <p className="empty">{loading ? "Loading AI changes…" : "No AI changes yet."}</p>}
+    {changes.length === 0 && <p className="empty">{loading ? "Loading AI changes…" : emptyMessage}</p>}
     <ul className="ai-change-list">{changes.slice(0, visibleCount).map((change) => (
       <li key={change.message_id}>
         <span>{summary(change, applications)}</span>
-        <small>{formatTimestamp(change.received_at)}</small>
+        <small>{formatDateTime(change.received_at)}</small>
         {change.source_url && <a href={change.source_url} target="_blank" rel="noopener noreferrer">Open email</a>}
         {change.action !== "ignored" && (change.undone_at ? <span>Already undone.</span> : <button type="button" disabled={busy === change.message_id} onClick={() => void act(change, "undo")}>Undo</button>)}
         {change.action === "ignored" && !reconsidered.includes(change.message_id) && <button type="button" disabled={busy === change.message_id} onClick={() => void act(change, "reconsider")}>This was an application</button>}

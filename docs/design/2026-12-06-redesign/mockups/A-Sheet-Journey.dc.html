@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A · Sheet — Journey & export</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#fff}
+a{color:#2456c4}a:hover{color:#1a3f8f}
+*{box-sizing:border-box}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{height:30px;padding:0 11px;border:1px solid #D5D8DD;border-radius:6px;background:#fff;font-size:13px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+.btn:focus-visible,.tab:focus-visible,.fld:focus-visible{outline:2px solid #2B59C3;outline-offset:1px}
+.fld{height:30px;border:1px solid #D5D8DD;border-radius:6px;background:#fff;padding:0 8px;font-size:13px}
+.lbl{font-size:12px;font-weight:500;color:#4F5661}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+.chip{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:4px;font-size:12px;font-weight:500;white-space:nowrap}
+.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.tab{display:inline-flex;align-items:center;gap:7px;padding:0 14px;border:0;background:transparent;font-size:13px;color:#3C434D;cursor:pointer;white-space:nowrap}
+.td{padding:0 12px;height:34px;border-bottom:1px solid #E7E8EA;font-size:13px;text-align:right;white-space:nowrap}
+.dl{display:flex;align-items:center;gap:10px;width:100%;padding:6px 10px;border:0;border-radius:6px;background:transparent;text-align:left;cursor:pointer}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</helmet>
+<div style="width:100%;min-height:1380px;display:flex;flex-direction:column;background:#fff;color:#1B1F24;font-family:'IBM Plex Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums">
+
+  <header style="display:flex;align-items:center;gap:16px;height:52px;padding:0 16px;border-bottom:1px solid #E3E5E8;flex-wrap:wrap">
+    <div style="display:flex;align-items:center;gap:9px;font-weight:600;font-size:15px;letter-spacing:-0.01em">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22"><rect x="1" y="1" width="20" height="20" rx="5" fill="#1B1F24"></rect><path d="M6 8h10M6 11.5h10M6 15h6M9.5 5v13" stroke="#fff" stroke-width="1.4" fill="none"></path></svg>
+      Application Tracker
+    </div>
+    <div style="position:relative;width:420px;max-width:100%">
+      <label for="q" class="sr">Search applications</label>
+      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" style="position:absolute;left:10px;top:9px" fill="none" stroke="#646B76" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5 14 14"></path></svg>
+      <input id="q" type="search" placeholder="Search 398 applications by company, role, or email" style="width:100%;height:33px;border:1px solid #D5D8DD;border-radius:7px;padding:0 34px 0 32px;font-size:13px;background:#F9FAFB">
+      <span class="mono" style="position:absolute;right:8px;top:7px;font-size:11px;color:#4F5661;border:1px solid #D5D8DD;border-radius:4px;padding:1px 5px;background:#fff">/</span>
+    </div>
+    <div style="flex:1"></div>
+    <div role="status" style="display:flex;align-items:center;gap:8px;height:32px;padding:0 4px 0 12px;border-radius:16px;background:#FFF1E0;border:1px solid #EFC594;color:#7A4100;font-size:13px">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#B5600B" stroke-width="1.6"><path d="M8 2 15 14H1z"></path><path d="M8 6.5v3.5M8 12v.2"></path></svg>
+      <span style="font-weight:600">Gmail disconnected</span><span aria-hidden="true">·</span><span>last sync Nov 27</span>
+      <button class="btn" style="height:24px;border-radius:12px;border-color:#D99A55;color:#7A4100;font-weight:600;font-size:12px">Reconnect</button>
+    </div>
+    <span style="font-size:12px;color:#4F5661">Auto-tracking on · AI 0 of 50 today</span>
+    <div aria-label="Account" style="width:30px;height:30px;border-radius:50%;background:#E4E7EB;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#2F3640">RM</div>
+  </header>
+
+  <div style="display:flex;align-items:flex-end;gap:14px;padding:14px 24px 12px;border-bottom:1px solid #E3E5E8;background:#FAFAFB;flex-wrap:wrap">
+    <div style="margin-right:10px">
+      <div style="font-size:18px;font-weight:600;letter-spacing:-0.01em">Journey</div>
+      <div style="font-size:12px;color:#4F5661;margin-top:2px">Built from each row's status history</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:4px"><label class="lbl" for="cy">Cycle</label>
+      <select id="cy" class="fld" style="width:150px"><option>Summer 2027</option><option>Fall 2027</option><option>Spring 2027</option></select></div>
+    <div style="display:flex;flex-direction:column;gap:4px"><label class="lbl" for="rt">Role type</label>
+      <select id="rt" class="fld" style="width:160px"><option>All role types</option><option>Internship</option><option>Co-op</option><option>New grad full-time</option></select></div>
+    <div style="display:flex;flex-direction:column;gap:4px"><span class="lbl" id="dr">Applied between</span>
+      <div style="display:flex;align-items:center;gap:6px" role="group" aria-labelledby="dr">
+        <label for="d1" class="sr">From</label><input id="d1" class="fld" style="width:118px" value="Aug 1, 2026">
+        <span style="color:#4F5661">to</span>
+        <label for="d2" class="sr">To</label><input id="d2" class="fld" style="width:118px" value="Oct 31, 2026">
+      </div></div>
+    <div style="display:flex;flex-direction:column;gap:4px"><label class="lbl" for="nr">No response after</label>
+      <div style="display:flex;align-items:center;gap:6px"><input id="nr" class="fld mono" style="width:56px" value="30"><span style="font-size:13px;color:#4F5661">days</span></div></div>
+    <div style="flex:1"></div>
+    <div style="display:flex;align-items:center;gap:8px;height:30px;font-size:12px;color:#3C434D">
+      <span style="display:inline-flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:2px;background:#5236B0"></span>Active stage</span>
+      <span style="display:inline-flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:2px;background:#B4574A"></span>Exit</span>
+      <span style="display:inline-flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:2px;border:1.5px dashed #5236B0"></span>Still in stage</span>
+    </div>
+  </div>
+
+  <div role="note" style="display:flex;align-items:center;gap:10px;padding:10px 24px;font-size:13px;color:#3C434D;border-bottom:1px solid #EEF0F2;flex-wrap:wrap">
+    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#4F5661" stroke-width="1.4"><circle cx="8" cy="8" r="6.2"></circle><path d="M8 7.2v4M8 4.8v.2"></path></svg>
+    <span>Showing <b>212</b> of 224 Summer 2027 applications.</span>
+    <span style="display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:4px;border:1px dashed #948D82;color:#3C434D"><b>12</b> with unknown status not shown</span>
+    <a href="#">Review them</a>
+    <span style="color:#9AA0A8" aria-hidden="true">|</span>
+    <span><b>31</b> rows say “2027 (season unknown)” and are in no cycle yet.</span>
+    <a href="#">Set cycle</a>
+  </div>
+
+  <main style="flex:1;padding:18px 24px 24px;display:flex;flex-direction:column;gap:18px">
+    <section aria-label="Summer 2027 journey" style="position:relative;border:1px solid #E3E5E8;border-radius:10px;background:#fff">
+      <div style="display:flex;align-items:center;gap:12px;height:52px;padding:0 16px;border-bottom:1px solid #EEF0F2">
+        <h2 style="margin:0;font-size:14px;font-weight:600">Summer 2027 · all role types</h2>
+        <span style="font-size:12px;color:#4F5661">Click a stage or flow to filter Applications</span>
+        <div style="flex:1"></div>
+        <button class="btn">Reset selection</button>
+        <button class="btn" onClick="{{toggleExport}}" aria-expanded="{{exportExpanded}}" aria-haspopup="dialog" style="{{exportBtnStyle}}">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 11v2.5h11V11"></path></svg>Export
+          <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 3.5 5 6.5 8 3.5"></path></svg>
+        </button>
+      </div>
+      <div style="overflow-x:auto;padding:8px 16px 12px">
+        <svg role="img" aria-label="Sankey diagram of 212 Summer 2027 applications from Applied through OA received and Interviewing to 3 offers" viewBox="0 0 1360 640" style="width:100%;min-width:900px;height:auto;display:block;font-family:'IBM Plex Sans',system-ui,sans-serif">
+<path d="M164 566C437.0 566 437.0 566 710 566L710 580C437.0 580 437.0 580 164 580Z" fill="#5236B0" fill-opacity="0.5" stroke="#5236B0" stroke-width="1.5" style="cursor:pointer"><title>Applied to Interviewing, 7 applications. Click to filter.</title></path>
+<path d="M164 522C297.0 522 297.0 492 430 492L430 536C297.0 536 297.0 566 164 566Z" fill="#C9961A" fill-opacity="0.24" style="cursor:pointer"><title>Applied to OA received, 22 applications. Click to filter.</title></path>
+<path d="M164 400C297.0 400 297.0 348 430 348L430 470C297.0 470 297.0 522 164 522Z" fill="#8E949C" fill-opacity="0.24" style="cursor:pointer"><title>Applied to No response, 61 applications. Click to filter.</title></path>
+<path d="M164 164C297.0 164 297.0 92 430 92L430 328C297.0 328 297.0 400 164 400Z" fill="#B4574A" fill-opacity="0.24" style="cursor:pointer"><title>Applied to Rejected, 118 applications. Click to filter.</title></path>
+<path d="M164 156C297.0 156 297.0 66 430 66L430 74C297.0 74 297.0 164 164 164Z" fill="#8C867D" fill-opacity="0.24" style="cursor:pointer"><title>Applied to Withdrawn, 4 applications. Click to filter.</title></path>
+<path d="M444 520C577.0 520 577.0 550 710 550L710 566C577.0 566 577.0 536 444 536Z" fill="#5236B0" fill-opacity="0.24" style="cursor:pointer"><title>OA received to Interviewing, 8 applications. Click to filter.</title></path>
+<path d="M444 502C577.0 502 577.0 422 710 422L710 440C577.0 440 577.0 520 444 520Z" fill="#B4574A" fill-opacity="0.24" style="cursor:pointer"><title>OA received to Rejected after OA, 9 applications. Click to filter.</title></path>
+<path d="M444 492C577.0 492 577.0 390 710 390L710 400C577.0 400 577.0 502 444 502Z" fill="#C9961A" fill-opacity="0.24" style="cursor:pointer"><title>OA received, still waiting, 5 applications. Click to filter.</title></path>
+<path d="M724 574C857.0 574 857.0 574 990 574L990 580C857.0 580 857.0 580 724 580Z" fill="#1C6A40" fill-opacity="0.24" style="cursor:pointer"><title>Interviewing to Offer, 3 applications. Click to filter.</title></path>
+<path d="M724 570C857.0 570 857.0 540 990 540L990 544C857.0 544 857.0 574 724 574Z" fill="#5236B0" fill-opacity="0.24" style="cursor:pointer"><title>Still interviewing, 2 applications. Click to filter.</title></path>
+<path d="M724 566C857.0 566 857.0 510 990 510L990 514C857.0 514 857.0 570 724 570Z" fill="#8C867D" fill-opacity="0.24" style="cursor:pointer"><title>Interviewing to Withdrew, 2 applications. Click to filter.</title></path>
+<path d="M724 550C857.0 550 857.0 468 990 468L990 484C857.0 484 857.0 566 724 566Z" fill="#B4574A" fill-opacity="0.24" style="cursor:pointer"><title>Interviewing to Rejected after interview, 8 applications. Click to filter.</title></path>
+<rect x="150" y="156" width="14" height="424" rx="2" fill="#39465A" style="cursor:pointer"></rect>
+<rect x="430" y="492" width="14" height="44" rx="2" fill="#C9961A" style="cursor:pointer"></rect>
+<rect x="430" y="348" width="14" height="122" rx="2" fill="#8E949C" style="cursor:pointer"></rect>
+<rect x="430" y="92" width="14" height="236" rx="2" fill="#B4574A" style="cursor:pointer"></rect>
+<rect x="430" y="66" width="14" height="8" rx="2" fill="#8C867D" style="cursor:pointer"></rect>
+<rect x="710" y="550" width="14" height="30" rx="2" fill="#5236B0" style="cursor:pointer"></rect>
+<rect x="710" y="422" width="14" height="18" rx="2" fill="#B4574A" style="cursor:pointer"></rect>
+<rect x="710.75" y="390.75" width="12.5" height="8.5" fill="#fff" stroke="#C9961A" stroke-width="1.5" stroke-dasharray="3 2" style="cursor:pointer"></rect>
+<rect x="990" y="574" width="14" height="6" rx="2" fill="#1C6A40" style="cursor:pointer"></rect>
+<rect x="990.75" y="540.75" width="12.5" height="2.5" fill="#fff" stroke="#5236B0" stroke-width="1.5" stroke-dasharray="3 2" style="cursor:pointer"></rect>
+<rect x="990" y="510" width="14" height="4" rx="2" fill="#8C867D" style="cursor:pointer"></rect>
+<rect x="990" y="468" width="14" height="16" rx="2" fill="#B4574A" style="cursor:pointer"></rect>
+<g font-size="13" fill="#1B1F24">
+<text x="138" y="362" text-anchor="end" font-weight="600">Applied</text>
+<text x="138" y="388" text-anchor="end" font-size="24" font-weight="600">212</text>
+<text x="452" y="74"><tspan font-weight="600">Withdrawn</tspan><tspan dx="6" fill="#4F5661">4</tspan></text>
+<text x="452" y="90" font-size="12" fill="#5B626C">before any interview</text>
+<text x="452" y="205"><tspan font-weight="600">Rejected</tspan><tspan dx="6" fill="#4F5661">118</tspan></text>
+<text x="452" y="222" font-size="12" fill="#5B626C">without an interview</text>
+<text x="452" y="404"><tspan font-weight="600">No response</tspan><tspan dx="6" fill="#4F5661">61</tspan></text>
+<text x="452" y="421" font-size="12" fill="#5B626C">no update in 30+ days</text>
+<text x="430" y="555"><tspan font-weight="600" fill="#6E4F00">OA received</tspan><tspan dx="6" fill="#4F5661">22</tspan></text>
+<text x="732" y="399"><tspan font-weight="600">Awaiting OA result</tspan><tspan dx="6" fill="#4F5661">5</tspan></text>
+<text x="732" y="436"><tspan font-weight="600">Rejected after OA</tspan><tspan dx="6" fill="#4F5661">9</tspan></text>
+<text x="710" y="600"><tspan font-weight="600" fill="#5236B0">Interviewing</tspan><tspan dx="6" fill="#4F5661">15</tspan></text>
+<text x="1012" y="480"><tspan font-weight="600">Rejected after interview</tspan><tspan dx="6" fill="#4F5661">8</tspan></text>
+<text x="1012" y="516"><tspan font-weight="600">Withdrew</tspan><tspan dx="6" fill="#4F5661">2</tspan></text>
+<text x="1012" y="546"><tspan font-weight="600">Still interviewing</tspan><tspan dx="6" fill="#4F5661">2</tspan></text>
+<text x="990" y="600"><tspan font-weight="600" fill="#1C6A40">Offer</tspan><tspan dx="6" fill="#4F5661">3</tspan></text>
+<path d="M1004 577H1180" stroke="#8E949C" stroke-width="1.5" stroke-dasharray="4 4" fill="none"></path>
+<rect x="1180.75" y="568.75" width="12.5" height="16.5" rx="2" fill="#fff" stroke="#8E949C" stroke-width="1.5" stroke-dasharray="3 2"></rect>
+<text x="1204" y="575" font-weight="600" fill="#3C434D">Accepted / Declined</text>
+<text x="1204" y="591" font-size="12" fill="#5B626C">optional · set by you</text>
+<path d="M300 586l7 8h-14z" fill="#1B1F24"></path>
+<rect x="190" y="594" width="232" height="42" rx="6" fill="#1B1F24"></rect>
+<text x="204" y="612" fill="#fff" font-weight="600">Applied → Interviewing · 7</text>
+<text x="204" y="628" font-size="12" fill="#D3D7DC">Click to filter Applications</text>
+</g>
+        </svg>
+      </div>
+
+      <sc-if value="{{exportOpen}}" hint-placeholder-val="{{ true }}">
+        <div role="dialog" aria-label="Export journey" style="position:absolute;top:46px;right:16px;width:420px;max-width:calc(100% - 32px);background:#fff;border:1px solid #D5D8DD;border-radius:10px;box-shadow:0 12px 32px rgba(17,24,39,.14),0 2px 6px rgba(17,24,39,.06);z-index:5">
+          <div style="display:flex;align-items:center;padding:12px 14px 8px">
+            <div style="font-size:14px;font-weight:600">Export Summer 2027 journey</div>
+            <div style="flex:1"></div>
+            <button class="btn" onClick="{{toggleExport}}" aria-label="Close export" style="width:28px;height:28px;padding:0;justify-content:center;border-color:transparent"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#3C434D" stroke-width="1.6"><path d="M2 2l8 8M10 2 2 10"></path></svg></button>
+          </div>
+          <div style="padding:0 14px">
+            <label for="smt" class="lbl" style="display:block;margin-bottom:6px">SankeyMATIC text</label>
+            <textarea id="smt" readonly rows="6" class="mono" style="width:100%;resize:none;border:1px solid #D5D8DD;border-radius:6px;background:#F9FAFB;padding:8px 10px;font-size:12px;line-height:1.5;color:#1B1F24">Applied [118] Rejected
+Applied [61] No response
+Applied [4] Withdrawn
+Applied [22] OA received
+Applied [7] Interviewing
+OA received [9] Rejected after OA
+OA received [8] Interviewing
+OA received [5] Awaiting OA result
+Interviewing [8] Rejected after interview
+Interviewing [2] Withdrew
+Interviewing [2] Still interviewing
+Interviewing [3] Offer</textarea>
+            <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
+              <button class="btn" style="background:#1B1F24;border-color:#1B1F24;color:#fff"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.4"><rect x="5" y="5" width="9" height="9" rx="1.5"></rect><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H11"></path></svg>Copy SankeyMATIC text</button>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#3C434D"><input type="checkbox">Include node colors</label>
+            </div>
+            <div style="font-size:12px;color:#4F5661;margin-top:6px">12 lines · paste into SankeyMATIC to restyle</div>
+          </div>
+          <div style="height:1px;background:#EEF0F2;margin:12px 0 6px"></div>
+          <div style="padding:0 6px">
+            <button class="dl"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#3C434D" stroke-width="1.4"><rect x="2" y="3" width="14" height="12" rx="1.5"></rect><path d="m3 13 4-4 3 3 2-2 3 3"></path><circle cx="12" cy="6.5" r="1.2"></circle></svg><span style="flex:1"><span style="display:block;font-size:13px;font-weight:500">Download PNG</span><span style="display:block;font-size:12px;color:#4F5661">2720 × 1280, white background</span></span></button>
+            <button class="dl"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#3C434D" stroke-width="1.4"><path d="M4 2.5h7l3 3v10H4z"></path><path d="M7 10.5 5.5 12 7 13.5M11 10.5l1.5 1.5-1.5 1.5"></path></svg><span style="flex:1"><span style="display:block;font-size:13px;font-weight:500">Download SVG</span><span style="display:block;font-size:12px;color:#4F5661">Vector, labels stay editable</span></span></button>
+            <button class="dl"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#3C434D" stroke-width="1.4"><rect x="2.5" y="3" width="13" height="12" rx="1.5"></rect><path d="M2.5 7h13M2.5 11h13M7 3v12"></path></svg><span style="flex:1"><span style="display:block;font-size:13px;font-weight:500">Download CSV (rows + status history)</span><span style="display:block;font-size:12px;color:#4F5661">224 rows · 583 status events, unknowns included</span></span></button>
+          </div>
+          <div style="padding:8px 14px 12px;font-size:12px;color:#4F5661;border-top:1px solid #EEF0F2;margin-top:6px">Uses the filters above: Summer 2027 · All role types · applied Aug 1 – Oct 31, 2026</div>
+        </div>
+      </sc-if>
+    </section>
+
+    <div style="display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px">
+      <section aria-label="Stage counts" style="border:1px solid #E3E5E8;border-radius:10px;overflow:hidden">
+        <div style="display:flex;align-items:center;height:44px;padding:0 14px;border-bottom:1px solid #EEF0F2">
+          <h2 style="margin:0;font-size:14px;font-weight:600">Stage counts</h2>
+          <div style="flex:1"></div>
+          <span style="font-size:12px;color:#4F5661">Counts reach a stage at any point</span>
+        </div>
+        <div style="overflow-x:auto">
+          <table style="width:100%;border-collapse:collapse;min-width:520px">
+            <thead><tr style="background:#F6F7F8">
+              <th class="td" style="text-align:left;font-size:12px;font-weight:600;color:#3C434D">Stage</th>
+              <th class="td" style="font-size:12px;font-weight:600;color:#3C434D">Reached</th>
+              <th class="td" style="font-size:12px;font-weight:600;color:#3C434D">% of applied</th>
+              <th class="td" style="font-size:12px;font-weight:600;color:#3C434D">Rejected here</th>
+              <th class="td" style="font-size:12px;font-weight:600;color:#3C434D">Withdrew</th>
+              <th class="td" style="font-size:12px;font-weight:600;color:#3C434D">Still here</th>
+            </tr></thead>
+            <tbody>
+              <sc-for list="{{stages}}" as="g" hint-placeholder-count="4">
+                <tr>
+                  <td class="td" style="text-align:left"><a href="#" style="text-decoration:none;color:#1B1F24;display:inline-flex;align-items:center;gap:8px"><span class="chip" style="{{g.chip}}">{{g.name}}</span></a></td>
+                  <td class="td mono" style="font-weight:500">{{g.n}}</td>
+                  <td class="td mono" style="color:#3C434D">{{g.pct}}</td>
+                  <td class="td mono" style="color:#3C434D">{{g.rej}}</td>
+                  <td class="td mono" style="color:#3C434D">{{g.wd}}</td>
+                  <td class="td" style="color:#3C434D">{{g.still}}</td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+        <div style="padding:10px 14px;font-size:12px;color:#4F5661">Offer → Accepted or Declined isn't tracked from email. <a href="#">Add it as a manual step</a></div>
+      </section>
+
+      <section aria-label="Selected flow" style="border:1px solid #E3E5E8;border-radius:10px;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:10px;height:44px;padding:0 14px;border-bottom:1px solid #EEF0F2">
+          <span style="width:10px;height:10px;border-radius:2px;background:#5236B0"></span>
+          <h2 style="margin:0;font-size:14px;font-weight:600">Applied → Interviewing</h2>
+          <span class="mono" style="font-size:12px;color:#4F5661">7 rows</span>
+          <div style="flex:1"></div>
+          <button class="btn" style="background:#1B1F24;border-color:#1B1F24;color:#fff">Show 7 in Applications</button>
+        </div>
+        <div style="font-size:12px;color:#4F5661;padding:8px 14px 4px">Skipped the OA. Current status shown.</div>
+        <sc-for list="{{flowRows}}" as="r" hint-placeholder-count="7">
+          <div style="display:grid;grid-template-columns:150px minmax(0,1fr) 112px 70px;align-items:center;gap:10px;height:34px;padding:0 14px;border-bottom:1px solid #EEF0F2;font-size:13px">
+            <span class="t" style="font-weight:500">{{r.c}}</span>
+            <span class="t" style="color:#3C434D">{{r.r}}</span>
+            <span><span class="chip" style="{{r.chip}}">{{r.s}}</span></span>
+            <span style="color:#4F5661;text-align:right">{{r.u}}</span>
+          </div>
+        </sc-for>
+      </section>
+    </div>
+  </main>
+
+  <nav aria-label="Workbook sheets" style="display:flex;align-items:stretch;height:38px;padding:0 8px;gap:2px;background:#F1F2F4;border-top:1px solid #D5D8DD;overflow-x:auto">
+    <button class="tab">Applications <span class="mono" style="font-size:12px;color:#4F5661">398</span></button>
+    <button class="tab">Needs you <span style="min-width:20px;height:18px;padding:0 6px;border-radius:9px;background:#2B59C3;color:#fff;font-size:11px;font-weight:600;display:inline-flex;align-items:center;justify-content:center">6</span></button>
+    <button class="tab" aria-current="page" style="background:#fff;color:#1B1F24;font-weight:600;box-shadow:inset 0 -2px 0 #2B59C3,1px 0 0 #D5D8DD,-1px 0 0 #D5D8DD">Journey</button>
+    <button class="tab">Change log <span class="mono" style="font-size:12px;color:#4F5661">14</span></button>
+    <button class="tab">Ignored mail <span class="mono" style="font-size:12px;color:#4F5661">212</span></button>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1380}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.state || {};
+    const open = s.exportOpen === undefined ? true : s.exportOpen;
+    const CHIP = {
+      'Applied':'background:#EDF0F4;color:#39465A;',
+      'OA received':'background:#F5D37A;color:#4A3300;',
+      'Interviewing':'background:#5236B0;color:#fff;',
+      'Offer':'background:#1C6A40;color:#fff;',
+      'Rejected':'background:#F7E7E4;color:#8A3528;',
+      'Withdrawn':'background:#fff;color:#57534D;box-shadow:inset 0 0 0 1px #C3BEB6;'
+    };
+    const stages = [
+      {name:'Applied', n:212, pct:'100%', rej:118, wd:4, still:'61 no response'},
+      {name:'OA received', n:22, pct:'10.4%', rej:9, wd:0, still:'5 awaiting result'},
+      {name:'Interviewing', n:15, pct:'7.1%', rej:8, wd:2, still:'2 in process'},
+      {name:'Offer', n:3, pct:'1.4%', rej:'—', wd:'—', still:'3 · decision not tracked'}
+    ].map(g => Object.assign(g, {chip: CHIP[g.name]}));
+    const flowRows = [
+      {c:'Vantage Orbital', r:'Ground Software Engineering Intern', s:'Offer', u:'6 d ago'},
+      {c:'Northwind Robotics', r:'2027 Summer Intern, BS/MS, Software Engineering – Perception', s:'Interviewing', u:'2 d ago'},
+      {c:'Cobalt Ridge', r:'Software Development Engineer Intern – Summer 2027', s:'Interviewing', u:'1 wk ago'},
+      {c:'Juniper Mobility', r:'Backend Engineering Intern, Summer 2027', s:'Withdrawn', u:'2 wk ago'},
+      {c:'Quarry Labs', r:'Platform Engineering Intern – Summer 2027', s:'Rejected', u:'3 wk ago'},
+      {c:'Alder & Finch', r:'Software Engineer Intern, Summer 2027 – Payments', s:'Rejected', u:'1 mo ago'},
+      {c:'Brightwater Health', r:'Software Engineering Intern – Patient Apps, Summer 2027', s:'Rejected', u:'1 mo ago'}
+    ].map(r => Object.assign(r, {chip: CHIP[r.s]}));
+    return {
+      stages, flowRows,
+      exportOpen: open,
+      exportExpanded: open ? 'true' : 'false',
+      exportBtnStyle: open ? 'background:#EEF3FD;border-color:#2B59C3;color:#1E3F8A;' : '',
+      toggleExport: () => this.setState({exportOpen: !open})
+    };
+  }
+}
+</script>
+</body>
+</html>

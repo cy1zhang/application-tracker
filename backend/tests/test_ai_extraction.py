@@ -29,6 +29,7 @@ FIELDS = (
     "year",
     "status",
     "requisition_id",
+    "interview_round",
 )
 
 
@@ -423,15 +424,15 @@ def test_schema_lists_kind_enum():
 
 def test_prompt_mentions_kind_definition():
     system = _prompt("body").system
-    assert system.endswith(
+    assert (
         "Set kind to application_update only when the email reports the status of a "
         "job the recipient applied to (applied, assessment, interview, offer, "
         "rejection, or withdrawal), even if no earlier confirmation exists; use "
         "recruiter_outreach for unsolicited interest in a role the recipient has not "
         "applied to, job_alert for job recommendations or listings, "
         "newsletter_or_event for newsletters, events, and marketing, and other for "
-        "anything else."
-    )
+        "anything else. "
+    ) in system
 
 
 def test_validated_extraction_carries_kind():

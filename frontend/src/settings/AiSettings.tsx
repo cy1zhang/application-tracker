@@ -93,6 +93,9 @@ export function AiSettings() {
   }
 
   const configured = settings?.provider != null;
+  // A key can outlive the deployment's offer of its provider (no model configured for it); AI can't run then.
+  const providerOffered = configured && settings.available_providers.includes(settings.provider!);
+  const providerLabel = configured ? PROVIDER_LABELS[settings.provider!] ?? settings.provider : null;
   const showForm = settings !== null && settings.available_providers.length > 0 && (!configured || replacing);
 
   return (
@@ -107,15 +110,19 @@ export function AiSettings() {
         <p>Loading AI settings…</p>
       ) : (
         <>
-          {settings.available_providers.length === 0 && (
+          {settings.available_providers.length === 0 && !configured && (
             <p>AI assistance is not available in this deployment.</p>
           )}
           {configured && (
             <>
               <p>
-                Provider: <strong>{PROVIDER_LABELS[settings.provider!] ?? settings.provider}</strong> · key ends in {settings.key_hint}
+                Provider: <strong>{providerLabel}</strong> · key ends in {settings.key_hint}
               </p>
-              <p>AI is {settings.enabled ? "on" : "off"}.</p>
+              {providerOffered || !settings.enabled ? (
+                <p>AI is {settings.enabled ? "on" : "off"}.</p>
+              ) : (
+                <p role="alert" className="error">AI can't run: {providerLabel} is not available in this deployment.</p>
+              )}
               {settings.key_status === "invalid" ? (
                 <p role="alert" className="error">Key rejected, replace it</p>
               ) : (

@@ -23,6 +23,7 @@ from app.domain.applications import (
 from app.repositories.applications import (
     ApplicationNotFound,
     InvalidCursor,
+    InvalidInterviewRound,
     InvalidMerge,
     VersionConflict,
 )
@@ -35,6 +36,7 @@ APPLICATION_FIELDS = (
     "year",
     "status",
     "application_date",
+    "interview_round",
 )
 
 
@@ -189,6 +191,52 @@ class DynamoApplicationRepository:
         ]
         return sorted(events, key=lambda event: (event.occurred_at, event.event_id))
 
+    def list_owner_events_by_application(
+        self, *, owner_id: str
+    ) -> dict[str, builtins.list[ApplicationEvent]]:
+        """Every application event of the owner in one paged partition read, keyed
+        by the row it now belongs to: a merged-away duplicate's events are filed
+        under the row it was merged into (following chains), as list_events does."""
+        query: dict[str, Any] = {
+            "TableName": self._events_table,
+            "KeyConditionExpression": "owner_id = :owner_id",
+            # Only application events carry the history index key.
+            "FilterExpression": "attribute_exists(owner_application_id)",
+            "ExpressionAttributeValues": {
+                ":owner_id": self._serializer.serialize(owner_id),
+            },
+            "ConsistentRead": True,
+        }
+        events = []
+        while True:
+            response = self._client.query(**query)
+            events.extend(
+                ApplicationEvent.model_validate(self._deserialize_item(item))
+                for item in response.get("Items", [])
+            )
+            last_key = response.get("LastEvaluatedKey")
+            if last_key is None:
+                break
+            query["ExclusiveStartKey"] = last_key
+
+        merged_into = {
+            event.merged_application_id: event.application_id
+            for event in events
+            if event.event_type == EventType.MERGED and event.merged_application_id
+        }
+
+        def retained(application_id: str) -> str:
+            visited = {application_id}
+            while (parent := merged_into.get(application_id)) and parent not in visited:
+                visited.add(parent)
+                application_id = parent
+            return application_id
+
+        grouped: dict[str, builtins.list[ApplicationEvent]] = {}
+        for event in sorted(events, key=lambda event: (event.occurred_at, event.event_id)):
+            grouped.setdefault(retained(event.application_id), []).append(event)
+        return grouped
+
     def update(
         self,
         *,
@@ -205,14 +253,16 @@ class DynamoApplicationRepository:
         )
         if current["version"] != patch.expected_version:
             raise VersionConflict
+        if not patch.round_allowed_at(current.get("status")):
+            raise InvalidInterviewRound
 
         updates = {
             field: _stored_value(value) for field, value in patch.updates().items()
         }
         changes = {
-            field: {"before": current[field], "after": value}
+            field: {"before": current.get(field), "after": value}
             for field, value in updates.items()
-            if current[field] != value
+            if current.get(field) != value
         }
         if not changes:
             return self._application_from_item(current)
@@ -279,7 +329,7 @@ class DynamoApplicationRepository:
             event_type=EventType.DELETED,
             occurred_at=occurred_at,
             changes={
-                field: {"before": current[field], "after": None}
+                field: {"before": current.get(field), "after": None}
                 for field in APPLICATION_FIELDS
             },
         )
@@ -312,6 +362,9 @@ class DynamoApplicationRepository:
         ):
             raise VersionConflict
 
+        # Rows stored before a field existed (interview_round) lack its attribute.
+        keep = {field: None for field in APPLICATION_FIELDS} | keep
+        duplicate = {field: None for field in APPLICATION_FIELDS} | duplicate
         conflicts = {
             field
             for field in APPLICATION_FIELDS

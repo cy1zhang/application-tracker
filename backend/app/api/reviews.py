@@ -12,13 +12,17 @@ from app.api.dependencies import (
     get_google_oauth_client,
     get_review_repository,
 )
+from app.domain.applications import INTERVIEW_ROUND_ERROR
 from app.domain.reviews import (
     LocalAiSuggestionRequest,
+    ReviewDismissRequest,
+    ReviewDismissResponse,
+    ReviewDismissResult,
     ReviewPage,
     ReviewResolution,
     ReviewResolutionResult,
 )
-from app.repositories.applications import ApplicationRepository
+from app.repositories.applications import ApplicationRepository, InvalidInterviewRound
 from app.repositories.dynamodb_reviews import (
     DynamoReviewRepository,
     InvalidReviewCursor,
@@ -75,6 +79,24 @@ def list_reviews(
         return repository.list_pending(owner_id=owner_id, limit=limit, cursor=cursor)
     except InvalidReviewCursor as error:
         raise HTTPException(status_code=422, detail="Invalid pagination cursor") from error
+
+
+@router.post("/dismiss", response_model=ReviewDismissResponse)
+def dismiss_reviews(
+    payload: ReviewDismissRequest, owner_id: Owner, repository: Repository,
+) -> ReviewDismissResponse:
+    occurred_at = datetime.now(UTC)
+    return ReviewDismissResponse(results=[
+        ReviewDismissResult(
+            message_id=item.message_id,
+            result=repository.dismiss_unparseable(
+                owner_id=owner_id, message_id=item.message_id,
+                expected_review_version=item.expected_review_version,
+                occurred_at=occurred_at,
+            ),
+        )
+        for item in payload.items
+    ])
 
 
 @router.get("/{message_id}/local-ai-input")
@@ -138,3 +160,5 @@ def resolve_review(
         raise HTTPException(status_code=409, detail="Review or application changed") from error
     except InvalidReviewResolution as error:
         raise HTTPException(status_code=422, detail="Invalid review resolution") from error
+    except InvalidInterviewRound as error:
+        raise HTTPException(status_code=422, detail=INTERVIEW_ROUND_ERROR) from error

@@ -51,7 +51,7 @@ CREATED = datetime(2026, 9, 1, 9, tzinfo=UTC)
 TOKEN = {"ciphertext": "c", "nonce": "n", "encrypted_data_key": "k"}
 EXTRACTION_FIELDS = (
     "company", "role", "employment_type", "season", "year", "status",
-    "requisition_id",
+    "requisition_id", "interview_round",
 )
 SYNTHETIC_LABEL = "recorded synthetic outputs; not real provider behavior"
 
@@ -241,7 +241,12 @@ def gmail_message(message_id: str, scenario: dict) -> dict:
     return message
 
 
-_CHECKED = ("company", "role", "role_type", "season", "year", "status", "application_date")
+_CHECKED = (
+    "company", "role", "role_type", "season", "year", "status", "application_date",
+    "interview_round",
+)
+# Fields an automatic update may change; each change must equal the label.
+_LABELED = {"status", "season", "year", "interview_round"}
 
 
 def _value(item, name):
@@ -277,6 +282,7 @@ class _Harness:
                 payload=ApplicationCreate(
                     company=item["company"], role=item["role"], status=item["status"],
                     season=item["season"], year=item["year"],
+                    interview_round=item.get("interview_round"),
                 ),
                 application_id=f"{owner}-{item['ref']}",
                 event_id=f"create-{owner}-{item['ref']}",
@@ -351,7 +357,8 @@ class _Harness:
 
     @staticmethod
     def _update_correct(expected, stored, ids, before, after) -> bool:
-        """Right application, the labeled status, and every changed field equals the label.
+        """Right application, the labeled status, and every changed field equals the label
+        (an interview round changed without a labeled round is a wrong update).
 
         A cycle the email states but the update leaves unset is incomplete, not
         wrong: the PRD keeps uncertain fields unknown.
@@ -371,7 +378,7 @@ class _Harness:
                 continue
             for name in changed:
                 label = expected.get(name)
-                if name not in {"status", "season", "year"} or label is None:
+                if name not in _LABELED or label is None:
                     return False
                 if _value(item, name) != label:
                     return False

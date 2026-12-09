@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>B · Command center — Journey</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#F4F3EF}
+*{box-sizing:border-box}
+a{color:#2456c4}a:hover{color:#1a3f8f}
+button,input,select{font:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid #2346B8;outline-offset:2px}
+.nv{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:#C9D2CE;text-decoration:none;font-size:13.5px;font-weight:500}
+.nv:hover{background:#1A2321;color:#fff}
+.chip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:5px;font-size:12px;font-weight:500;white-space:nowrap}
+.btn{height:32px;padding:0 12px;border-radius:7px;border:1px solid #D6D3CB;background:#fff;color:#15191C;font-size:13px;font-weight:500;white-space:nowrap}
+.btnp{background:#C73D1C;border-color:#C73D1C;color:#fff}
+.card{background:#fff;border:1px solid #E3E1DA;border-radius:12px}
+.mut{color:#5C636A}
+.lbl{display:block;font-size:11.5px;font-weight:600;color:#4A5157;margin-bottom:5px}
+.fld{height:32px;border:1px solid #D6D3CB;border-radius:7px;background:#fff;padding:0 8px;font-size:13px;color:#15191C}
+.sk text{font-family:Inter,sans-serif;font-size:12px;fill:#15191C;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.sk .s{font-size:11px;fill:#4A5157}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;width:100%;min-height:1700px;background:#F4F3EF;font-family:Inter,system-ui,sans-serif;color:#15191C;font-variant-numeric:tabular-nums">
+
+<nav aria-label="Primary" style="flex:1 0 248px;background:#101614;color:#E7ECEA;padding:18px 14px 20px;display:flex;flex-direction:column;gap:22px">
+  <div style="display:flex;align-items:center;gap:10px;padding:2px 6px">
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28"><rect width="28" height="28" rx="7" fill="#C73D1C"></rect><path d="M8 19V10m4 9v-6m4 6V8m4 11v-4" stroke="#fff" stroke-width="2.2" stroke-linecap="round"></path></svg>
+    <div><div style="font:600 14px 'Inter Tight',Inter,sans-serif;color:#fff">Application Tracker</div><div style="font-size:11.5px;color:#A3B0AB">Summer 2027 search</div></div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:2px">
+    <a class="nv" href="#overview"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="2" width="5" height="5" rx="1"></rect><rect x="9" y="2" width="5" height="5" rx="1"></rect><rect x="2" y="9" width="5" height="5" rx="1"></rect><rect x="9" y="9" width="5" height="5" rx="1"></rect></svg>Overview</a>
+    <a class="nv" href="#applications"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="2.5" width="12" height="11" rx="1.5"></rect><path d="M2 6.5h12M2 10h12M6 6.5v7"></path></svg>Applications<span style="margin-left:auto;font-size:12px;color:#A3B0AB">406</span></a>
+    <a class="nv" href="#needs-you"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 9.5h3.2l1.3 2h3l1.3-2H14M2 9.5 4 3h8l2 6.5V13H2z"></path></svg>Needs you<span style="margin-left:auto;background:#C73D1C;color:#fff;font-size:11.5px;font-weight:600;border-radius:10px;padding:1px 8px">6</span></a>
+    <a class="nv" href="#journey" aria-current="page" style="background:#1F2B28;color:#fff"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4h3c3.5 0 3.5 8 7 8h2M2 4h3c3.5 0 3.5-1 7-1h2M2 12.5h12"></path></svg>Journey</a>
+    <a class="nv" href="#changes"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.5V8l2.5 1.5"></path></svg>Change log<span style="margin-left:auto;font-size:12px;color:#A3B0AB">9 new</span></a>
+    <a class="nv" href="#settings"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7"></path><circle cx="10.5" cy="4.5" r="1.5"></circle><circle cx="5.5" cy="11.5" r="1.5"></circle></svg>Settings</a>
+  </div>
+  <section aria-label="Automation status" style="margin-top:auto;background:#182120;border:1px solid #2C3734;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;font-size:12.5px">
+    <div style="display:flex;gap:9px;align-items:flex-start">
+      <span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#FF6B4A;margin-top:5px;flex:none"></span>
+      <div><div style="font-weight:600;color:#fff">Gmail disconnected</div><div style="color:#AFBBB6;line-height:1.45;margin-top:2px">Access expired 9 days ago. Last sync Nov 27, 8:14 AM.</div></div>
+    </div>
+    <button class="btn btnp" style="width:100%">Reconnect Gmail</button>
+    <div style="border-top:1px solid #2C3734;padding-top:11px;display:grid;grid-template-columns:1fr auto;gap:8px 10px;color:#AFBBB6">
+      <span>Automatic tracking</span><span style="color:#fff">On</span>
+      <span>AI provider</span><span style="color:#fff">Gemini</span>
+      <span>API key</span><span style="color:#fff">ends in 7c1e</span>
+      <span>AI queue</span><span style="color:#fff">37 emails waiting</span>
+    </div>
+    <div>
+      <div style="display:flex;justify-content:space-between;color:#AFBBB6"><span>AI requests today</span><span style="color:#fff">0 of 50</span></div>
+      <div style="height:4px;background:#2C3734;border-radius:2px;margin-top:6px"></div>
+    </div>
+  </section>
+</nav>
+
+<main style="flex:999 1 640px;min-width:0;padding:26px 28px 56px;display:flex;flex-direction:column;gap:16px">
+  <header style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap">
+    <div>
+      <h1 style="margin:0;font:700 28px/1.15 'Inter Tight',Inter,sans-serif;letter-spacing:-.02em">Journey</h1>
+      <p class="mut" style="margin:4px 0 0;font-size:13.5px">How your applications moved between stages, built from each row's status history.</p>
+    </div>
+    <span style="margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:#74220F;background:#FBE9E4;border:1px solid #EFC3B6;border-radius:7px;padding:6px 10px"><span aria-hidden="true" style="width:7px;height:7px;border-radius:50%;background:#D9482A"></span>Data through Nov 27 · <a href="#settings" style="color:#74220F;font-weight:600">Reconnect Gmail</a></span>
+  </header>
+
+  <section aria-label="Filters" class="card" style="padding:12px 16px;display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap">
+    <div><label class="lbl" for="f-cycle">Cycle</label><select id="f-cycle" class="fld" style="min-width:150px"><option>Summer 2027</option><option>Spring 2027</option><option>Fall 2026</option></select></div>
+    <div><span class="lbl" id="f-type">Role type</span>
+      <div role="group" aria-labelledby="f-type" style="display:flex;border:1px solid #D6D3CB;border-radius:7px;overflow:hidden;height:32px">
+        <button aria-pressed="true" style="border:0;padding:0 12px;font-size:13px;background:#15191C;color:#fff">All types</button>
+        <button aria-pressed="false" style="border:0;border-left:1px solid #D6D3CB;padding:0 12px;font-size:13px;background:#fff;color:#15191C">Internship</button>
+        <button aria-pressed="false" style="border:0;border-left:1px solid #D6D3CB;padding:0 12px;font-size:13px;background:#fff;color:#15191C">Co-op</button>
+        <button aria-pressed="false" style="border:0;border-left:1px solid #D6D3CB;padding:0 12px;font-size:13px;background:#fff;color:#15191C">New grad</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;align-items:flex-end">
+      <div><label class="lbl" for="f-from">Applied from</label><input id="f-from" class="fld" type="date" value="2026-08-01"></div>
+      <div><label class="lbl" for="f-to">to</label><input id="f-to" class="fld" type="date" value="2026-12-06"></div>
+    </div>
+    <div><label class="lbl" for="f-nr">Count as no response after</label><span style="display:inline-flex;align-items:center;gap:6px;font-size:13px"><input id="f-nr" class="fld" type="number" value="30" min="7" style="width:64px">days</span></div>
+    <button class="btn" style="margin-left:auto;border-color:transparent;color:#4A5157">Reset</button>
+  </section>
+
+  <section aria-label="Conversion" class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+    <sc-for list="{{stats}}" as="s" hint-placeholder-count="6">
+      <div style="padding:14px 18px;border-right:1px solid #EEECE6">
+        <div style="font-size:12px;font-weight:600;color:#4A5157">{{s.label}}</div>
+        <div style="font:700 26px/1.2 'Inter Tight',Inter,sans-serif;letter-spacing:-.02em;margin-top:4px">{{s.value}}</div>
+        <div class="mut" style="font-size:12px;margin-top:2px">{{s.sub}}</div>
+      </div>
+    </sc-for>
+  </section>
+
+  <section aria-labelledby="sk-title" class="card" style="position:relative">
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 18px 0">
+      <h2 id="sk-title" style="margin:0;font:600 16px 'Inter Tight',Inter,sans-serif">Summer 2027 · 212 applications</h2>
+      <span style="display:inline-flex;gap:14px;font-size:12px;color:#3F464C">
+        <span style="display:inline-flex;align-items:center;gap:6px"><span aria-hidden="true" style="width:10px;height:10px;border-radius:2px;background:#2346B8"></span>Moving forward</span>
+        <span style="display:inline-flex;align-items:center;gap:6px"><span aria-hidden="true" style="width:10px;height:10px;border-radius:2px;background:#B5543F"></span>Rejected</span>
+        <span style="display:inline-flex;align-items:center;gap:6px"><span aria-hidden="true" style="width:10px;height:10px;border-radius:2px;background:#9AA3AC"></span>Waiting</span>
+        <span style="display:inline-flex;align-items:center;gap:6px"><span aria-hidden="true" style="width:10px;height:10px;border-radius:2px;border:1.5px dashed #8C939B"></span>Not tracked</span>
+      </span>
+      <span class="mut" style="margin-left:auto;font-size:12.5px">Select a stage or a flow to see those rows in Applications</span>
+    </div>
+    <svg class="sk" role="img" aria-labelledby="sk-title sk-desc" viewBox="0 0 1180 510" style="display:block;width:100%;height:auto;padding:4px 8px 0">
+      <desc id="sk-desc">Applied 212: 65 rejected, 98 no response, 21 awaiting reply, 2 withdrawn, 16 OA received, 10 straight to interviews. OA 16: 7 interviews, 7 rejected, 2 still at OA. Interviewing 17: 1 offer, 9 still interviewing, 1 withdrew, 6 rejected.</desc>
+      <g>
+        <path d="M122 40C241 40 241 40 360 40L360 68.8C241 68.8 241 68.8 122 68.8Z" fill="#C98A1B" fill-opacity=".3"></path>
+        <path d="M122 68.8C361 68.8 361 96.6 600 96.6L600 114.6C361 114.6 361 86.8 122 86.8Z" fill="#2346B8" fill-opacity=".22"></path>
+        <path d="M122 86.8C241 86.8 241 110 360 110L360 227C241 227 241 203.8 122 203.8Z" fill="#B5543F" fill-opacity=".22"></path>
+        <path d="M122 203.8C241 203.8 241 241 360 241L360 244.6C241 244.6 241 207.4 122 207.4Z" fill="#8C847B" fill-opacity=".35"></path>
+        <path d="M122 207.4C241 207.4 241 258.6 360 258.6L360 435C241 435 241 383.8 122 383.8Z" fill="#9AA3AC" fill-opacity=".26"></path>
+        <path d="M122 383.8C241 383.8 241 449 360 449L360 486.8C241 486.8 241 421.6 122 421.6Z" fill="#9AA3AC" fill-opacity=".15"></path>
+        <path d="M372 40C486 40 486 40 600 40L600 43.6C486 43.6 486 43.6 372 43.6Z" fill="#C98A1B" fill-opacity=".3"></path>
+        <path d="M372 43.6C486 43.6 486 56 600 56L600 68.6C486 68.6 486 56.2 372 56.2Z" fill="#B5543F" fill-opacity=".25"></path>
+        <path d="M372 56.2C486 56.2 486 84 600 84L600 96.6C486 96.6 486 68.8 372 68.8Z" fill="#2346B8" fill-opacity=".6" stroke="#15191C" stroke-width="1.2"></path>
+        <path d="M612 84C726 84 726 40 840 40L840 41.8C726 41.8 726 85.8 612 85.8Z" fill="#16713E" fill-opacity=".55"></path>
+        <path d="M612 85.8C726 85.8 726 70 840 70L840 86.2C726 86.2 726 102 612 102Z" fill="#2346B8" fill-opacity=".25"></path>
+        <path d="M612 102C726 102 726 110 840 110L840 111.8C726 111.8 726 103.8 612 103.8Z" fill="#8C847B" fill-opacity=".4"></path>
+        <path d="M612 103.8C726 103.8 726 134 840 134L840 144.8C726 144.8 726 114.6 612 114.6Z" fill="#B5543F" fill-opacity=".25"></path>
+        <path d="M852 41C931 41 931 41 1010 41" fill="none" stroke="#8C939B" stroke-width="1.5" stroke-dasharray="4 3"></path>
+      </g>
+      <g>
+        <rect x="110" y="40" width="12" height="381.6" rx="2" fill="#3E4A57"></rect>
+        <rect x="360" y="40" width="12" height="28.8" rx="2" fill="#C98A1B"></rect>
+        <rect x="360" y="110" width="12" height="117" rx="2" fill="#B5543F"></rect>
+        <rect x="360" y="241" width="12" height="3.6" rx="1" fill="#8C847B"></rect>
+        <rect x="360" y="258.6" width="12" height="176.4" rx="2" fill="#9AA3AC"></rect>
+        <rect x="360" y="449" width="12" height="37.8" rx="2" fill="#CBD1D7"></rect>
+        <rect x="600" y="40" width="12" height="3.6" rx="1" fill="#E3B45E"></rect>
+        <rect x="600" y="56" width="12" height="12.6" rx="2" fill="#B5543F"></rect>
+        <rect x="600" y="84" width="12" height="30.6" rx="2" fill="#2346B8"></rect>
+        <rect x="840" y="39.4" width="12" height="3.6" rx="1" fill="#16713E"></rect>
+        <rect x="840" y="70" width="12" height="16.2" rx="2" fill="#8EA3E0"></rect>
+        <rect x="840" y="110" width="12" height="3" rx="1" fill="#8C847B"></rect>
+        <rect x="840" y="134" width="12" height="10.8" rx="2" fill="#B5543F"></rect>
+        <rect x="1010.75" y="34.75" width="10.5" height="12.5" rx="2" fill="#fff" stroke="#8C939B" stroke-width="1.5" stroke-dasharray="3 2"></rect>
+      </g>
+      <g>
+        <text x="98" y="224" text-anchor="end" font-weight="600" style="font-size:13px">Applied</text>
+        <text x="98" y="241" text-anchor="end" class="s">212</text>
+        <text x="360" y="29"><tspan font-weight="600">OA received</tspan> 16</text>
+        <text x="382" y="164"><tspan font-weight="600">Rejected</tspan> 65</text>
+        <text x="382" y="180" class="s">no interview</text>
+        <text x="382" y="247" class="s">Withdrawn 2</text>
+        <text x="382" y="342"><tspan font-weight="600">No response</tspan> 98</text>
+        <text x="382" y="358" class="s">no update in 30+ days</text>
+        <text x="382" y="464"><tspan font-weight="600">Awaiting reply</tspan> 21</text>
+        <text x="382" y="480" class="s">applied under 30 days ago</text>
+        <text x="620" y="46" class="s">Still at OA 2</text>
+        <text x="620" y="67"><tspan font-weight="600">Rejected after OA</tspan> 7</text>
+        <text x="600" y="134"><tspan font-weight="600">Interviewing</tspan> 17</text>
+        <text x="840" y="29"><tspan font-weight="600">Offer</tspan> 1</text>
+        <text x="862" y="82">Still interviewing 9</text>
+        <text x="862" y="116" class="s">Withdrew 1</text>
+        <text x="862" y="143"><tspan font-weight="600">Rejected after interview</tspan> 6</text>
+        <text x="1030" y="40" style="fill:#3F464C">Accepted / declined</text>
+        <text x="1030" y="56" class="s">Optional · set by hand</text>
+      </g>
+    </svg>
+
+    <div role="status" style="position:absolute;left:55%;top:236px;width:270px;background:#15191C;color:#fff;border-radius:10px;padding:12px 14px;box-shadow:0 12px 28px -12px rgba(0,0,0,.45);font-size:12.5px">
+      <div style="font-weight:600;font-size:13px">OA received → Interviewing</div>
+      <div style="color:#C9D2CE;margin-top:3px">7 applications · 44% of assessments</div>
+      <a href="#applications" style="display:inline-block;margin-top:9px;color:#fff;font-weight:600">Show these 7 in Applications →</a>
+    </div>
+
+    <dl style="position:absolute;right:24px;bottom:84px;width:330px;margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:12px;color:#3F464C">
+      <dt style="font-weight:600;color:#15191C">No response</dt><dd style="margin:0">Still Applied, no update for 30+ days</dd>
+      <dt style="font-weight:600;color:#15191C">Awaiting reply</dt><dd style="margin:0">Still Applied, applied under 30 days ago</dd>
+      <dt style="font-weight:600;color:#15191C">Accepted</dt><dd style="margin:0">Not tracked yet. Mark it on the row if you want it here.</dd>
+    </dl>
+
+    <div style="position:relative;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid #EEECE6;background:#FBFAF7;border-radius:0 0 12px 12px">
+      <span style="flex:1 1 420px;min-width:0;display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:#3F464C"><span aria-hidden="true" style="flex:none;width:12px;height:12px;margin-top:2px;border-radius:3px;border:1.5px dashed #9C7A2E"></span><span><b style="color:#15191C">Not in this flow:</b> 3 Summer 2027 applications with unknown status, plus 157 rows whose cycle is unknown or partial, such as “2027 (season unknown)”. We don't guess their stage or cycle. <a href="#applications">Review them</a></span></span>
+      <button class="btn" aria-expanded="true" aria-controls="export" style="display:inline-flex;align-items:center;gap:7px;background:#15191C;border-color:#15191C;color:#fff"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M2.5 13.5h11"></path></svg>Export</button>
+
+      <div id="export" role="dialog" aria-labelledby="exp-title" style="position:absolute;right:18px;top:calc(100% + 8px);z-index:5;width:520px;max-width:calc(100vw - 32px);background:#fff;border:1px solid #CFCBC1;border-radius:12px;box-shadow:0 24px 48px -20px rgba(16,22,20,.4);padding:16px 18px 18px">
+        <div style="display:flex;align-items:center;gap:8px">
+          <h2 id="exp-title" style="margin:0;font:600 15px 'Inter Tight',Inter,sans-serif">Export journey</h2>
+          <button aria-label="Close export" style="margin-left:auto;width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:#4A5157;display:inline-flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button>
+        </div>
+        <p class="mut" style="margin:2px 0 12px;font-size:12.5px">Summer 2027 · All role types · Applied Aug 1 – Dec 6, 2026 · 212 applications</p>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><span style="font-size:12.5px;font-weight:600">SankeyMATIC text</span><span class="mut" style="font-size:12px">Paste into SankeyMATIC to restyle</span></div>
+        <pre aria-label="SankeyMATIC text" style="margin:0;padding:10px 12px;background:#F6F5F1;border:1px solid #E3E1DA;border-radius:8px;font:12px/1.6 'JetBrains Mono',ui-monospace,monospace;color:#22282D;white-space:pre-wrap">{{sankeyText}}</pre>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+          <button class="btn btnp" style="display:inline-flex;align-items:center;gap:7px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"></rect><path d="M3 10.5V3.5A1 1 0 0 1 4 2.5h6.5"></path></svg>Copy SankeyMATIC text</button>
+          <label style="display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:#3F464C"><input type="checkbox">Include 3 unknown-status rows as their own node</label>
+        </div>
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid #EEECE6">
+          <div style="font-size:12.5px;font-weight:600;margin-bottom:8px">Download</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <sc-for list="{{downloads}}" as="d" hint-placeholder-count="3">
+              <button style="{{d.style}}">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#3F464C" stroke-width="1.6" style="flex:none;margin-top:1px"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M2.5 13.5h11"></path></svg>
+                <span><span style="display:block;font-weight:600;font-size:13px">{{d.label}}</span><span class="mut" style="display:block;font-size:12px;margin-top:1px">{{d.sub}}</span></span>
+              </button>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="sel-title" class="card" style="max-width:560px">
+    <div style="display:flex;align-items:center;gap:10px;padding:14px 16px 10px">
+      <h2 id="sel-title" style="margin:0;font:600 14px 'Inter Tight',Inter,sans-serif">OA received → Interviewing</h2>
+      <span class="chip" style="background:#E8ECF1;color:#334155">7</span>
+      <a href="#applications" style="margin-left:auto;font-size:12.5px">Open all 7</a>
+    </div>
+    <div role="table" aria-labelledby="sel-title">
+      <sc-for list="{{sel}}" as="r" hint-placeholder-count="4">
+        <div role="row" style="display:grid;grid-template-columns:150px minmax(0,1fr) 112px;gap:10px;align-items:center;min-height:36px;padding:0 16px;border-top:1px solid #EEECE6;font-size:13px">
+          <span role="cell" style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.co}}</span>
+          <span role="cell" style="min-width:0"><span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#2D3439">{{r.role}}</span><span class="mut" style="display:block;font-size:11.5px">{{r.path}}</span></span>
+          <span role="cell"><span class="chip" style="{{r.chipStyle}}">{{r.chip}}</span></span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dl = 'display:flex;gap:10px;align-items:flex-start;text-align:left;padding:10px 12px;border:1px solid #D6D3CB;border-radius:9px;background:#fff;color:#15191C';
+    return {
+      stats: [
+        { label: 'Applications', value: '212', sub: 'Summer 2027, known status' },
+        { label: 'Response rate', value: '43%', sub: '91 heard back at all' },
+        { label: 'Assessment rate', value: '7.5%', sub: '16 got an OA' },
+        { label: 'Interview rate', value: '8.0%', sub: '17 reached interviews' },
+        { label: 'Offers', value: '1', sub: '9 still interviewing' },
+        { label: 'Median first reply', value: '18 days', sub: 'rows with a known applied date' }
+      ],
+      sankeyText: [
+        '// Summer 2027 · all role types · applied Aug 1 – Dec 6, 2026',
+        'Applied [16] OA received',
+        'Applied [10] Interviewing',
+        'Applied [65] Rejected',
+        'Applied [2] Withdrawn',
+        'Applied [98] No response',
+        'Applied [21] Awaiting reply',
+        'OA received [7] Interviewing',
+        'OA received [7] Rejected after OA',
+        'OA received [2] Still at OA',
+        'Interviewing [1] Offer',
+        'Interviewing [9] Still interviewing',
+        'Interviewing [1] Withdrew',
+        'Interviewing [6] Rejected after interview'
+      ].join('\n'),
+      downloads: [
+        { label: 'PNG image', sub: '2x resolution, white background', style: dl },
+        { label: 'SVG vector', sub: 'Editable in design tools', style: dl },
+        { label: 'CSV: rows + status history', sub: '212 rows, 604 status events', style: dl + ';grid-column:1 / -1' }
+      ],
+      sel: [
+        { co: 'Northwind Robotics', role: '2027 Summer Intern, BS/MS, Software Engineering – Perception', path: 'OA Oct 3 → interview Nov 23', chip: 'Interviewing', chipStyle: 'background:#2346B8;color:#fff' },
+        { co: 'Kestrel Security', role: 'Security Engineering Intern – Detection & Response', path: 'OA Oct 9 → interview Nov 18', chip: 'Interviewing', chipStyle: 'background:#2346B8;color:#fff' },
+        { co: 'Halcyon Bio', role: 'Computational Biology Software Intern, Summer 2027 (REQ-20418)', path: 'OA Oct 14 → interview Nov 9', chip: 'Interviewing', chipStyle: 'background:#2346B8;color:#fff' },
+        { co: 'Alder & Finch', role: 'Software Engineer Intern (Payments)', path: 'OA Sep 20 → interview Oct 8 → rejected Nov 15', chip: 'Rejected', chipStyle: 'background:#F7E4DF;color:#8A3424' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

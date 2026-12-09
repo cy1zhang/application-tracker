@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { ApiError, deleteApplication } from "../api/client";
 import type { Application } from "../api/types";
-import { ApplicationDetail } from "../applications/ApplicationDetail";
 import { MergeForm } from "../applications/MergeForm";
 import { UNKNOWN } from "../applications/labels";
 
@@ -10,14 +9,19 @@ type Props = {
   application: Application;
   candidates?: Application[];
   onChanged: () => Promise<void> | void;
+  /** Opens the row inspector (details, history, Undo and pending reviews). */
+  onInspect?: () => void;
 };
 
 const MENU_OPEN_EVENT = "sheet-row-menu-open";
 
-export function RowMenu({ application, candidates = [], onChanged }: Props) {
+/** Opens the row inspector from any cell of the active row (SheetGrid handles the key). */
+export const INSPECT_SHORTCUT = "Shift+Enter";
+
+export function RowMenu({ application, candidates = [], onChanged, onInspect }: Props) {
   const drawerTitleId = useId();
   const [open, setOpen] = useState(false);
-  const [drawer, setDrawer] = useState<"history" | "merge" | null>(null);
+  const [drawer, setDrawer] = useState<"merge" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -59,8 +63,7 @@ export function RowMenu({ application, candidates = [], onChanged }: Props) {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
-        setDrawer(null);
-        triggerRef.current?.focus();
+        closeDrawer();
         return;
       }
       if (event.key !== "Tab") return;
@@ -89,7 +92,11 @@ export function RowMenu({ application, candidates = [], onChanged }: Props) {
   }
 
   async function remove() {
-    if (!window.confirm(`Delete ${label}?`)) return;
+    if (!window.confirm(`Delete ${label}?`)) {
+      setOpen(false);
+      triggerRef.current?.focus();
+      return;
+    }
     setBusy(true);
     setError(null);
     let deleted = false;
@@ -113,7 +120,7 @@ export function RowMenu({ application, candidates = [], onChanged }: Props) {
   }
 
   return <div ref={menuRef} className="sheet-row-menu">
-    <button ref={triggerRef} type="button" aria-label={`Row actions for ${label}`} aria-expanded={open} onClick={() => {
+    <button ref={triggerRef} type="button" aria-label={`Row actions for ${label}`} aria-expanded={open} aria-keyshortcuts={INSPECT_SHORTCUT} onClick={() => {
       if (open) setOpen(false);
       else {
         document.dispatchEvent(new Event(MENU_OPEN_EVENT));
@@ -121,19 +128,17 @@ export function RowMenu({ application, candidates = [], onChanged }: Props) {
       }
     }}>⋯</button>
     {open && <div className="sheet-row-actions">
-      <button type="button" onClick={() => { setDrawer("history"); setOpen(false); }}>History</button>
+      {onInspect && <button type="button" aria-keyshortcuts={INSPECT_SHORTCUT} onClick={() => { setOpen(false); onInspect(); }}>
+        Details and history <kbd className="sheet-row-shortcut" aria-hidden="true">{INSPECT_SHORTCUT}</kbd>
+      </button>}
       <button type="button" onClick={() => { setDrawer("merge"); setOpen(false); }}>Merge duplicate</button>
       <button type="button" disabled={busy} onClick={() => void remove()}>Delete row</button>
     </div>}
     {error && <span role="alert" className="sheet-cell-error">{error}</span>}
     {drawer && <section ref={drawerRef} className="sheet-row-drawer" role="dialog" aria-modal="true" aria-labelledby={drawerTitleId}>
       <button ref={closeRef} type="button" className="sheet-drawer-close" onClick={closeDrawer}>Close</button>
-      <span id={drawerTitleId} hidden>{drawer === "history" ? "Application history" : "Merge duplicate"}</span>
-      {drawer === "history" ? (
-        <ApplicationDetail applicationId={application.application_id} otherApplications={candidates} onMerged={async () => { await onChanged(); }} onBack={closeDrawer} />
-      ) : (
-        <MergeForm retained={application} candidates={candidates} onMerged={async () => { closeDrawer(); await onChanged(); }} onReload={async () => { await onChanged(); }} onCancel={closeDrawer} />
-      )}
+      <span id={drawerTitleId} hidden>Merge duplicate</span>
+      <MergeForm retained={application} candidates={candidates} onMerged={async () => { closeDrawer(); await onChanged(); }} onReload={async () => { await onChanged(); }} onCancel={closeDrawer} />
     </section>}
   </div>;
 }

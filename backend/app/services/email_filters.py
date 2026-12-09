@@ -5,12 +5,16 @@ or known-service senders, and any application wording vetoes a match.
 """
 
 import re
+from collections.abc import Iterable
 from email.utils import parseaddr
 from typing import Literal
 
+from app.domain.sender_ignore import SenderIgnoreRule
 from app.services.gmail_message import ParsedGmailMessage
 
-FilterReason = Literal["job_alert", "digest", "newsletter", "marketing", "event"]
+FilterReason = Literal[
+    "job_alert", "digest", "newsletter", "marketing", "event", "sender_ignored"
+]
 
 VETO_BODY_CHARS = 1000
 
@@ -80,6 +84,24 @@ def _split_address(sender: str) -> tuple[str, str]:
     address = parseaddr(sender)[1].lower()
     local, _, domain = address.rpartition("@")
     return local, domain
+
+
+def sender_ignored(sender: str | None, rules: Iterable[SenderIgnoreRule]) -> bool:
+    """True when the owner chose to ignore this sender (reason `sender_ignored`).
+
+    Address rules match the whole address exactly; domain rules match the
+    domain and any subdomain on a label boundary. Both are case-insensitive.
+    An owner's rule is absolute: application wording does not veto it.
+    """
+    local, domain = _split_address(sender or "")
+    if not local or not domain:
+        return False
+    address = f"{local}@{domain}"
+    return any(
+        address == rule.value if rule.kind == "address"
+        else _domain_matches(domain, rule.value)
+        for rule in rules
+    )
 
 
 def filter_reason(message: ParsedGmailMessage) -> FilterReason | None:

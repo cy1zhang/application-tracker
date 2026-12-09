@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { getAiQueueStatus, getApplication, listAiChanges, listApplicationEvents } from "../api/client";
+import { getAiQueueStatus, listAiChanges, listApplicationEvents, listRecentChanges } from "../api/client";
 import type { ReviewItem } from "../api/types";
 import { makeApplication } from "../test/fixtures";
 import { Sheet } from "./Sheet";
@@ -11,9 +11,9 @@ vi.mock("../api/client", async (importOriginal) => {
   return {
     ...actual,
     getAiQueueStatus: vi.fn(),
-    getApplication: vi.fn(),
     listAiChanges: vi.fn(),
     listApplicationEvents: vi.fn(),
+    listRecentChanges: vi.fn(),
   };
 });
 
@@ -23,6 +23,7 @@ const globex = makeApplication({ application_id: "app-2", company: "Globex", rol
 beforeEach(() => {
   vi.mocked(getAiQueueStatus).mockResolvedValue({ waiting: 0, requests_today: 0, daily_limit: 50, provider_ready: true });
   vi.mocked(listAiChanges).mockResolvedValue({ items: [], next_cursor: null });
+  vi.mocked(listRecentChanges).mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -46,7 +47,11 @@ test("test_delete_confirms_and_sends_expected_version", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Delete row" }));
   expect(confirm).toHaveBeenCalledWith("Delete Acme · Engineer?");
   expect(fetchMock).not.toHaveBeenCalled();
+  // Task 8.2 (app-use p8): cancelling closes the menu and hands focus back to its trigger.
+  expect(screen.queryByRole("button", { name: "Delete row" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Row actions for Acme · Engineer" })).toHaveFocus();
 
+  openRowMenu();
   fireEvent.click(screen.getByRole("button", { name: "Delete row" }));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
     "/api/applications/app%2F1?expected_version=7",
@@ -82,52 +87,40 @@ test("delete reports a completed deletion when the follow-up reload fails", asyn
   expect(onReload).toHaveBeenCalledOnce();
 });
 
-test("test_history_opens_drawer", async () => {
-  vi.mocked(getApplication).mockResolvedValue(acme);
-  vi.mocked(listApplicationEvents).mockResolvedValue([{
-    event_id: "event-1", application_id: acme.application_id, event_type: "created",
-    origin: "user", occurred_at: acme.created_at,
-    changes: { company: { before: null, after: "Acme" } },
-  }]);
-  render(<Sheet applications={[acme]} reviews={[]} onReload={vi.fn()} mode="live" />);
-
-  openRowMenu();
-  fireEvent.click(screen.getByRole("button", { name: "History" }));
-  const drawer = await screen.findByRole("dialog", { name: "Application history" });
-  expect(drawer).toHaveAttribute("aria-modal", "true");
-  expect(drawer).toHaveAttribute("aria-labelledby");
-  expect(within(drawer).getByRole("button", { name: "Close" })).toHaveFocus();
-  expect(within(drawer).getByText("Company: Acme")).toBeInTheDocument();
-  expect(screen.getByRole("table")).toBeInTheDocument();
-  fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
-  expect(screen.queryByRole("dialog", { name: "Application history" })).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Row actions for Acme · Engineer" })).toHaveFocus();
-});
-
-test("Escape closes the history drawer and restores focus to its row action", async () => {
-  vi.mocked(getApplication).mockResolvedValue(acme);
+test("Details and history opens the row inspector beside the grid", async () => {
   vi.mocked(listApplicationEvents).mockResolvedValue([]);
   render(<Sheet applications={[acme]} reviews={[]} onReload={vi.fn()} mode="live" />);
 
   openRowMenu();
-  fireEvent.click(screen.getByRole("button", { name: "History" }));
-  const drawer = await screen.findByRole("dialog", { name: "Application history" });
+  fireEvent.click(screen.getByRole("button", { name: "Details and history" }));
+  const panel = screen.getByRole("complementary", { name: "Acme Engineer" });
+  expect(panel).toContainElement(document.activeElement as HTMLElement);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByRole("table")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Details and history" })).not.toBeInTheDocument();
+});
+
+test("Escape closes the merge drawer and restores focus to its row action", () => {
+  render(<Sheet applications={[acme, globex]} reviews={[]} onReload={vi.fn()} mode="live" />);
+
+  openRowMenu();
+  fireEvent.click(screen.getByRole("button", { name: "Merge duplicate" }));
+  const drawer = screen.getByRole("dialog", { name: "Merge duplicate" });
   fireEvent.keyDown(drawer, { key: "Escape" });
 
-  expect(screen.queryByRole("dialog", { name: "Application history" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog", { name: "Merge duplicate" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Row actions for Acme · Engineer" })).toHaveFocus();
 });
 
-test("Tab and Shift+Tab stay inside the history drawer", async () => {
-  vi.mocked(getApplication).mockResolvedValue(acme);
-  vi.mocked(listApplicationEvents).mockResolvedValue([]);
-  render(<Sheet applications={[acme]} reviews={[]} onReload={vi.fn()} mode="live" />);
+test("Tab and Shift+Tab stay inside the merge drawer", () => {
+  render(<Sheet applications={[acme, globex]} reviews={[]} onReload={vi.fn()} mode="live" />);
 
   openRowMenu();
-  fireEvent.click(screen.getByRole("button", { name: "History" }));
-  const drawer = await screen.findByRole("dialog", { name: "Application history" });
+  fireEvent.click(screen.getByRole("button", { name: "Merge duplicate" }));
+  const drawer = screen.getByRole("dialog", { name: "Merge duplicate" });
   const close = within(drawer).getByRole("button", { name: "Close" });
-  const last = within(drawer).getByRole("button", { name: "Edit" });
+  const focusable = drawer.querySelectorAll<HTMLElement>("button:not([disabled]), select:not([disabled])");
+  const last = focusable[focusable.length - 1];
   expect(close).toHaveFocus();
 
   fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
@@ -147,7 +140,8 @@ test("test_merge_opens_existing_form", () => {
   fireEvent.click(screen.getByRole("button", { name: "Merge duplicate" }));
   const drawer = screen.getByRole("dialog", { name: "Merge duplicate" });
   expect(within(drawer).getByRole("heading", { name: "Merge duplicate" })).toBeInTheDocument();
-  expect(within(drawer).getByRole("option", { name: "Globex · Engineer" })).toBeInTheDocument();
+  fireEvent.change(within(drawer).getByRole("searchbox", { name: "Find the duplicate row" }), { target: { value: "globex" } });
+  expect(within(drawer).getByRole("button", { name: "Choose Globex · Engineer as the duplicate" })).toBeInTheDocument();
   expect(screen.getByRole("table")).toBeInTheDocument();
 });
 
@@ -155,10 +149,10 @@ test("Escape closes the row action list and returns focus to its trigger", () =>
   render(<Sheet applications={[acme]} reviews={[]} onReload={vi.fn()} mode="live" />);
 
   openRowMenu();
-  expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Details and history" })).toBeInTheDocument();
   fireEvent.keyDown(document, { key: "Escape" });
 
-  expect(screen.queryByRole("button", { name: "History" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Details and history" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Row actions for Acme · Engineer" })).toHaveFocus();
 });
 
@@ -168,7 +162,7 @@ test("clicking outside closes the row action list", () => {
   openRowMenu();
   fireEvent.click(screen.getByRole("table"));
 
-  expect(screen.queryByRole("button", { name: "History" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Details and history" })).not.toBeInTheDocument();
 });
 
 test("opening another row action list closes the previous one", () => {
@@ -179,24 +173,20 @@ test("opening another row action list closes the previous one", () => {
 
   expect(screen.getByRole("button", { name: "Row actions for Acme · Engineer" })).toHaveAttribute("aria-expanded", "false");
   expect(screen.getByRole("button", { name: "Row actions for Globex · Engineer" })).toHaveAttribute("aria-expanded", "true");
-  expect(screen.getAllByRole("button", { name: "History" })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "Details and history" })).toHaveLength(1);
 });
 
-test("test_needs_a_look_tab_shows_review_queue", () => {
+test("Needs you shows the review queue", () => {
   const review: ReviewItem = {
     message_id: "synthetic-review", reason: "ambiguous_application", evidence: "Synthetic evidence",
     received_at: null, thread_id: null, source_url: "https://example.test/email", subject: null, sender: null,
     application_id: acme.application_id, proposed_status: "interviewing", proposed_season: null, proposed_year: null,
   };
-  render(<Sheet applications={[acme]} reviews={[review]} onReload={vi.fn()} mode="live" />);
+  render(<Sheet applications={[acme]} reviews={[review]} onReload={vi.fn()} mode="live" page="needs-you" />);
 
-  fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
-  fireEvent.click(screen.getByRole("tab", { name: "Needs a look (1)" }));
-  expect(screen.getByRole("heading", { name: "Needs a look" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Needs you" })).toBeInTheDocument();
   expect(screen.getByText("Synthetic evidence")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Accept proposal" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Yes, set Interviewing" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Open email" })).toHaveAttribute("href", "https://example.test/email");
-  expect(screen.queryByRole("button", { name: "Analyze with Ollama" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
   expect(screen.queryByRole("button", { name: "Analyze with Ollama" })).not.toBeInTheDocument();
 });

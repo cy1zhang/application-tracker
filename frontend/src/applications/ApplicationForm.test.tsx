@@ -36,6 +36,7 @@ const UNCHANGED: ApplicationValues = {
   year: 2027,
   status: "applied",
   application_date: "2026-09-20",
+  interview_round: null,
 };
 
 test("does not default the status", async () => {
@@ -64,6 +65,7 @@ test("submits trimmed values and leaves blank optional fields unknown", async ()
       year: null,
       status: "applied",
       application_date: null,
+      interview_round: null,
     }),
   );
 });

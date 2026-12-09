@@ -1,13 +1,19 @@
 import re
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 
+from app.domain.sender_ignore import SenderIgnoreRule
 from app.observability import category_of, get_logger, log_event
 from app.repositories.dynamodb_auto_apply import AutoApplyMode
 from app.repositories.dynamodb_email import DynamoEmailRepository, StoredOutcome
 from app.repositories.dynamodb_sync import StaleSyncRun
 from app.services.ai_reconcile import ESCALATION_REASONS
-from app.services.email_filters import filter_reason, filter_unparseable_headers
+from app.services.email_filters import (
+    filter_reason,
+    filter_unparseable_headers,
+    sender_ignored,
+)
 from app.services.email_rules import ApplicationCandidate, classify_message
 from app.services.gmail_message import MessageParseError, parse_gmail_message
 
@@ -38,6 +44,7 @@ def process_message(
     repository: DynamoEmailRepository,
     escalator=None,
     mode: AutoApplyMode = "off",
+    ignored_senders: Sequence[SenderIgnoreRule] = (),
 ) -> StoredOutcome:
     try:
         message = parse_gmail_message(gmail_message)
@@ -56,13 +63,20 @@ def process_message(
         except (KeyError, TypeError, ValueError, OverflowError):
             pass
         subject, sender = extract_headers(gmail_message)
+        ignored = sender_ignored(sender, ignored_senders)
         return repository.record_unparseable(
             owner_id=owner_id, message_id=message_id,
             thread_id=thread_id, received_at=received_at,
             subject=subject, sender=sender,
-            filtered=mode != "off" and filter_unparseable_headers(subject, sender),
+            filtered=ignored or (
+                mode != "off" and filter_unparseable_headers(subject, sender)
+            ),
+            filter_reason="sender_ignored" if ignored else "non_application_headers",
         )
 
+    # The owner's sender-ignore rules apply in every mode, before rules or AI.
+    if ignored_senders and sender_ignored(message.sender, ignored_senders):
+        return repository.record_ignored(owner_id, message, "filtered:sender_ignored")
     if mode != "off":
         reason = filter_reason(message)
         if reason is not None:

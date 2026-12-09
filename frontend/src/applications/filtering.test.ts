@@ -48,7 +48,7 @@ test("unknown season and year match missing values", () => {
   ).toEqual(["known", "no-season"]);
 });
 
-test("filters by status, including unknown status", () => {
+test("filters by any of several statuses, including unknown status; none selected shows all", () => {
   const applications = [
     makeApplication({ application_id: "applied" }),
     makeApplication({ application_id: "offer", status: "offer" }),
@@ -56,11 +56,40 @@ test("filters by status, including unknown status", () => {
   ];
 
   expect(
-    ids(filterApplications(applications, { ...DEFAULT_FILTERS, status: "offer" })),
+    ids(filterApplications(applications, { ...DEFAULT_FILTERS, statuses: ["offer"] })),
   ).toEqual(["offer"]);
   expect(
-    ids(filterApplications(applications, { ...DEFAULT_FILTERS, status: "unknown" })),
+    ids(filterApplications(applications, { ...DEFAULT_FILTERS, statuses: ["unknown"] })),
   ).toEqual(["missing"]);
+  expect(
+    ids(filterApplications(applications, { ...DEFAULT_FILTERS, statuses: ["offer", "unknown"] })),
+  ).toEqual(["offer", "missing"]);
+  expect(ids(filterApplications(applications, DEFAULT_FILTERS))).toEqual(["applied", "offer", "missing"]);
+});
+
+test("updated-after keeps rows changed strictly after the timestamp, comparing instants not strings", () => {
+  const applications = [
+    makeApplication({ application_id: "before", updated_at: "2026-11-01T09:00:00+00:00" }),
+    makeApplication({ application_id: "same", updated_at: "2026-11-01T10:00:00Z" }),
+    makeApplication({ application_id: "after-offset", updated_at: "2026-11-01T06:30:00-04:00" }),
+  ];
+
+  expect(
+    ids(filterApplications(applications, { ...DEFAULT_FILTERS, updatedAfter: "2026-11-01T10:00:00.000Z" })),
+  ).toEqual(["after-offset"]);
+});
+
+test("missing cycle keeps rows without a season or without a year", () => {
+  const applications = [
+    makeApplication({ application_id: "known" }),
+    makeApplication({ application_id: "no-season", season: null }),
+    makeApplication({ application_id: "no-year", year: null }),
+    makeApplication({ application_id: "neither", season: null, year: null }),
+  ];
+
+  expect(
+    ids(filterApplications(applications, { ...DEFAULT_FILTERS, missingCycle: true })),
+  ).toEqual(["no-season", "no-year", "neither"]);
 });
 
 test("search is trimmed, case-insensitive, and covers company and role", () => {

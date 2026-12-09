@@ -11,6 +11,7 @@ from app.domain.applications import (
     MergeRequest,
 )
 from app.domain.reviews import ReviewApplicationCreate, ReviewResolution
+from app.repositories.applications import InvalidInterviewRound
 from app.repositories.dynamodb import DynamoApplicationRepository
 from app.repositories.dynamodb_email import DynamoEmailRepository
 from app.repositories.dynamodb_reviews import (
@@ -330,6 +331,62 @@ def test_create_from_review_can_keep_status_unknown(store) -> None:
     created = applications.get(owner_id="user-a", application_id="new-app")
     assert created.status is None
     assert len(applications.list_events(owner_id="user-a", application_id="new-app")) == 1
+
+
+def test_create_from_review_records_a_round_or_leaves_it_unknown(store) -> None:
+    applications, emails, reviews = store
+    _review(emails, message_id="with-round", app_id=None, status=None)
+    _review(emails, message_id="without", app_id=None, status=None)
+
+    for message_id, application, new_id in (
+        ("with-round", ReviewApplicationCreate(
+            company="Acme", role="Researcher", status="offer_accepted", interview_round=3,
+        ), "rounded"),
+        ("without", ReviewApplicationCreate(company="Acme", role="Analyst"), "plain"),
+    ):
+        reviews.resolve(
+            owner_id="user-a", message_id=message_id,
+            resolution=ReviewResolution(action="create", application=application),
+            occurred_at=NOW, new_application_id=new_id,
+        )
+
+    rounded = applications.get(owner_id="user-a", application_id="rounded")
+    plain = applications.get(owner_id="user-a", application_id="plain")
+    assert (rounded.status, rounded.interview_round) == (ApplicationStatus.OFFER_ACCEPTED, 3)
+    assert plain.interview_round is None
+    [event] = applications.list_events(owner_id="user-a", application_id="rounded")
+    assert event.changes["interview_round"].after == 3
+    with pytest.raises(ValueError):
+        ReviewApplicationCreate(company="Acme", role="Analyst", status="applied", interview_round=1)
+
+
+def test_review_edit_validates_the_round_against_the_resulting_status(store) -> None:
+    applications, emails, reviews = store
+    _application(applications)
+    _review(emails, message_id="edit")
+
+    with pytest.raises(InvalidInterviewRound):
+        reviews.resolve(
+            owner_id="user-a", message_id="edit",
+            resolution=ReviewResolution(
+                action="edit", application_id="app-1",
+                patch=ApplicationPatch(expected_version=1, interview_round=2),
+            ),
+            occurred_at=NOW,
+        )
+    reviews.resolve(
+        owner_id="user-a", message_id="edit",
+        resolution=ReviewResolution(
+            action="edit", application_id="app-1",
+            patch=ApplicationPatch(
+                expected_version=1, status=ApplicationStatus.INTERVIEWING, interview_round=2,
+            ),
+        ),
+        occurred_at=NOW,
+    )
+
+    edited = applications.get(owner_id="user-a", application_id="app-1")
+    assert (edited.status, edited.interview_round) == (ApplicationStatus.INTERVIEWING, 2)
 
 
 def test_attach_to_merged_id_uses_retained_application(store) -> None:

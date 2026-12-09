@@ -26,6 +26,8 @@ export const STATUS_LABELS: Record<ApplicationStatus, string> = {
   oa_received: "OA received",
   interviewing: "Interviewing",
   offer: "Offer",
+  offer_accepted: "Accepted offer",
+  offer_declined: "Declined offer",
   rejected: "Rejected",
   withdrawn: "Withdrawn",
 };
@@ -38,6 +40,7 @@ export const FIELD_LABELS: Record<string, string> = {
   year: "Year",
   status: "Status",
   application_date: "Application date",
+  interview_round: "Interview round",
 };
 
 export function formatCycle(season: Season | null, year: number | null): string {
@@ -64,13 +67,4 @@ export function formatFieldValue(field: string, value: FieldValue): string {
     return UNKNOWN;
   }
   return VALUE_LABELS[field]?.[String(value)] ?? String(value);
-}
-
-const timestampFormat = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
-export function formatTimestamp(iso: string): string {
-  return timestampFormat.format(new Date(iso));
 }

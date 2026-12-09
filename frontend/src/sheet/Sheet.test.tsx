@@ -1,14 +1,14 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { ApiError, getAiQueueStatus, getGmailConnection, getSettings, updateApplication } from "../api/client";
+import { ApiError, getAiQueueStatus, listAiChanges, listSenderIgnoreRules, updateApplication } from "../api/client";
 import type { ReviewItem } from "../api/types";
 import { makeApplication } from "../test/fixtures";
 import { Sheet } from "./Sheet";
 
 vi.mock("../api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api/client")>();
-  return { ...actual, getAiQueueStatus: vi.fn(), getGmailConnection: vi.fn(), getSettings: vi.fn(), updateApplication: vi.fn() };
+  return { ...actual, getAiQueueStatus: vi.fn(), listAiChanges: vi.fn(), listSenderIgnoreRules: vi.fn(), updateApplication: vi.fn() };
 });
 
 const acme = makeApplication({ application_id: "a", company: "Acme" });
@@ -26,23 +26,18 @@ const unparsedReview: ReviewItem = {
 
 beforeEach(() => {
   vi.mocked(getAiQueueStatus).mockResolvedValue({ waiting: 0, requests_today: 0, daily_limit: 50, provider_ready: true });
-  vi.mocked(getGmailConnection).mockResolvedValue({ connected: false, email: null });
-  vi.mocked(getSettings).mockResolvedValue({
-    available_providers: [], hugging_face_host: null, provider: null, key_hint: null, enabled: false,
-    key_status: null, requests_today: 0, daily_limit: 50, usage_day: "2026-10-20",
-  });
+  vi.mocked(listAiChanges).mockResolvedValue({ items: [], next_cursor: null });
+  vi.mocked(listSenderIgnoreRules).mockResolvedValue({ version: 0, items: [] });
 });
 
 afterEach(() => vi.resetAllMocks());
 
-test("waiting AI mail is reported only while automatic tracking is on", async () => {
+test("leaves the AI queue summary to the top bar", async () => {
   vi.mocked(getAiQueueStatus).mockResolvedValue({ waiting: 4, requests_today: 50, daily_limit: 50, provider_ready: true });
-  const { unmount } = render(<Sheet applications={[]} reviews={[]} onReload={vi.fn()} mode="off" />);
-  expect(getAiQueueStatus).not.toHaveBeenCalled();
-  unmount();
-
   render(<Sheet applications={[]} reviews={[]} onReload={vi.fn()} mode="live" />);
-  expect(await screen.findByRole("status")).toHaveTextContent("4 emails are waiting for AI analysis: today's limit of 50 AI requests is used up");
+  await act(async () => {});
+  expect(getAiQueueStatus).not.toHaveBeenCalled();
+  expect(screen.queryByText(/waiting for AI/)).not.toBeInTheDocument();
 });
 
 test("new application action opens a consistently named form", () => {
@@ -51,59 +46,68 @@ test("new application action opens a consistently named form", () => {
   expect(screen.getByRole("heading", { name: "New application" })).toBeInTheDocument();
 });
 
-test("activity exposes the total pending review count before opening tabs", () => {
-  render(<Sheet applications={[acme]} reviews={[review, unparsedReview]} onReload={vi.fn()} mode="off" />);
-  const activity = screen.getByRole("button", { name: "Activity (2 pending reviews)" });
-  expect(activity).toHaveTextContent("Activity (2)");
-  expect(activity).toHaveAttribute("aria-expanded", "false");
-});
-
-test.each(["Needs a look", "Unparsed mail", "AI changes"])("%s omits the application caption and redundant back link", (name) => {
-  render(<Sheet applications={[acme]} reviews={[]} onReload={vi.fn()} mode="off" />);
-  expect(screen.getByText("1 of 1 applications")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
-  fireEvent.click(screen.getByRole("tab", { name: new RegExp(name) }));
-  if (name !== "AI changes") expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+test.each([
+  ["needs-you", "Needs you"],
+  ["ignored-mail", "Ignored mail"],
+  ["change-log", "Change log"],
+] as const)("the %s page has its own heading, without the application caption, grid or back link", (page, heading) => {
+  render(<Sheet applications={[acme]} reviews={[]} onReload={vi.fn()} mode="off" page={page} />);
+  expect(screen.getByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
   expect(screen.queryByText("1 of 1 applications")).not.toBeInTheDocument();
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "New application" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "← Back to applications" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("tab", { name: "Applications (1)" }));
-  expect(screen.getByText("1 of 1 applications")).toBeInTheDocument();
 });
 
-test("settings has a heading and explains plan approval before automatic tracking", () => {
-  render(<Sheet applications={[]} reviews={[]} onReload={vi.fn()} mode="off" />);
-  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-  expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
-  expect(screen.getByText("Automatic tracking creates and updates applications from recruiting emails, with a plan shown for your approval first.")).toBeInTheDocument();
-});
-
-test("test_tabs_render_with_counts", () => {
-  render(<Sheet applications={[acme, globex]} reviews={[review]} onReload={vi.fn()} mode="live" />);
-
-  fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
-  const tabs = screen.getAllByRole("tab");
-  expect(tabs.map((tab) => tab.textContent)).toEqual(["Applications (2)", "Needs a look (1)", "Unparsed mail (0)", "AI changes (0)"]);
-  expect(tabs[0]).toHaveAttribute("aria-selected", "true");
-  fireEvent.click(tabs[1]);
+test("Needs you holds decision reviews; unparsed mail is on Ignored mail", () => {
+  const view = render(<Sheet applications={[acme]} reviews={[review, unparsedReview]} onReload={vi.fn()} mode="live" page="needs-you" />);
   expect(screen.getByText("Synthetic evidence")).toBeInTheDocument();
-  fireEvent.click(tabs[0]);
-  expect(screen.getByRole("table")).toBeInTheDocument();
-  expect(tabs[0]).toHaveAttribute("aria-selected", "true");
-});
-
-test("unparsed mail has its own tab and does not inflate Needs a look", () => {
-  render(<Sheet applications={[acme]} reviews={[review, unparsedReview]} onReload={vi.fn()} mode="live" />);
-
-  fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
-  fireEvent.click(screen.getByRole("tab", { name: "Needs a look (1)" }));
-  expect(screen.getByText("Synthetic evidence")).toBeInTheDocument();
+  expect(screen.getByText("1 pending")).toBeInTheDocument();
   expect(screen.queryByText("Application received")).not.toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole("tab", { name: "Unparsed mail (1)" }));
+  view.rerender(<Sheet applications={[acme]} reviews={[review, unparsedReview]} onReload={vi.fn()} mode="live" page="ignored-mail" />);
   expect(screen.getByText("Application received")).toBeInTheDocument();
   expect(screen.queryByText("Synthetic evidence")).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Open email" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Dismiss email" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^Dismiss / })).toBeInTheDocument();
+  expect(screen.getByRole("list", { name: "Senders" })).toBeInTheDocument();
+});
+
+test("no page keeps the sheet mounted but shows nothing (another page such as Settings is open)", () => {
+  render(<Sheet applications={[acme]} reviews={[review]} onReload={vi.fn()} mode="plan" page={null} />);
+  expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "AI plan" })).not.toBeInTheDocument();
+});
+
+test("entering a page reloads what it shows, but mounting on it does not reload twice", async () => {
+  vi.mocked(listAiChanges).mockResolvedValue({ items: [], next_cursor: null });
+  const onReload = vi.fn();
+  const props = { applications: [acme], reviews: [], onReload, mode: "live" as const };
+  const view = render(<Sheet {...props} page="needs-you" />);
+  await act(async () => {});
+  expect(onReload).not.toHaveBeenCalled();
+  expect(listAiChanges).toHaveBeenCalledOnce();
+
+  view.rerender(<Sheet {...props} page="applications" />);
+  await act(async () => {});
+  expect(onReload).not.toHaveBeenCalled();
+  expect(listAiChanges).toHaveBeenCalledOnce();
+
+  view.rerender(<Sheet {...props} page="change-log" />);
+  await act(async () => {});
+  expect(onReload).not.toHaveBeenCalled();
+  expect(listAiChanges).toHaveBeenCalledTimes(2);
+
+  view.rerender(<Sheet {...props} page="ignored-mail" />);
+  await act(async () => {});
+  expect(onReload).toHaveBeenCalledOnce();
+  expect(listAiChanges).toHaveBeenCalledTimes(3);
+
+  view.rerender(<Sheet {...props} page="needs-you" />);
+  await act(async () => {});
+  expect(onReload).toHaveBeenCalledTimes(2);
+  expect(listAiChanges).toHaveBeenCalledTimes(3);
 });
 
 test("test_header_click_toggles_sort", () => {
@@ -126,41 +130,7 @@ test("test_header_click_toggles_sort", () => {
   fireEvent.click(status);
   expect(rows()).toEqual(["Acme", "Late", "Globex", "Early"]);
 
-  expect(screen.queryByRole("columnheader", { name: "Applied" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("columnheader", { name: /Last update/ })).not.toBeInTheDocument();
-  expect(screen.getAllByRole("columnheader").map((cell) => cell.getAttribute("aria-label") ?? cell.textContent)).toEqual(["Company", "Role", "Cycle", "Status", "Actions"]);
-});
-
-test("tabs use arrow keys to select and focus their labelled panels", () => {
-  render(<Sheet applications={[acme]} reviews={[review]} onReload={vi.fn()} mode="live" />);
-  fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
-  const tabs = screen.getAllByRole("tab");
-  expect(screen.getByRole("tablist", { name: "Sheet tabs" })).toBeInTheDocument();
-  for (const tab of tabs) expect(document.getElementById(tab.getAttribute("aria-controls") ?? "missing")).toBeInTheDocument();
-  expect(tabs.map((tab) => tab.getAttribute("tabindex"))).toEqual(["0", "-1", "-1", "-1"]);
-  expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", tabs[0].id);
-  expect(tabs[0]).toHaveAttribute("aria-controls", screen.getByRole("tabpanel").id);
-
-  tabs[0].focus();
-  fireEvent.keyDown(tabs[0], { key: "ArrowRight" });
-  expect(tabs[1]).toHaveFocus();
-  expect(tabs[1]).toHaveAttribute("aria-selected", "true");
-  expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", tabs[1].id);
-  expect(tabs[1]).toHaveAttribute("aria-controls", screen.getByRole("tabpanel").id);
-
-  fireEvent.keyDown(tabs[1], { key: "ArrowRight" });
-  expect(tabs[2]).toHaveFocus();
-  expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", tabs[2].id);
-
-  fireEvent.keyDown(tabs[2], { key: "ArrowRight" });
-  expect(tabs[3]).toHaveFocus();
-  expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", tabs[3].id);
-
-  fireEvent.keyDown(tabs[3], { key: "ArrowRight" });
-  expect(tabs[0]).toHaveFocus();
-  fireEvent.keyDown(tabs[0], { key: "ArrowLeft" });
-  expect(tabs[3]).toHaveFocus();
-  expect(tabs.map((tab) => tab.getAttribute("tabindex"))).toEqual(["-1", "-1", "-1", "0"]);
+  expect(screen.getAllByRole("columnheader").map((cell) => cell.getAttribute("aria-label") ?? cell.textContent)).toEqual(["Row", "Company", "Role", "Cycle", "Status", "Round", "Role type", "Applied", "Last update", "Actions"]);
 });
 
 test("test_search_and_filters_reduce_rows", () => {
@@ -171,25 +141,12 @@ test("test_search_and_filters_reduce_rows", () => {
   expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(2);
   expect(screen.getByRole("cell", { name: "Globex" })).toBeInTheDocument();
 
-  fireEvent.change(screen.getByLabelText("Status"), { target: { value: "offer" } });
+  fireEvent.click(within(screen.getByRole("group", { name: "Status" })).getByRole("button", { name: "Offer 0" }));
   expect(screen.getByText("No applications match these filters.")).toBeInTheDocument();
 });
 
-test("test_settings_contains_gmail_and_ai_without_removed_controls", () => {
-  render(<Sheet applications={[acme]} reviews={[]} onReload={vi.fn()} mode="live" />);
-  expect(screen.queryByRole("heading", { name: "Danger zone" })).not.toBeInTheDocument();
-
-  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-  expect(screen.getByRole("heading", { name: /gmail/i })).toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "AI assistance" })).toBeInTheDocument();
-  expect(screen.queryByRole("heading", { name: "Danger zone" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Analyze with Ollama" })).not.toBeInTheDocument();
-});
-
-test("keeps Ollama controls absent when Needs a look is open", () => {
-  render(<Sheet applications={[acme]} reviews={[review]} onReload={vi.fn()} mode="live" />);
-  fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
-  fireEvent.click(screen.getByRole("tab", { name: "Needs a look (1)" }));
+test("keeps Ollama controls absent when Needs you is open", () => {
+  render(<Sheet applications={[acme]} reviews={[review]} onReload={vi.fn()} mode="live" page="needs-you" />);
   expect(screen.queryByRole("button", { name: "Analyze with Ollama" })).not.toBeInTheDocument();
 });
 
@@ -202,18 +159,20 @@ test("test_new_row_button_opens_existing_create_form", () => {
   expect(screen.getByRole("button", { name: "Create application" })).toBeInTheDocument();
 });
 
-test("failed blur save stays visible through tab switches and New row until dismissed", async () => {
+test("failed blur save stays visible through page changes and New row until dismissed", async () => {
   vi.mocked(updateApplication).mockRejectedValue(new ApiError(409, "Stale version"));
-  render(<Sheet applications={[acme]} reviews={[]} onReload={vi.fn()} mode="live" />);
+  const props = { applications: [acme], reviews: [], onReload: vi.fn(), mode: "live" as const };
+  const view = render(<Sheet {...props} page="applications" />);
   fireEvent.click(screen.getByRole("button", { name: /^Edit Role: Software Engineer Intern/ }));
   const editor = screen.getByRole("textbox", { name: "Role" });
   fireEvent.change(editor, { target: { value: "Platform Engineer" } });
-  fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
-  fireEvent.blur(editor, { relatedTarget: screen.getByRole("tab", { name: "Needs a look (0)" }) });
-  fireEvent.click(screen.getByRole("tab", { name: "Needs a look (0)" }));
+  fireEvent.blur(editor);
+  view.rerender(<Sheet {...props} page="needs-you" />);
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't save Role for Acme: Changed elsewhere. Latest loaded; press Enter to save your edit again");
-  fireEvent.click(screen.getByRole("tab", { name: "Applications (1)" }));
+  view.rerender(<Sheet {...props} page={null} />);
+  expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save Role for Acme");
+  view.rerender(<Sheet {...props} page="applications" />);
   fireEvent.click(screen.getByRole("button", { name: "New application" }));
   expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save Role for Acme: Changed elsewhere. Latest loaded; press Enter to save your edit again");
   fireEvent.click(screen.getByRole("button", { name: "Dismiss save error for Role" }));
@@ -245,17 +204,22 @@ test("ordinary save failure persists after leaving the grid", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't save Role for Acme: Save unavailable");
 });
 
-test("keeps maintenance navigation out of the main view and returns to applications when closed", () => {
-  render(<Sheet applications={[acme]} reviews={[review]} onReload={vi.fn()} mode="live" />);
-  expect(screen.getByRole("tabpanel", { name: "Applications" })).toBeInTheDocument();
+test("the Applications page has no tabs, and filters survive visiting other pages", () => {
+  const props = { applications: [acme, globex], reviews: [review], onReload: vi.fn(), mode: "live" as const };
+  const view = render(<Sheet {...props} />);
+  expect(screen.getByRole("heading", { level: 1, name: "Applications" })).toBeInTheDocument();
   expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+  expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Activity/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Settings" })).not.toBeInTheDocument();
   expect(screen.queryByRole("columnheader", { name: "Type" })).not.toBeInTheDocument();
   expect(screen.queryByLabelText("Role type")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
-  fireEvent.click(screen.getByRole("tab", { name: "Needs a look (1)" }));
+  fireEvent.change(screen.getByLabelText("Search"), { target: { value: "platform" } });
+
+  view.rerender(<Sheet {...props} page="needs-you" />);
   expect(screen.getByText("Synthetic evidence")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /^Activity(?: \(|$)/ }));
-  expect(screen.getByRole("tabpanel", { name: "Applications" })).toBeInTheDocument();
-  expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
-  expect(screen.getByRole("table")).toBeInTheDocument();
+  view.rerender(<Sheet {...props} page={null} />);
+  view.rerender(<Sheet {...props} page="applications" />);
+  expect(screen.getByLabelText("Search")).toHaveValue("platform");
+  expect(screen.getByText("1 of 2 applications")).toBeInTheDocument();
 });

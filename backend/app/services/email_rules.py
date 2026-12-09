@@ -3,13 +3,135 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Literal
 
-from app.domain.applications import Application, ApplicationStatus, Season
+from app.domain.applications import (
+    Application,
+    ApplicationStatus,
+    Season,
+    automation_may_set_round,
+    automation_may_set_status,
+)
 from app.services.gmail_message import ParsedGmailMessage
 
 if TYPE_CHECKING:
     from app.services.ai_extraction import ValidatedExtraction
 
 Outcome = Literal["applied", "ignored", "review_required"]
+
+# An interview round named explicitly: "second round", "2nd round", "round 2",
+# "round two". "Final round" or "next round" names no number, so it is never read
+# as one.
+_ROUND_WORDS = (
+    "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+)
+_ROUND_ORDINALS = (
+    "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth",
+)
+# 1st-99th with the right suffix ("2th" and "1nd" are not ordinals).
+_ORDINAL = (
+    rf"(?:{'|'.join(_ROUND_ORDINALS)}|"
+    r"[2-9]?1st|[2-9]?2nd|[2-9]?3rd|(?:[4-9]|1\d|[2-9][04-9])th)"
+)
+_NUMBER = rf"(?:{'|'.join(_ROUND_WORDS)}|[1-9]\d?)"
+ROUND_WORDING = re.compile(
+    rf"\b(?:(?P<ordinal>{_ORDINAL})[ -]round|round (?P<number>{_NUMBER}))\b",
+    re.IGNORECASE,
+)
+_ROUND_INVITATIONS = (
+    (
+        rf"\b(?:invite|invites|invited) you to (?:an? |the )?{_ORDINAL}[ -]round "
+        r"(?:of )?interviews?\b"
+    ),
+    (
+        rf"\b(?:invite|invites|invited) you to (?:an? |the )?round {_NUMBER} "
+        r"(?:of )?interviews?\b"
+    ),
+)
+
+
+# A new round as an invitation: the round must be the object of invite/schedule/
+# move forward/advance, e.g. "invite you to a second round interview", "schedule
+# your round 2 interview", "move you forward to the third round of interviews".
+# "Second round of applications" or "your second round interview last week" are
+# not invitations.
+ROUND_INVITATION = re.compile(
+    r"\b(?:(?:invite|invites|invited|inviting) you to|schedul(?:e|ing)"
+    r"|(?:move|moving|advance|advancing) (?:you )?(?:forward )?to)\s+"
+    rf"(?:an? |the |your )?(?:{_ORDINAL}[ -]round (?:of )?interviews?"
+    rf"|round {_NUMBER} (?:of )?interviews?)\b",
+    re.IGNORECASE,
+)
+# Wording that places a named round in the past, including the bare past tense
+# "we invited you to a second round interview" (a report, not an invitation).
+PAST_ROUND = re.compile(
+    r"\b(?:completed?|after|following|last|previous(?:ly)?|thanks? (?:you )?for"
+    r"|ago|earlier|yesterday|already|had|invited you)\b",
+    re.IGNORECASE,
+)
+# Another round offered beside the invited one: "a second or third round",
+# "a second round interview or a third round interview", "second-round or
+# final-round", "round 2 or round 3", "second/third round". Only round-shaped
+# words count: an ordinal or "round"/"final"/"next"..., never a bare number, so
+# "on 1/15 at 2pm", "with 2 or 3 members" or "between 1 and 3 pm" are not
+# alternatives.
+_ROUND_ALTERNATIVE = re.compile(
+    r"(?:\b(?:or|and|nor|either|versus|vs)\b|[/&–])\s*\(?\s*(?:an? |the )?"
+    rf"(?:{_ORDINAL}|round|final|next|later|another|further|additional"
+    r"|subsequent)\b",
+    re.IGNORECASE,
+)
+# A condition anywhere in the sentence: "if you pass the assessment", "provided
+# you complete the take-home", "once you complete ...", "subject to ...".
+# "Let us know when you are available" asks for availability; it is no condition.
+_CONDITION = re.compile(
+    r"\b(?:if|unless|provided|providing|assuming|once|upon|pending|subject to"
+    r"|contingent|conditional|depending|should you|as long as|so long as|in case"
+    r"|whether|when you(?!(?:'re| are) (?:available|free)\b)|before you)\b",
+    re.IGNORECASE,
+)
+# Shared with AI validation: an interview invitation with a condition anywhere in
+# its sentence supports no interviewing status either.
+CONDITION = _CONDITION
+
+
+def invited_round(sentence: str) -> int | None:
+    """The interview round a whole sentence plainly invites to, else None.
+
+    The one round check shared by rules, AI quote validation and stored plans.
+    It reads the whole sentence, not only the matched or quoted part, and is
+    conservative: a sentence that also offers another round, sets a condition,
+    or reports the invitation in the past names no round (the round stays
+    unknown and rules send the mail to review)."""
+    sentence = " ".join(sentence.split())
+    if (
+        ROUND_INVITATION.search(sentence) is None
+        or _ROUND_ALTERNATIVE.search(sentence)
+        or _CONDITION.search(sentence)
+        or PAST_ROUND.search(sentence)
+    ):
+        return None
+    return round_number(sentence)
+
+
+def _round_doubt(sentence: str) -> str:
+    """The review reason for a round invitation ``invited_round`` refused."""
+    if _ROUND_ALTERNATIVE.search(sentence) or round_number(sentence) is None:
+        return "conflicting_stages"
+    return "nonaffirmative_event"
+
+
+def round_number(text: str) -> int | None:
+    """The one interview round ``text`` names explicitly, else None."""
+    numbers = set()
+    for match in ROUND_WORDING.finditer(text):
+        word = (match.group("ordinal") or match.group("number")).lower()
+        if word in _ROUND_ORDINALS:
+            numbers.add(_ROUND_ORDINALS.index(word) + 1)
+        elif word in _ROUND_WORDS:
+            numbers.add(_ROUND_WORDS.index(word) + 1)
+        else:
+            numbers.add(int(re.match(r"\d+", word).group(0)))
+    return next(iter(numbers)) if len(numbers) == 1 else None
+
 
 _STAGES = {
     ApplicationStatus.APPLIED: (
@@ -25,7 +147,9 @@ _STAGES = {
             r"(?:online )?assessment\b"
         ),
     ),
+    # Round invitations come first, so a round names the event when present.
     ApplicationStatus.INTERVIEWING: (
+        *_ROUND_INVITATIONS,
         r"\b(?:invite|invites|invited) you to interview\b",
         r"\bschedule an? interview\b",
         r"\binterview (?:is )?scheduled\b",
@@ -121,6 +245,8 @@ class RuleDecision:
     year: int | None = None
     requisition_id: str | None = None
     evidence: str = ""
+    # Only from interview mail that names the round explicitly; never inferred.
+    interview_round: int | None = None
     origin: Literal["rules", "ai"] = "rules"
     rule_reason: str | None = None
     ai_proposal: "ValidatedExtraction | None" = None
@@ -179,6 +305,29 @@ def classify_message(
     }
     if len(found) > 1 and len({status for status, _ in found}) > 1:
         return RuleDecision(outcome="review_required", reason="conflicting_stages")
+    # A round comes only from a sentence that plainly invites to it. The whole
+    # sentence is read, not only the match: "a second round interview or a third
+    # round interview", "last week, we invited you ..." or "... provided you
+    # complete the take-home" set no round and go to review.
+    rounds: set[int] = set()
+    doubts: list[tuple[str, re.Match[str]]] = []
+    for _, match in found:
+        if round_number(match.group(0)) is None:
+            continue
+        sentence = _round_sentence_at(stage_content, match.start())
+        value = invited_round(sentence)
+        if value is None:
+            doubts.append((_round_doubt(sentence), match))
+        else:
+            rounds.add(value)
+    if len(rounds) > 1:
+        return RuleDecision(outcome="review_required", reason="conflicting_stages")
+    if doubts:
+        reason, match = doubts[0]
+        return RuleDecision(
+            outcome="review_required", reason=reason,
+            status=ApplicationStatus.INTERVIEWING, evidence=match.group(0),
+        )
     if len(cycles) > 1:
         return RuleDecision(outcome="review_required", reason="conflicting_cycles")
     if len({value.casefold() for value in requisitions}) > 1:
@@ -186,13 +335,15 @@ def classify_message(
 
     status = found[0][0] if found else None
     evidence = found[0][1].group(0) if found else ""
+    interview_round = next(iter(rounds), None)
     event_sentence = _sentence_at(stage_content, found[0][1].start()) if found else ""
     if status is not None and (
         _UNCERTAIN.search(event_sentence)
         or (status != ApplicationStatus.REJECTED and _FUTURE_OR_NEGATED.search(event_sentence))
     ):
         return RuleDecision(
-            outcome="review_required", reason="nonaffirmative_event", status=status, evidence=evidence
+            outcome="review_required", reason="nonaffirmative_event", status=status,
+            evidence=evidence, interview_round=interview_round,
         )
     event_roles = _explicit_roles(event_sentence)
     event_requisitions = (
@@ -233,6 +384,7 @@ def classify_message(
             year=year,
             requisition_id=event_requisitions[0] if event_requisitions else None,
             evidence=evidence,
+            interview_round=interview_round,
         )
     if (
         event_roles != {(candidate.application.role or "").casefold()}
@@ -246,6 +398,7 @@ def classify_message(
             reason="ambiguous_event_identity",
             status=status,
             evidence=evidence,
+            interview_round=interview_round,
         )
 
     application = candidate.application
@@ -256,15 +409,19 @@ def classify_message(
         "year": year,
         "requisition_id": event_requisitions[0] if event_requisitions else None,
         "evidence": evidence,
+        "interview_round": interview_round,
     }
     if _would_regress(application.status, status):
         return RuleDecision(outcome="review_required", reason="status_regression", **common)
+    if not automation_may_set_round(interview_round, application.interview_round, status):
+        return RuleDecision(outcome="review_required", reason="round_regression", **common)
     if season is not None and application.season not in {None, season}:
         return RuleDecision(outcome="review_required", reason="cycle_conflict", **common)
     if year is not None and application.year not in {None, year}:
         return RuleDecision(outcome="review_required", reason="cycle_conflict", **common)
     if (
         application.status == status
+        and (interview_round is None or application.interview_round == interview_round)
         and (season is None or application.season == season)
         and (year is None or application.year == year)
     ):
@@ -371,6 +528,15 @@ def _sentence_at(content: str, position: int) -> str:
     return content[start:end]
 
 
+def _round_sentence_at(content: str, position: int) -> str:
+    """The sentence around ``position`` with hard-wrapped lines joined, so a
+    condition on the next line still counts."""
+    start = max(content.rfind(char, 0, position) for char in ".!?;") + 1
+    ends = [content.find(char, position) for char in ".!?;"]
+    end = min((value for value in ends if value >= 0), default=len(content))
+    return content[start:end]
+
+
 def _cycle_for_role(content: str, role: str) -> tuple[Season | None, int | None]:
     match = re.search(
         rf"\bfor\s+{re.escape(role)}\s+in\s+"
@@ -413,6 +579,9 @@ def would_regress(
 def _would_regress(
     current: ApplicationStatus | None, proposed: ApplicationStatus
 ) -> bool:
+    # The owner's offer outcome is final for automation: any change goes to review.
+    if not automation_may_set_status(proposed, current):
+        return True
     if current is None or current == proposed:
         return False
     if current in {ApplicationStatus.OFFER, ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN}:

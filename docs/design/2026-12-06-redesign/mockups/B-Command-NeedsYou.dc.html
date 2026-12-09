@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>B · Command center — Needs you</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&display=swap">
+<style>
+body{margin:0;background:#F4F3EF}
+*{box-sizing:border-box}
+a{color:#2456c4}a:hover{color:#1a3f8f}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid #2346B8;outline-offset:2px}
+.nv{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:#C9D2CE;text-decoration:none;font-size:13.5px;font-weight:500}
+.nv:hover{background:#1A2321;color:#fff}
+.chip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:5px;font-size:12px;font-weight:500;white-space:nowrap}
+.tag{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:5px;font-size:12px;font-weight:600;background:#FBE9E4;color:#8A2A14}
+.btn{height:32px;padding:0 12px;border-radius:7px;border:1px solid #D6D3CB;background:#fff;color:#15191C;font-size:13px;font-weight:500;white-space:nowrap}
+.btnp{background:#C73D1C;border-color:#C73D1C;color:#fff}
+.btng{border-color:transparent;background:transparent;color:#4A5157}
+.card{background:#fff;border:1px solid #E3E1DA;border-radius:12px}
+.mut{color:#5C636A}
+.q{margin:8px 0 0;font:600 17px/1.35 'Inter Tight',Inter,sans-serif;letter-spacing:-.01em;color:#15191C}
+.ev{margin:10px 0 0;padding:8px 12px;background:#F6F5F1;border-radius:8px;font-size:12.5px;line-height:1.5;color:#3F464C}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;width:100%;min-height:1960px;background:#F4F3EF;font-family:Inter,system-ui,sans-serif;color:#15191C;font-variant-numeric:tabular-nums">
+
+<nav aria-label="Primary" style="flex:1 0 248px;background:#101614;color:#E7ECEA;padding:18px 14px 20px;display:flex;flex-direction:column;gap:22px">
+  <div style="display:flex;align-items:center;gap:10px;padding:2px 6px">
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28"><rect width="28" height="28" rx="7" fill="#C73D1C"></rect><path d="M8 19V10m4 9v-6m4 6V8m4 11v-4" stroke="#fff" stroke-width="2.2" stroke-linecap="round"></path></svg>
+    <div><div style="font:600 14px 'Inter Tight',Inter,sans-serif;color:#fff">Application Tracker</div><div style="font-size:11.5px;color:#A3B0AB">Summer 2027 search</div></div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:2px">
+    <a class="nv" href="#overview"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="2" width="5" height="5" rx="1"></rect><rect x="9" y="2" width="5" height="5" rx="1"></rect><rect x="2" y="9" width="5" height="5" rx="1"></rect><rect x="9" y="9" width="5" height="5" rx="1"></rect></svg>Overview</a>
+    <a class="nv" href="#applications"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="2.5" width="12" height="11" rx="1.5"></rect><path d="M2 6.5h12M2 10h12M6 6.5v7"></path></svg>Applications<span style="margin-left:auto;font-size:12px;color:#A3B0AB">406</span></a>
+    <a class="nv" href="#needs-you" aria-current="page" style="background:#1F2B28;color:#fff"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 9.5h3.2l1.3 2h3l1.3-2H14M2 9.5 4 3h8l2 6.5V13H2z"></path></svg>Needs you<span style="margin-left:auto;background:#C73D1C;color:#fff;font-size:11.5px;font-weight:600;border-radius:10px;padding:1px 8px">6</span></a>
+    <a class="nv" href="#journey"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4h3c3.5 0 3.5 8 7 8h2M2 4h3c3.5 0 3.5-1 7-1h2M2 12.5h12"></path></svg>Journey</a>
+    <a class="nv" href="#changes"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.5V8l2.5 1.5"></path></svg>Change log<span style="margin-left:auto;font-size:12px;color:#A3B0AB">9 new</span></a>
+    <a class="nv" href="#settings"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7"></path><circle cx="10.5" cy="4.5" r="1.5"></circle><circle cx="5.5" cy="11.5" r="1.5"></circle></svg>Settings</a>
+  </div>
+  <section aria-label="Automation status" style="margin-top:auto;background:#182120;border:1px solid #2C3734;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;font-size:12.5px">
+    <div style="display:flex;gap:9px;align-items:flex-start">
+      <span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#FF6B4A;margin-top:5px;flex:none"></span>
+      <div><div style="font-weight:600;color:#fff">Gmail disconnected</div><div style="color:#AFBBB6;line-height:1.45;margin-top:2px">Access expired 9 days ago. Last sync Nov 27, 8:14 AM.</div></div>
+    </div>
+    <button class="btn btnp" style="width:100%">Reconnect Gmail</button>
+    <div style="border-top:1px solid #2C3734;padding-top:11px;display:grid;grid-template-columns:1fr auto;gap:8px 10px;color:#AFBBB6">
+      <span>Automatic tracking</span><span style="color:#fff">On</span>
+      <span>AI provider</span><span style="color:#fff">Gemini</span>
+      <span>API key</span><span style="color:#fff">ends in 7c1e</span>
+      <span>AI queue</span><span style="color:#fff">37 emails waiting</span>
+    </div>
+    <div>
+      <div style="display:flex;justify-content:space-between;color:#AFBBB6"><span>AI requests today</span><span style="color:#fff">0 of 50</span></div>
+      <div style="height:4px;background:#2C3734;border-radius:2px;margin-top:6px"></div>
+    </div>
+  </section>
+</nav>
+
+<main style="flex:999 1 640px;min-width:0;padding:26px 28px 56px;display:flex;flex-direction:column;gap:18px">
+  <header style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap">
+    <div>
+      <h1 style="margin:0;font:700 28px/1.15 'Inter Tight',Inter,sans-serif;letter-spacing:-.02em">Needs you</h1>
+      <p class="mut" style="margin:4px 0 0;font-size:13.5px">6 decisions, oldest from Nov 21. Nothing changes in your sheet until you choose.</p>
+    </div>
+    <div role="group" aria-label="Filter by reason" style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn" aria-pressed="true" style="height:28px;background:#15191C;border-color:#15191C;color:#fff">All 6</button>
+      <button class="btn" aria-pressed="false" style="height:28px">Which application? 2</button>
+      <button class="btn" aria-pressed="false" style="height:28px">Status 2</button>
+      <button class="btn" aria-pressed="false" style="height:28px">Cycle 1</button>
+      <button class="btn" aria-pressed="false" style="height:28px">Couldn't read 1</button>
+    </div>
+  </header>
+  <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#74220F"><span aria-hidden="true" style="width:7px;height:7px;border-radius:50%;background:#D9482A"></span>No new mail since Nov 27 while Gmail is disconnected. <a href="#settings" style="color:#74220F;font-weight:600">Reconnect</a></div>
+
+  <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start">
+    <div style="flex:1 1 560px;min-width:0;display:flex;flex-direction:column;gap:12px">
+
+      <article aria-labelledby="q1" class="card" style="border-color:#BFBAAF;box-shadow:0 10px 28px -16px rgba(16,22,20,.35)">
+        <div style="padding:16px 18px 0">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px" class="mut">
+            <span class="tag">Which application?</span><span>Rejection email</span><span aria-hidden="true">·</span><span>talent@halcyon-bio.example</span><span aria-hidden="true">·</span><span>Nov 26</span><span style="margin-left:auto">1 of 6</span>
+          </div>
+          <h2 id="q1" class="q">This rejection from Halcyon Bio matches 3 of your 19 Halcyon Bio rows. Which one is it for?</h2>
+          <p class="ev">“…regarding your application for the <b style="color:#15191C">Software Engineering Intern</b> position. After careful review, we will not be moving forward at this time.” <a href="#email-halcyon">Open email</a></p>
+        </div>
+        <div role="radiogroup" aria-labelledby="q1" style="padding:12px 18px 10px;display:flex;flex-direction:column;gap:6px">
+          <sc-for list="{{cands}}" as="c" hint-placeholder-count="3">
+            <button role="radio" aria-checked="{{c.checked}}" onClick="{{c.pick}}" style="{{c.style}}">
+              <span aria-hidden="true" style="{{c.dot}}"></span>
+              <span style="min-width:0;flex:1">
+                <span style="display:block;font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{c.role}}</span>
+                <span class="mut" style="display:block;font-size:12px;margin-top:2px">{{c.meta}}</span>
+              </span>
+              <span style="font-size:12px;color:#3F464C;white-space:nowrap">{{c.hint}}</span>
+              <span class="chip" style="{{c.chipStyle}}">{{c.chip}}</span>
+            </button>
+          </sc-for>
+          <div style="display:flex;gap:16px;font-size:12.5px;padding:4px 2px 0"><a href="#halcyon-rows">Show all 19 Halcyon Bio rows</a><span class="mut">Picked by sender domain and title words. No requisition ID in the email.</span></div>
+        </div>
+        <div style="border-top:1px solid #EEECE6;background:#FBFAF7;border-radius:0 0 12px 12px;padding:12px 18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <span style="font-size:12.5px;color:#3F464C;flex:1 1 260px;min-width:0">Sets <b style="color:#15191C">{{pickRole}}</b> <span class="chip" style="{{pickFromStyle}}">{{pickFrom}}</span> → <span class="chip" style="background:#F7E4DF;color:#8A3424">Rejected</span></span>
+          <button class="btn btnp">Mark this row Rejected</button>
+          <button class="btn">Create new row</button>
+          <button class="btn btng">Dismiss</button>
+        </div>
+      </article>
+
+      <article aria-labelledby="q2" class="card" style="padding:16px 18px">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px" class="mut">
+          <span class="tag">Status would go backwards</span><span>recruiting@quarrylabs.example</span><span aria-hidden="true">·</span><span>Nov 24</span>
+        </div>
+        <h2 id="q2" class="q">Quarry Labs sent an application confirmation. That would move your row from Interviewing back to Applied. Keep Interviewing?</h2>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:12.5px;color:#3F464C">
+          <span style="font-weight:600;color:#15191C">Software Engineering Intern, Infrastructure</span>
+          <span class="chip" style="background:#2346B8;color:#fff">Interviewing</span><span class="mut">since Nov 12 · Summer 2027</span>
+        </div>
+        <p class="ev">“Thanks for applying to Quarry Labs! We've received your application for Software Engineering Intern, Infrastructure.”</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+          <button class="btn btnp">Keep Interviewing</button>
+          <button class="btn">Move to Applied</button>
+          <button class="btn">It's a new application</button>
+          <button class="btn btng">Dismiss</button>
+        </div>
+      </article>
+
+      <article aria-labelledby="q3" class="card" style="padding:16px 18px">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px" class="mut">
+          <span class="tag">Cycle conflict</span><span>coops@lumen-fab.example</span><span aria-hidden="true">·</span><span>Nov 23</span>
+        </div>
+        <h2 id="q3" class="q">Lumen Fabrication's email says Fall 2027, but your row says Spring 2027. Which cycle is right?</h2>
+        <p class="ev">“…we'd like to schedule a first-round interview for our <b style="color:#15191C">Fall 2027</b> Manufacturing Software Co-op.”</p>
+        <div role="radiogroup" aria-labelledby="q3" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:12px">
+          <button role="radio" aria-checked="false" style="text-align:left;padding:10px 12px;border:1px solid #D6D3CB;border-radius:9px;background:#fff;color:#15191C"><span style="display:block;font-weight:600;font-size:13.5px">Spring 2027</span><span class="mut" style="font-size:12px">Keep what the row says</span></button>
+          <button role="radio" aria-checked="false" style="text-align:left;padding:10px 12px;border:1px solid #D6D3CB;border-radius:9px;background:#fff;color:#15191C"><span style="display:block;font-weight:600;font-size:13.5px">Fall 2027</span><span class="mut" style="font-size:12px">Use the email's cycle</span></button>
+          <button role="radio" aria-checked="false" style="text-align:left;padding:10px 12px;border:1px dashed #C9A04A;border-radius:9px;background:#FFFDF6;color:#15191C"><span style="display:block;font-weight:600;font-size:13.5px">Not sure</span><span style="font-size:12px;color:#6E4A00">Mark cycle as Unknown</span></button>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;font-size:12.5px" class="mut">Row: Manufacturing Software Co-op – Spring 2027 · Interviewing<button class="btn btng" style="margin-left:auto;height:26px">Dismiss</button></div>
+      </article>
+
+      <article aria-labelledby="q4" class="card" style="padding:16px 18px">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px" class="mut">
+          <span class="tag">Unclear stage</span><span>no-reply@fernhill-systems.example</span><span aria-hidden="true">·</span><span>Nov 27</span>
+        </div>
+        <h2 id="q4" class="q">Is “Next steps: Online assessment” an assessment invite for your Fernhill Systems application?</h2>
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center;margin-top:12px;font-size:12.5px">
+          <span class="mut">AI suggests</span>
+          <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">Status <span class="chip" style="background:#E8ECF1;color:#334155">Applied</span> → <span class="chip" style="background:#FFEFD0;color:#7A4600">OA received</span><span class="mut">on Platform Engineering Intern, Summer 2027</span></span>
+          <span class="mut">Because</span>
+          <span style="color:#3F464C">“Please complete the coding assessment within 7 days of receiving this message.”</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+          <button class="btn btnp">Yes, set OA received</button>
+          <button class="btn">Edit first</button>
+          <button class="btn btng">Dismiss</button>
+        </div>
+      </article>
+
+      <sc-for list="{{later}}" as="l" hint-placeholder-count="2">
+        <article class="card" style="padding:12px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <span class="tag">{{l.reason}}</span>
+          <span style="flex:1 1 300px;min-width:0"><span style="display:block;font-weight:600;font-size:13.5px">{{l.q}}</span><span class="mut" style="display:block;font-size:12px;margin-top:2px">{{l.sub}}</span></span>
+          <span class="mut" style="font-size:12.5px">{{l.date}}</span>
+          <button class="btn">Review</button>
+        </article>
+      </sc-for>
+
+      <section aria-labelledby="ign" class="card" style="margin-top:12px;background:#FBFAF7">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 18px">
+          <button aria-expanded="true" aria-controls="ign-list" aria-label="Collapse ignored mail" style="width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:#4A5157;display:inline-flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3.5 6 4.5 4.5L12.5 6"></path></svg></button>
+          <h2 id="ign" style="margin:0;font:600 15px 'Inter Tight',Inter,sans-serif">Ignored mail</h2>
+          <span class="chip" style="background:#E8ECF1;color:#334155">19</span>
+          <span class="mut" style="font-size:12.5px">Not about your applications. Grouped by sender; your sheet is untouched.</span>
+          <button class="btn" style="margin-left:auto">Dismiss all 14 promotions</button>
+        </div>
+        <div role="group" aria-label="Ignored mail type" style="display:flex;gap:6px;padding:0 18px 10px">
+          <button class="btn" aria-pressed="true" style="height:26px;font-size:12.5px;background:#15191C;border-color:#15191C;color:#fff">All 19</button>
+          <button class="btn" aria-pressed="false" style="height:26px;font-size:12.5px">Promotions and newsletters 14</button>
+          <button class="btn" aria-pressed="false" style="height:26px;font-size:12.5px">Job-board alerts 5</button>
+        </div>
+        <ul id="ign-list" style="list-style:none;margin:0;padding:0;border-top:1px solid #E9E6DF">
+          <sc-for list="{{ignored}}" as="g" hint-placeholder-count="4">
+            <li style="display:grid;grid-template-columns:220px minmax(0,1fr) auto;gap:14px;align-items:center;padding:9px 18px;border-bottom:1px solid #E9E6DF;font-size:13px">
+              <span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="font-weight:600">{{g.sender}}</span> <span class="mut">· {{g.n}}</span></span>
+              <span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="color:#15191C">{{g.subject}}</span> <span class="mut">— {{g.snippet}}</span></span>
+              <span style="display:flex;gap:6px;align-items:center"><button class="btn" style="height:26px;font-size:12.5px">Always ignore</button><button class="btn btng" style="height:26px;font-size:12.5px;color:#2456c4">This was an application</button></span>
+            </li>
+          </sc-for>
+        </ul>
+        <div class="mut" style="padding:10px 18px;font-size:12.5px">212 more were ignored automatically this month by your sender rules. <a href="#ignored-all">View all</a></div>
+      </section>
+    </div>
+
+    <aside aria-label="Source email" style="flex:0 1 340px;min-width:280px;display:flex;flex-direction:column;gap:12px">
+      <section class="card" style="padding:16px 18px">
+        <div style="display:flex;align-items:center;justify-content:space-between"><h2 style="margin:0;font:600 14px 'Inter Tight',Inter,sans-serif">Source email</h2><a href="#email-halcyon" style="font-size:12.5px">Open in Gmail</a></div>
+        <dl style="display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:12px 0 0;font-size:12.5px">
+          <dt class="mut">From</dt><dd style="margin:0">talent@halcyon-bio.example</dd>
+          <dt class="mut">Received</dt><dd style="margin:0">Nov 26, 2026, 4:12 PM</dd>
+          <dt class="mut">Subject</dt><dd style="margin:0;font-weight:600">Update on your candidacy</dd>
+        </dl>
+        <div style="margin-top:12px;padding-top:12px;border-top:1px solid #EEECE6;font-size:12.5px;line-height:1.6;color:#3F464C">
+          <p style="margin:0 0 8px">Hi there,</p>
+          <p style="margin:0 0 8px">Thank you for your interest in Halcyon Bio and for the time you spent on your application for the Software Engineering Intern position.</p>
+          <p style="margin:0">After careful review, we will not be moving forward at this time. We'll keep your details on file for future roles.</p>
+        </div>
+      </section>
+      <section class="card" style="padding:16px 18px">
+        <h2 style="margin:0;font:600 14px 'Inter Tight',Inter,sans-serif">How we matched it</h2>
+        <ol style="margin:10px 0 0;padding-left:18px;font-size:12.5px;line-height:1.55;color:#3F464C">
+          <li>Sender domain points to Halcyon Bio: 19 rows</li>
+          <li>Not already Rejected or Withdrawn: 7 rows</li>
+          <li>Title words “Software” and “Intern”: 3 rows</li>
+        </ol>
+      </section>
+      <section class="card" style="padding:16px 18px">
+        <h2 style="margin:0;font:600 14px 'Inter Tight',Inter,sans-serif">Resolved this week</h2>
+        <ul style="list-style:none;margin:8px 0 0;padding:0">
+          <sc-for list="{{resolved}}" as="v" hint-placeholder-count="3">
+            <li style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #EEECE6;font-size:12.5px">
+              <span style="flex:1;min-width:0"><span style="display:block;font-weight:600">{{v.what}}</span><span class="mut">{{v.when}}</span></span>
+              <button class="btn" style="height:26px;font-size:12.5px">Undo</button>
+            </li>
+          </sc-for>
+        </ul>
+      </section>
+    </aside>
+  </div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2020}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const pick = this.state && typeof this.state.pick === 'number' ? this.state.pick : 0;
+    const S = {
+      applied: ['Applied', 'background:#E8ECF1;color:#334155'],
+      int: ['Interviewing', 'background:#2346B8;color:#fff']
+    };
+    const raw = [
+      { role: 'Software Engineering Intern – Data Platform (REQ-20311)', meta: 'Applied Sep 22 · no updates since', hint: 'Title match: Software Engineering Intern', st: 'applied' },
+      { role: 'Bioinformatics Software Intern, Summer 2027', meta: 'Applied Sep 22 · no updates since', hint: 'Partial title match', st: 'applied' },
+      { role: 'Computational Biology Software Intern, Summer 2027 (REQ-20418)', meta: 'Applied Sep 22 · interviewing since Nov 9', hint: 'Would end active interviews', st: 'int' }
+    ];
+    const cands = raw.map((c, i) => {
+      const on = i === pick;
+      return {
+        role: c.role, meta: c.meta, hint: c.hint, chip: S[c.st][0], chipStyle: S[c.st][1],
+        checked: on ? 'true' : 'false',
+        pick: () => this.setState({ pick: i }),
+        style: 'display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:9px 12px;border-radius:9px;color:#15191C;background:' + (on ? '#F3F5FB' : '#fff') + ';border:' + (on ? '1.5px solid #15191C' : '1px solid #DEDBD3'),
+        dot: 'flex:none;width:16px;height:16px;border-radius:50%;box-sizing:border-box;border:' + (on ? '5px solid #15191C' : '1.5px solid #8C939B') + ';background:#fff'
+      };
+    });
+    const sel = raw[pick];
+    return {
+      cands,
+      pickRole: sel.role,
+      pickFrom: S[sel.st][0],
+      pickFromStyle: S[sel.st][1],
+      later: [
+        { reason: 'Forwarded message', q: 'Fwd: Interview availability – Tessellate AI', sub: 'Forwarded from another inbox. Attach it to your Tessellate AI interview row?', date: 'Nov 22' },
+        { reason: "Couldn't read", q: 'Application received', sub: 'From no-reply@jobs-portal.example. We couldn’t find a company name in it.', date: 'Nov 21' }
+      ],
+      ignored: [
+        { sender: 'digest@campus-weekly.example', n: '6 emails', subject: 'This week: 12 events near campus', snippet: 'Career fair recap, study rooms, and a free lunch on Thursday' },
+        { sender: 'offers@deskgear-shop.example', n: '4 emails', subject: '30% off monitors this weekend', snippet: 'Upgrade your setup before finals with our biggest sale' },
+        { sender: 'news@devconf.example', n: '4 emails', subject: 'Call for speakers closes Friday', snippet: 'Submit a 20-minute talk on anything you built this year' },
+        { sender: 'alerts@jobboard.example', n: '5 emails', subject: '23 new Software Engineering Intern jobs for you', snippet: 'Based on your saved search “SWE intern 2027”' }
+      ],
+      resolved: [
+        { what: 'Copperline Trading · set Interviewing', when: 'Dec 2 · you accepted a rules proposal' },
+        { what: 'Kestrel Security · attached to existing row', when: 'Nov 30 · picked 1 of 4 candidates' },
+        { what: 'news@hackathon-hub.example · always ignore', when: 'Nov 29 · sender rule added' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -2704,5 +2704,686 @@
     "kind": "application_update"
    }
   }
+ },
+ {
+  "id": "A-ai_round-01",
+  "category": "ai_round",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "status": "interviewing",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t-old"
+    ],
+    "requisitions": [],
+    "corrections": []
+   }
+  ],
+  "message": {
+   "subject": "Update",
+   "sender": "Pinecrest Games Recruiting <recruiting@pinecrest.example.test>",
+   "body": "Hi Sam,\n\nPinecrest Games invites you to a second round interview for Gameplay Engineering Intern.\n\nBest,\nRecruiting Team",
+   "thread_id": "t-new",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "applied",
+   "application": "a1",
+   "status": "interviewing",
+   "season": null,
+   "year": null,
+   "interview_round": 2
+  },
+  "note": "Rules cannot link the new thread; the AI matches by name and keeps the explicit round.",
+  "ai_outputs": {
+   "openai": {
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 2,
+    "evidence": {
+     "company": "Pinecrest Games",
+     "role": "Gameplay Engineering Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "second round interview",
+     "requisition_id": null,
+     "interview_round": "invites you to a second round interview"
+    },
+    "kind": "application_update"
+   },
+   "anthropic": {
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 2,
+    "evidence": {
+     "company": "Pinecrest Games",
+     "role": "Gameplay Engineering Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "second round interview",
+     "requisition_id": null,
+     "interview_round": "invites you to a second round interview"
+    },
+    "kind": "application_update"
+   },
+   "gemini": {
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 2,
+    "evidence": {
+     "company": "Pinecrest Games",
+     "role": "Gameplay Engineering Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "second round interview",
+     "requisition_id": null,
+     "interview_round": "invites you to a second round interview"
+    },
+    "kind": "application_update"
+   }
+  }
+ },
+ {
+  "id": "A-ai_round-02",
+  "category": "ai_round",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Vantage Orbital",
+    "role": "Flight Software Intern",
+    "status": "interviewing",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t-old"
+    ],
+    "requisitions": [],
+    "corrections": [],
+    "interview_round": 2
+   }
+  ],
+  "message": {
+   "subject": "Update",
+   "sender": "Vantage Orbital Recruiting <recruiting@vantage.example.test>",
+   "body": "Hi Sam,\n\nVantage Orbital invites you to the final round interview for Flight Software Intern.\n\nBest,\nRecruiting Team",
+   "thread_id": "t-new",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "review_required",
+   "application": "a1"
+  },
+  "note": "A guessed number for a final round is dropped; nothing changes automatically.",
+  "ai_outputs": {
+   "openai": {
+    "company": "Vantage Orbital",
+    "role": "Flight Software Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 3,
+    "evidence": {
+     "company": "Vantage Orbital",
+     "role": "Flight Software Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "final round interview",
+     "requisition_id": null,
+     "interview_round": "final round interview"
+    },
+    "kind": "application_update"
+   },
+   "anthropic": {
+    "company": "Vantage Orbital",
+    "role": "Flight Software Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 3,
+    "evidence": {
+     "company": "Vantage Orbital",
+     "role": "Flight Software Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "final round interview",
+     "requisition_id": null,
+     "interview_round": "final round interview"
+    },
+    "kind": "application_update"
+   },
+   "gemini": {
+    "company": "Vantage Orbital",
+    "role": "Flight Software Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 3,
+    "evidence": {
+     "company": "Vantage Orbital",
+     "role": "Flight Software Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "final round interview",
+     "requisition_id": null,
+     "interview_round": "final round interview"
+    },
+    "kind": "application_update"
+   }
+  }
+ },
+ {
+  "id": "A-ai_offer_outcome-01",
+  "category": "ai_offer_outcome",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Stonebridge Analytics",
+    "role": "Analytics Intern",
+    "status": "offer",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t1"
+    ],
+    "requisitions": [],
+    "corrections": []
+   }
+  ],
+  "message": {
+   "subject": "Next steps",
+   "sender": "Stonebridge Analytics Recruiting <recruiting@stonebridge.example.test>",
+   "body": "Hi Sam,\n\nThank you for accepting our offer for Analytics Intern at Stonebridge Analytics.\n\nBest,\nRecruiting Team",
+   "thread_id": "t1",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "review_required",
+   "application": "a1"
+  },
+  "note": "An AI output naming an offer outcome is invalid; the rules review stands.",
+  "ai_outputs": {
+   "openai": {
+    "company": "Stonebridge Analytics",
+    "role": "Analytics Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "offer_accepted",
+    "requisition_id": null,
+    "interview_round": null,
+    "evidence": {
+     "company": "Stonebridge Analytics",
+     "role": "Analytics Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "accepting our offer",
+     "requisition_id": null,
+     "interview_round": null
+    },
+    "kind": "application_update"
+   },
+   "anthropic": {
+    "company": "Stonebridge Analytics",
+    "role": "Analytics Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "offer_accepted",
+    "requisition_id": null,
+    "interview_round": null,
+    "evidence": {
+     "company": "Stonebridge Analytics",
+     "role": "Analytics Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "accepting our offer",
+     "requisition_id": null,
+     "interview_round": null
+    },
+    "kind": "application_update"
+   },
+   "gemini": {
+    "company": "Stonebridge Analytics",
+    "role": "Analytics Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "offer_accepted",
+    "requisition_id": null,
+    "interview_round": null,
+    "evidence": {
+     "company": "Stonebridge Analytics",
+     "role": "Analytics Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "accepting our offer",
+     "requisition_id": null,
+     "interview_round": null
+    },
+    "kind": "application_update"
+   }
+  }
+ },
+ {
+  "id": "A-ai_offer_outcome-02",
+  "category": "ai_offer_outcome",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Alder & Finch",
+    "role": "Design Engineering Intern",
+    "status": "offer",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t1"
+    ],
+    "requisitions": [],
+    "corrections": []
+   }
+  ],
+  "message": {
+   "subject": "Next steps",
+   "sender": "Alder & Finch Recruiting <recruiting@alder.example.test>",
+   "body": "Hi Sam,\n\nWe received your decision to decline our offer for Design Engineering Intern at Alder & Finch.\n\nBest,\nRecruiting Team",
+   "thread_id": "t1",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "review_required",
+   "application": "a1"
+  },
+  "note": "A decline confirmation does not support an offer status; nothing changes automatically.",
+  "ai_outputs": {
+   "openai": {
+    "company": "Alder & Finch",
+    "role": "Design Engineering Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "offer",
+    "requisition_id": null,
+    "interview_round": null,
+    "evidence": {
+     "company": "Alder & Finch",
+     "role": "Design Engineering Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "decline our offer",
+     "requisition_id": null,
+     "interview_round": null
+    },
+    "kind": "application_update"
+   },
+   "anthropic": {
+    "company": "Alder & Finch",
+    "role": "Design Engineering Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "offer",
+    "requisition_id": null,
+    "interview_round": null,
+    "evidence": {
+     "company": "Alder & Finch",
+     "role": "Design Engineering Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "decline our offer",
+     "requisition_id": null,
+     "interview_round": null
+    },
+    "kind": "application_update"
+   },
+   "gemini": {
+    "company": "Alder & Finch",
+    "role": "Design Engineering Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "offer",
+    "requisition_id": null,
+    "interview_round": null,
+    "evidence": {
+     "company": "Alder & Finch",
+     "role": "Design Engineering Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "decline our offer",
+     "requisition_id": null,
+     "interview_round": null
+    },
+    "kind": "application_update"
+   }
+  }
+ },
+ {
+  "id": "A-ai_round-03",
+  "category": "ai_round",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Cobalt Ridge",
+    "role": "Analytics Intern",
+    "status": "applied",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t-old"
+    ],
+    "requisitions": [],
+    "corrections": []
+   }
+  ],
+  "message": {
+   "subject": "Update",
+   "sender": "Cobalt Ridge Recruiting <recruiting@cobalt.example.test>",
+   "body": "Hi Sam,\n\nWe are now in the second round of applications. Cobalt Ridge invites you to an interview for Analytics Intern.\n\nBest,\nRecruiting Team",
+   "thread_id": "t-new",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "applied",
+   "application": "a1",
+   "status": "interviewing",
+   "season": null,
+   "year": null,
+   "interview_round": null
+  },
+  "ai_outputs": {
+   "openai": {
+    "company": "Cobalt Ridge",
+    "role": "Analytics Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 2,
+    "evidence": {
+     "company": "Cobalt Ridge",
+     "role": "Analytics Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "invites you to an interview",
+     "requisition_id": null,
+     "interview_round": "second round of applications"
+    },
+    "kind": "application_update"
+   },
+   "anthropic": {
+    "company": "Cobalt Ridge",
+    "role": "Analytics Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 2,
+    "evidence": {
+     "company": "Cobalt Ridge",
+     "role": "Analytics Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "invites you to an interview",
+     "requisition_id": null,
+     "interview_round": "second round of applications"
+    },
+    "kind": "application_update"
+   },
+   "gemini": {
+    "company": "Cobalt Ridge",
+    "role": "Analytics Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 2,
+    "evidence": {
+     "company": "Cobalt Ridge",
+     "role": "Analytics Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "invites you to an interview",
+     "requisition_id": null,
+     "interview_round": "second round of applications"
+    },
+    "kind": "application_update"
+   }
+  },
+  "note": "A round of applications is not an interview round: the status applies, the round stays unknown."
+ },
+ {
+  "id": "A-ai_round-04",
+  "category": "ai_round",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "status": "interviewing",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t-old"
+    ],
+    "requisitions": [],
+    "corrections": []
+   }
+  ],
+  "message": {
+   "subject": "Update",
+   "sender": "Pinecrest Games Recruiting <recruiting@pinecrest.example.test>",
+   "body": "Hi Sam,\n\nWe would like to schedule your second round interview for Gameplay Engineering Intern at Pinecrest Games if you pass the assessment.\n\nBest,\nRecruiting Team",
+   "thread_id": "t-new",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "review_required",
+   "application": "a1"
+  },
+  "note": "The AI quotes only the invitation before the condition; the whole sentence is read, so no round is set and nothing changes automatically.",
+  "ai_outputs": {
+   "openai": {
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 2,
+    "evidence": {
+     "company": "Pinecrest Games",
+     "role": "Gameplay Engineering Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "schedule your second round interview",
+     "requisition_id": null,
+     "interview_round": "schedule your second round interview"
+    },
+    "kind": "application_update"
+   },
+   "anthropic": {
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 2,
+    "evidence": {
+     "company": "Pinecrest Games",
+     "role": "Gameplay Engineering Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "schedule your second round interview",
+     "requisition_id": null,
+     "interview_round": "schedule your second round interview"
+    },
+    "kind": "application_update"
+   },
+   "gemini": {
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 2,
+    "evidence": {
+     "company": "Pinecrest Games",
+     "role": "Gameplay Engineering Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "schedule your second round interview",
+     "requisition_id": null,
+     "interview_round": "schedule your second round interview"
+    },
+    "kind": "application_update"
+   }
+  }
+ },
+ {
+  "id": "A-ai_round-05",
+  "category": "ai_round",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "status": "applied",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t-old"
+    ],
+    "requisitions": [],
+    "corrections": []
+   }
+  ],
+  "message": {
+   "subject": "Update",
+   "sender": "Pinecrest Games Recruiting <recruiting@pinecrest.example.test>",
+   "body": "Hi Sam,\n\nWe would like to schedule your second round interview for Gameplay Engineering Intern at Pinecrest Games if you pass the assessment.\n\nBest,\nRecruiting Team",
+   "thread_id": "t-new",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "review_required",
+   "application": "a1"
+  },
+  "note": "Applied-row variant: a condition after the quoted invitation means no interview was offered yet, so neither the status nor the round changes automatically.",
+  "ai_outputs": {
+   "openai": {
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 2,
+    "evidence": {
+     "company": "Pinecrest Games",
+     "role": "Gameplay Engineering Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "schedule your second round interview",
+     "requisition_id": null,
+     "interview_round": "schedule your second round interview"
+    },
+    "kind": "application_update"
+   },
+   "anthropic": {
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 2,
+    "evidence": {
+     "company": "Pinecrest Games",
+     "role": "Gameplay Engineering Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "schedule your second round interview",
+     "requisition_id": null,
+     "interview_round": "schedule your second round interview"
+    },
+    "kind": "application_update"
+   },
+   "gemini": {
+    "company": "Pinecrest Games",
+    "role": "Gameplay Engineering Intern",
+    "employment_type": null,
+    "season": null,
+    "year": null,
+    "status": "interviewing",
+    "requisition_id": null,
+    "interview_round": 2,
+    "evidence": {
+     "company": "Pinecrest Games",
+     "role": "Gameplay Engineering Intern",
+     "employment_type": null,
+     "season": null,
+     "year": null,
+     "status": "schedule your second round interview",
+     "requisition_id": null,
+     "interview_round": "schedule your second round interview"
+    },
+    "kind": "application_update"
+   }
+  }
  }
 ]

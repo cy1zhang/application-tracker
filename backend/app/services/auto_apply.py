@@ -3,7 +3,11 @@ from datetime import datetime
 from typing import Literal
 
 from app.domain.ai import ApplicationKind
-from app.domain.applications import ApplicationStatus
+from app.domain.applications import (
+    ApplicationStatus,
+    automation_may_set_round,
+    automation_may_set_status,
+)
 from app.services.ai_extraction import ValidatedExtraction
 from app.services.application_matching import (
     Ambiguous,
@@ -42,6 +46,7 @@ def _supported_fields(extraction: ValidatedExtraction) -> dict[str, object]:
         "season": extraction.season,
         "year": extraction.year,
         "status": extraction.status,
+        "interview_round": extraction.interview_round,
     }
     return {name: value for name, value in values.items() if value is not None}
 
@@ -110,11 +115,19 @@ def decide(
     message_ref: MessageRef,
     candidates: list[ApplicationCandidate],
 ) -> AutoDecision:
+    if extraction.invalid_plan:
+        return AutoDecision("needs_look", "ai_invalid_output", None, {})
     if extraction.kind != ApplicationKind.APPLICATION_UPDATE:
         kind = extraction.kind.value if extraction.kind else "unknown"
         return AutoDecision("ignore", f"not_application:{kind}", None, {})
     if extraction.status_in_subject_only:
         return AutoDecision("needs_look", "status_in_subject_only", None, {})
+    # A stored plan is rebuilt without validation: never write an offer outcome,
+    # and never a round without interview mail.
+    if not automation_may_set_status(extraction.status):
+        return AutoDecision("needs_look", "status_regression", None, {})
+    if not automation_may_set_round(extraction.interview_round, None, extraction.status):
+        return AutoDecision("needs_look", "round_regression", None, {})
 
     match = match_application(
         candidates,
@@ -215,6 +228,11 @@ def decide(
                         extraction.requisition_id,
                     )
             return AutoDecision("needs_look", "status_regression", target, {})
+        if not automation_may_set_round(
+            extraction.interview_round, current.interview_round,
+            status or current.status,
+        ):
+            return AutoDecision("needs_look", "round_regression", target, {})
         changes = {
             name: value
             for name, value in proposed.items()

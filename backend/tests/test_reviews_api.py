@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.api.dependencies import get_current_subject, get_review_repository
 from app.api.reviews import get_local_review_ai_service
-from app.domain.applications import ApplicationStatus
+from app.domain.applications import ApplicationCreate, ApplicationStatus
 from app.main import app
 from app.repositories.dynamodb_email import DynamoEmailRepository
 from app.repositories.dynamodb_reviews import DynamoReviewRepository
@@ -83,6 +83,23 @@ def test_review_resolution_validates_action_fields(review_api) -> None:
     assert review_api.post("/reviews/msg-1/resolve", json={"action": "accept"}).status_code == 422
     assert review_api.post("/reviews/msg-1/resolve", json={"action": "attach", "application_id": "app-1"}).status_code == 422
     assert review_api.get("/reviews?cursor=bad!").status_code == 422
+
+
+def test_review_edit_rejects_a_round_the_status_cannot_hold(review_api, repository) -> None:
+    repository.create(
+        owner_id="user-a",
+        payload=ApplicationCreate(company="Acme", role="Engineer", status="applied"),
+        application_id="app-1", event_id="create-app-1", occurred_at=NOW,
+    )
+
+    response = review_api.post("/reviews/msg-1/resolve", json={
+        "action": "edit", "application_id": "app-1",
+        "patch": {"expected_version": 1, "interview_round": 2},
+    })
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": "Interview round needs status Interviewing or later"}
+    assert repository.get(owner_id="user-a", application_id="app-1").version == 1
 
 
 def test_review_list_exposes_ai_fields_only_to_the_owner(review_api, repository) -> None:

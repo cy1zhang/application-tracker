@@ -1,7 +1,11 @@
 from dataclasses import replace
 
 from app.domain.ai import ApplicationKind
-from app.domain.applications import ApplicationStatus
+from app.domain.applications import (
+    ApplicationStatus,
+    automation_may_set_round,
+    automation_may_set_status,
+)
 from app.services.ai_extraction import ValidatedExtraction
 from app.services.email_rules import (
     ApplicationCandidate,
@@ -39,6 +43,7 @@ _EVIDENCE_FIELDS = (
     "year",
     "requisition_id",
     "employment_type",
+    "interview_round",
 )
 _MAX_EVIDENCE = 500
 
@@ -53,6 +58,11 @@ def reconcile_extraction(
     year = extraction.year or rule_decision.year
     requisition_id = extraction.requisition_id or rule_decision.requisition_id
     status = _status(rule_decision, extraction)
+    # A round only travels with interview mail.
+    interview_round = (
+        extraction.interview_round or rule_decision.interview_round
+        if status == ApplicationStatus.INTERVIEWING else None
+    )
 
     matched = _match(message, applications, extraction, requisition_id, season, year)
     evidence = _evidence(extraction, rule_decision)
@@ -74,6 +84,7 @@ def reconcile_extraction(
         season=season,
         year=year,
         requisition_id=requisition_id,
+        interview_round=interview_round,
     )
     application = matched.application
     if (
@@ -81,12 +92,20 @@ def reconcile_extraction(
         or status not in AUTO_APPLY_STATUSES
         or rule_decision.reason not in AUTO_APPLY_REASONS
         or _status_conflict(rule_decision, extraction)
+        or _round_conflict(rule_decision, extraction)
         or extraction.status_in_subject_only
         or would_regress(application.status, status)
+        or not automation_may_set_round(
+            interview_round, application.interview_round, status
+        )
         or (season is not None and application.season not in {None, season})
         or (year is not None and application.year not in {None, year})
         or (
             application.status == status
+            and (
+                interview_round is None
+                or application.interview_round == interview_round
+            )
             and (season is None or application.season == season)
             and (year is None or application.year == year)
         )
@@ -98,7 +117,19 @@ def reconcile_extraction(
 def _status(
     rule_decision: RuleDecision, extraction: ValidatedExtraction
 ) -> ApplicationStatus | None:
-    return extraction.status or rule_decision.status
+    status = extraction.status or rule_decision.status
+    # Never propose an offer outcome, even in review.
+    return status if automation_may_set_status(status) else None
+
+
+def _round_conflict(
+    rule_decision: RuleDecision, extraction: ValidatedExtraction
+) -> bool:
+    return (
+        extraction.interview_round is not None
+        and rule_decision.interview_round is not None
+        and extraction.interview_round != rule_decision.interview_round
+    )
 
 
 def _status_conflict(

@@ -44,6 +44,10 @@ An application detail view provides editable fields, a chronological change hist
 
 Users can manually merge duplicate applications. They select the record to keep and resolve conflicting fields before confirming. Preserve both email and change histories under the retained application and record the merge. Never automatically merge different roles or cycles. Reprocessing an email from either record must not recreate the removed duplicate.
 
+### Journey
+
+A Sankey view of the applications in the current filters, built from each row's recorded status history. Every row starts at the root and climbs only the stages its history or fields record: Applied, OA received, Interviewing, 2nd round, 3rd round+ (rounds 3 and up are grouped), and Offer. It ends at exactly one node: an exit (rejected or withdrew after the highest stage reached), still waiting or no response, Offer open while an offer has no outcome yet, or the owner's outcome after Offer (Accepted offer, Declined offer). Stages are never inferred: an interviewing row with an unknown round stays at Interviewing and is never counted as round 1 or 2. A known round number implies the rounds below it, so a row at round 3 is drawn through Interviewing and 2nd round to 3rd round+. Rows with an unknown status or an unknown value for an active filter are counted separately, not drawn.
+
 ### Review queue
 
 Show the proposed change, supporting email link, and a short explanation of the ambiguity. Users can accept, edit, reject, create a distinct application, or attach the event to an existing application. Rejected proposals must not reappear from the same email unless explicitly retried.
@@ -59,7 +63,8 @@ Connect/disconnect Gmail; select, replace, or delete an AI key; enable/disable A
 | Company and role | Preserve extracted names; allow corrections; never invent missing values |
 | Role type | Internship, co-op, full-time/new-grad, or unknown |
 | Cycle | Season (Summer, Fall, Spring, Winter, or unknown) plus year, independently nullable |
-| Status | Applied, OA received, Interviewing, Offer, Rejected, Withdrawn |
+| Status | Applied, OA received, Interviewing, Offer, Accepted offer, Declined offer, Rejected, Withdrawn |
+| Interview round | Whole number 1-99 or unknown; recorded at Interviewing and every status that can follow an interview |
 | Application date | Actual date if supported by evidence; otherwise unknown |
 | Source | Gmail message/thread identifiers and a link, or manual entry |
 | History | Timestamped changes with previous/new values and origin: rules, AI, or user |
@@ -73,6 +78,10 @@ The owner's definition of an application: any email that states a status for a j
 - States no stage: send it to review without assuming Applied and do not create an application with an invented status. If it matches an existing application, preserve its current status; independently supported non-status details may still be updated.
 
 Company alone is never a unique application identifier: the same company may have multiple roles and cycles. Prefer requisition identifiers and existing thread associations; otherwise require enough corroborating evidence or ask for review.
+
+Offer outcomes (Accepted offer, Declined offer) are the owner's decision: only the owner sets them, by editing the row. Rules and AI never propose or apply them, and never move a row off one; an email about a row with an offer outcome goes to review. An email confirming that an offer was accepted or declined does not set the outcome automatically.
+
+The interview round is never defaulted or inferred: unknown stays unknown, and an interview without a number is not round 1. Rules and AI may raise the round only when an interview invitation names the new round explicitly (for example "second round", "2nd round", "round 2", or "round two"). The round only rises: an email naming a lower round than the row holds goes to review. "Final round" or "next round" names no number, so the round stays as it is and the email is handled like any other unclear interview email (rules send it to review). A round never comes from mail that is not an interview invitation, nor from an invitation whose sentence offers another round, sets a condition, or reports it in the past (rules send those to review). A status change never clears a round. Round changes are audited like other fields, with origin rules, AI, or user.
 
 Statuses are not a simple numeric ladder. An interview can occur without an OA, and a later rejection can follow an interview or offer. Older messages must not regress newer state. Reopening a terminal status requires review. A manual correction replaces the current value without permanently freezing the field: replaying existing evidence must not undo it, but a later email with clear supporting evidence may update it. For example, a clear later rejection can replace a manually entered Interviewing status. Ambiguous ordering or conflicting evidence goes to review.
 
@@ -134,6 +143,8 @@ Before public onboarding, verify each AI provider's applicable data-use terms an
 12. Repository and build outputs contain no real credentials or user email data.
 13. A user can merge two of their applications, select the retained record, and resolve field conflicts. Both histories remain accessible, replayed emails do not recreate the duplicate, and another user's records cannot be merged.
 14. An email with a company and role but no supported stage creates a review item rather than an assumed Applied record. A matched existing application retains its status.
+15. Rules and AI never set Accepted offer or Declined offer and never change a row that holds one; offer acceptance and decline confirmations produce no automatic change. The owner can set both outcomes manually.
+16. An interview invitation that names a new round (for example a synthetic "Northwind Robotics invites you to a second round interview") raises the round; a lower round, a round without a number, and non-interview mail never change it automatically.
 
 Use synthetic fixtures for automated tests; use explicitly connected test accounts for deployment verification.
 

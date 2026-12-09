@@ -28,6 +28,10 @@ class InvalidMerge(Exception):
     pass
 
 
+class InvalidInterviewRound(Exception):
+    """A patch sets an interview round the row's resulting status can't hold."""
+
+
 class ApplicationRepository(Protocol):
     def create(
         self,
@@ -55,6 +59,10 @@ class ApplicationRepository(Protocol):
         owner_id: str,
         application_id: str,
     ) -> builtins.list[ApplicationEvent]: ...
+
+    def list_owner_events_by_application(
+        self, *, owner_id: str
+    ) -> dict[str, builtins.list[ApplicationEvent]]: ...
 
     def update(
         self,

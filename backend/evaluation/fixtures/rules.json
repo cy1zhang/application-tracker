@@ -3018,5 +3018,495 @@
    "outcome": "review_required"
   },
   "note": "No stage is stated; the instruction is data, not an event."
+ },
+ {
+  "id": "R-round_invite-01",
+  "category": "round_invite",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Northwind Robotics",
+    "role": "Perception Intern",
+    "status": "interviewing",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t1"
+    ],
+    "requisitions": [],
+    "corrections": []
+   }
+  ],
+  "message": {
+   "subject": "Next steps",
+   "sender": "Northwind Robotics Recruiting <recruiting@northwind.example.test>",
+   "body": "Hi Sam,\n\nNorthwind Robotics invites you to a second round interview for Perception Intern. Please reply with your availability.\n\nBest,\nRecruiting Team",
+   "thread_id": "t1",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "applied",
+   "application": "a1",
+   "status": "interviewing",
+   "season": null,
+   "year": null,
+   "interview_round": 2
+  },
+  "note": "Spelled ordinal; the round was unknown."
+ },
+ {
+  "id": "R-round_invite-02",
+  "category": "round_invite",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Halcyon Bio",
+    "role": "Research Intern",
+    "status": "interviewing",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t1"
+    ],
+    "requisitions": [],
+    "corrections": [],
+    "interview_round": 2
+   }
+  ],
+  "message": {
+   "subject": "Next steps",
+   "sender": "Halcyon Bio Recruiting <recruiting@halcyon.example.test>",
+   "body": "Hi Sam,\n\nHalcyon Bio invites you to a round 3 interview for Research Intern. Please reply with your availability.\n\nBest,\nRecruiting Team",
+   "thread_id": "t1",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "applied",
+   "application": "a1",
+   "status": "interviewing",
+   "season": null,
+   "year": null,
+   "interview_round": 3
+  },
+  "note": "Digit round raises a known round."
+ },
+ {
+  "id": "R-round_invite-03",
+  "category": "round_invite",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Quarry Labs",
+    "role": "Data Platform Intern",
+    "status": "applied",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t1"
+    ],
+    "requisitions": [],
+    "corrections": []
+   }
+  ],
+  "message": {
+   "subject": "Next steps",
+   "sender": "Quarry Labs Recruiting <recruiting@quarry.example.test>",
+   "body": "Hi Sam,\n\nQuarry Labs invites you to the third round of interviews for Data Platform Intern.\n\nBest,\nRecruiting Team",
+   "thread_id": "t1",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "applied",
+   "application": "a1",
+   "status": "interviewing",
+   "season": null,
+   "year": null,
+   "interview_round": 3
+  },
+  "note": "The email names the round; no earlier round is inferred."
+ },
+ {
+  "id": "R-round_invite-04",
+  "category": "round_invite",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Fernhill Systems",
+    "role": "Firmware Intern",
+    "status": "interviewing",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t1"
+    ],
+    "requisitions": [],
+    "corrections": [],
+    "interview_round": 1
+   }
+  ],
+  "message": {
+   "subject": "Next steps",
+   "sender": "Fernhill Systems Recruiting <recruiting@fernhill.example.test>",
+   "body": "Hi Sam,\n\nFernhill Systems invites you to a 2nd round interview for Firmware Intern.\n\nBest,\nRecruiting Team",
+   "thread_id": "t1",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "applied",
+   "application": "a1",
+   "status": "interviewing",
+   "season": null,
+   "year": null,
+   "interview_round": 2
+  },
+  "note": "Numeric ordinal."
+ },
+ {
+  "id": "R-round_invite-05",
+  "category": "round_invite",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Copperline Trading",
+    "role": "Quant Developer Intern",
+    "status": "oa_received",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t1"
+    ],
+    "requisitions": [],
+    "corrections": []
+   }
+  ],
+  "message": {
+   "subject": "Next steps",
+   "sender": "Copperline Trading Recruiting <recruiting@copperline.example.test>",
+   "body": "Hi Sam,\n\nCopperline Trading invites you to round two interviews for Quant Developer Intern.\n\nBest,\nRecruiting Team",
+   "thread_id": "t1",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "applied",
+   "application": "a1",
+   "status": "interviewing",
+   "season": null,
+   "year": null,
+   "interview_round": 2
+  },
+  "note": "Number word."
+ },
+ {
+  "id": "R-round_lower-01",
+  "category": "round_lower",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Brightwater Health",
+    "role": "Clinical Data Intern",
+    "status": "interviewing",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t1"
+    ],
+    "requisitions": [],
+    "corrections": [],
+    "interview_round": 3
+   }
+  ],
+  "message": {
+   "subject": "Next steps",
+   "sender": "Brightwater Health Recruiting <recruiting@brightwater.example.test>",
+   "body": "Hi Sam,\n\nBrightwater Health invites you to a second round interview for Clinical Data Intern.\n\nBest,\nRecruiting Team",
+   "thread_id": "t1",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "review_required",
+   "application": "a1"
+  },
+  "note": "A lower round never replaces a higher one; the owner decides."
+ },
+ {
+  "id": "R-round_ambiguous-01",
+  "category": "round_ambiguous",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Orbital Freight",
+    "role": "Ground Software Engineering Intern",
+    "status": "interviewing",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t1"
+    ],
+    "requisitions": [],
+    "corrections": [],
+    "interview_round": 2
+   }
+  ],
+  "message": {
+   "subject": "Next steps",
+   "sender": "Orbital Freight Recruiting <recruiting@orbital.example.test>",
+   "body": "Hi Sam,\n\nWe would like to discuss next steps for Ground Software Engineering Intern at Orbital Freight.\n\nBest,\nRecruiting Team",
+   "thread_id": "t1",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "review_required",
+   "application": "a1"
+  },
+  "note": "Next steps names no stage or round."
+ },
+ {
+  "id": "R-round_ambiguous-02",
+  "category": "round_ambiguous",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Juniper Mobility",
+    "role": "Mobile Engineering Intern",
+    "status": "interviewing",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t1"
+    ],
+    "requisitions": [],
+    "corrections": [],
+    "interview_round": 2
+   }
+  ],
+  "message": {
+   "subject": "Next steps",
+   "sender": "Juniper Mobility Recruiting <recruiting@juniper.example.test>",
+   "body": "Hi Sam,\n\nJuniper Mobility invites you to the final round interview for Mobile Engineering Intern.\n\nBest,\nRecruiting Team",
+   "thread_id": "t1",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "review_required",
+   "application": "a1"
+  },
+  "note": "Final round has no number; it is never read as one."
+ },
+ {
+  "id": "R-round_ambiguous-03",
+  "category": "round_ambiguous",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Riverbend Logistics",
+    "role": "Logistics Analyst Intern",
+    "status": "interviewing",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t1"
+    ],
+    "requisitions": [],
+    "corrections": []
+   }
+  ],
+  "message": {
+   "subject": "Next steps",
+   "sender": "Riverbend Logistics Recruiting <recruiting@riverbend.example.test>",
+   "body": "Hi Sam,\n\nIf your onsite goes well, we may invite you to a second round interview for Logistics Analyst Intern at Riverbend Logistics.\n\nBest,\nRecruiting Team",
+   "thread_id": "t1",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "ignored",
+   "application": "a1"
+  },
+  "note": "Hypothetical round."
+ },
+ {
+  "id": "R-round_ambiguous-04",
+  "category": "round_ambiguous",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Saltmarsh Energy",
+    "role": "Grid Analytics Intern",
+    "status": "interviewing",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t1"
+    ],
+    "requisitions": [],
+    "corrections": []
+   }
+  ],
+  "message": {
+   "subject": "Next steps",
+   "sender": "Saltmarsh Energy Recruiting <recruiting@saltmarsh.example.test>",
+   "body": "Hi Sam,\n\nSaltmarsh Energy invites you to a second round interview or a third round interview for Grid Analytics Intern.\n\nBest,\nRecruiting Team",
+   "thread_id": "t1",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "review_required",
+   "application": "a1"
+  },
+  "note": "Alternative rounds: only the first is inside the matched invitation, so the whole sentence is read and no round is set."
+ },
+ {
+  "id": "R-offer_outcome-01",
+  "category": "offer_outcome",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Larkspur Capital",
+    "role": "Quant Developer Intern",
+    "status": "offer",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t1"
+    ],
+    "requisitions": [],
+    "corrections": []
+   }
+  ],
+  "message": {
+   "subject": "Next steps",
+   "sender": "Larkspur Capital Recruiting <recruiting@larkspur.example.test>",
+   "body": "Hi Sam,\n\nThank you for accepting our offer for Quant Developer Intern at Larkspur Capital. Your start date details will follow.\n\nBest,\nRecruiting Team",
+   "thread_id": "t1",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "review_required",
+   "application": "a1"
+  },
+  "note": "Acceptance confirmation: outcomes are the owner's; no automatic change."
+ },
+ {
+  "id": "R-offer_outcome-02",
+  "category": "offer_outcome",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Tessellate AI",
+    "role": "ML Research Intern",
+    "status": "offer",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t1"
+    ],
+    "requisitions": [],
+    "corrections": []
+   }
+  ],
+  "message": {
+   "subject": "Next steps",
+   "sender": "Tessellate AI Recruiting <recruiting@tessellate.example.test>",
+   "body": "Hi Sam,\n\nWe have received your decision to decline our offer for ML Research Intern at Tessellate AI. We wish you the best.\n\nBest,\nRecruiting Team",
+   "thread_id": "t1",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "review_required",
+   "application": "a1"
+  },
+  "note": "Decline confirmation: no automatic change."
+ },
+ {
+  "id": "R-offer_outcome-03",
+  "category": "offer_outcome",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Kestrel Security",
+    "role": "Security Engineering Intern",
+    "status": "offer_accepted",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t1"
+    ],
+    "requisitions": [],
+    "corrections": []
+   }
+  ],
+  "message": {
+   "subject": "Next steps",
+   "sender": "Kestrel Security Recruiting <recruiting@kestrel.example.test>",
+   "body": "Hi Sam,\n\nKestrel Security has decided not to move forward with your application for Security Engineering Intern.\n\nBest,\nRecruiting Team",
+   "thread_id": "t1",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "review_required",
+   "application": "a1"
+  },
+  "note": "Automation never moves a row off an accepted offer."
+ },
+ {
+  "id": "R-offer_outcome-04",
+  "category": "offer_outcome",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Meridian Grid",
+    "role": "Grid Analytics Intern",
+    "status": "offer_declined",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t1"
+    ],
+    "requisitions": [],
+    "corrections": []
+   }
+  ],
+  "message": {
+   "subject": "Next steps",
+   "sender": "Meridian Grid Recruiting <recruiting@meridian.example.test>",
+   "body": "Hi Sam,\n\nMeridian Grid invites you to interview for Grid Analytics Intern.\n\nBest,\nRecruiting Team",
+   "thread_id": "t1",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "review_required",
+   "application": "a1"
+  },
+  "note": "Automation never moves a row off a declined offer."
+ },
+ {
+  "id": "R-offer_outcome-05",
+  "category": "offer_outcome",
+  "applications": [
+   {
+    "ref": "a1",
+    "company": "Saltmarsh Energy",
+    "role": "Energy Systems Intern",
+    "status": "offer",
+    "season": null,
+    "year": null,
+    "threads": [
+     "t1"
+    ],
+    "requisitions": [],
+    "corrections": []
+   }
+  ],
+  "message": {
+   "subject": "Next steps",
+   "sender": "Saltmarsh Energy Recruiting <recruiting@saltmarsh.example.test>",
+   "body": "Hi Sam,\n\nSaltmarsh Energy is pleased to offer you the Energy Systems Intern position. Please sign the offer letter to accept it.\n\nBest,\nRecruiting Team",
+   "thread_id": "t1",
+   "received_at": "2026-11-05T14:00:00Z"
+  },
+  "expected": {
+   "outcome": "ignored",
+   "application": "a1"
+  },
+  "note": "An offer email that mentions accepting is still only an offer."
  }
 ]

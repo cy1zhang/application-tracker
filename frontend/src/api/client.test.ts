@@ -5,14 +5,20 @@ import {
   ApiError,
   applyPlan,
   createApplication,
+  addSenderIgnoreRule,
   deleteAccount,
+  deleteSenderIgnoreRule,
+  dismissReviews,
   disconnectGmail,
   getAccountStatus,
   getGmailConnection,
+  getJourney,
   getLatestSync,
   getPlanReport,
   getSettings,
   listAllApplications,
+  listRecentChanges,
+  listSenderIgnoreRules,
   setAutoApplyMode,
   startGmailConnection,
   startSync,
@@ -61,6 +67,7 @@ test("creates an application with a JSON body", async () => {
     year: null,
     status: "applied" as const,
     application_date: null,
+    interview_round: null,
   };
 
   await expect(createApplication(payload)).resolves.toEqual(created);
@@ -93,14 +100,16 @@ test("reports the API detail for a stale update", async () => {
   });
 });
 
-test("falls back to a generic message for structured validation errors", async () => {
+test("falls back to a generic message for validation errors without readable entries", async () => {
   vi.stubGlobal(
     "fetch",
     vi
       .fn()
-      .mockResolvedValue(fakeResponse({ detail: [{ msg: "bad year" }] }, 422)),
+      .mockResolvedValueOnce(fakeResponse({ detail: [{ msg: "bad year" }] }, 422))
+      .mockResolvedValueOnce(fakeResponse({ detail: [{ type: "missing" }] }, 422)),
   );
 
+  await expect(listAllApplications()).rejects.toMatchObject({ status: 422, message: "bad year" });
   await expect(listAllApplications()).rejects.toMatchObject({
     status: 422,
     message: "Request failed with status 422",
@@ -208,4 +217,60 @@ test("423 and 410 responses announce the account state", async () => {
     window.removeEventListener("account-deleting", deleting);
     window.removeEventListener("account-deleted", deleted);
   }
+});
+
+test("sender-ignore rules and bulk dismiss use the Task 4.2 routes and bodies", async () => {
+  const rules = { version: 1, items: [{ rule_id: "r1", kind: "address", value: "deals@shop.example", created_at: "2026-12-01T00:00:00Z" }] };
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(fakeResponse(rules))
+    .mockResolvedValueOnce(fakeResponse(rules, 201))
+    .mockResolvedValueOnce(fakeResponse({ version: 2, items: [] }))
+    .mockResolvedValueOnce(fakeResponse({ results: [{ message_id: "m1", result: "dismissed" }] }));
+  vi.stubGlobal("fetch", fetchMock);
+
+  await expect(listSenderIgnoreRules()).resolves.toEqual(rules);
+  await addSenderIgnoreRule("address", "deals@shop.example", 0);
+  await deleteSenderIgnoreRule("r1", 1);
+  await expect(dismissReviews([{ message_id: "m1", expected_review_version: 0 }])).resolves.toEqual([{ message_id: "m1", result: "dismissed" }]);
+
+  expect(fetchMock.mock.calls.map(([url, init]) => [url, init?.method ?? "GET"])).toEqual([
+    ["/api/sender-ignore-rules", "GET"],
+    ["/api/sender-ignore-rules", "POST"],
+    ["/api/sender-ignore-rules/r1?expected_version=1", "DELETE"],
+    ["/api/reviews/dismiss", "POST"],
+  ]);
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ kind: "address", value: "deals@shop.example", expected_version: 0 });
+  expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ items: [{ message_id: "m1", expected_review_version: 0 }] });
+});
+
+test("sends only the journey filters that are set", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(fakeResponse({}));
+  vi.stubGlobal("fetch", fetchMock);
+  await getJourney({ no_response_days: 30 });
+  await getJourney({ cycle_season: "summer", cycle_year: 2027, role_type: "unknown", from: "2026-08-01", to: undefined, no_response_days: 14 });
+  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+    "/api/journey?no_response_days=30",
+    "/api/journey?cycle_season=summer&cycle_year=2027&role_type=unknown&from=2026-08-01&no_response_days=14",
+  ]);
+});
+
+test("turns a validation error's detail list into a readable message", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(fakeResponse({
+    detail: [
+      { type: "less_than_equal", loc: ["query", "no_response_days"], msg: "Input should be less than or equal to 365" },
+      { type: "date_from_datetime_parsing", loc: ["query", "from"], msg: "Input should be a valid date" },
+    ],
+  }, 422)));
+  await expect(getJourney({ no_response_days: 400 })).rejects.toMatchObject({
+    status: 422,
+    message: "no_response_days: Input should be less than or equal to 365; from: Input should be a valid date",
+  });
+});
+
+test("recent automation changes are read for the last 7 days", async () => {
+  const change = { application_id: "app-1", field: "status", origin: "rules", changed_at: "2026-10-21T12:00:00Z", after: "interviewing", source_message_id: "m1" };
+  const fetchMock = vi.fn().mockResolvedValue(fakeResponse([change]));
+  vi.stubGlobal("fetch", fetchMock);
+  expect(await listRecentChanges(7)).toEqual([change]);
+  expect(fetchMock.mock.calls[0][0]).toBe("/api/applications/recent-changes?days=7");
 });

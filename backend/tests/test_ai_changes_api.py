@@ -1,9 +1,12 @@
+from datetime import timedelta
+
 import boto3
 import pytest
 from boto3.dynamodb.types import TypeSerializer
 from fastapi.testclient import TestClient
 from moto import mock_aws
 
+from app.api.applications import get_now
 from app.api.dependencies import (
     get_application_repository,
     get_current_subject,
@@ -135,6 +138,28 @@ def test_undo_update_restores_before_values(env) -> None:
     assert events[-1].origin.value == "user"
     assert events[-1].event_type.value == "updated"
     assert env.api.get("/ai-changes").json()["items"][0]["undone_at"] is not None
+
+
+def test_undone_ai_change_is_no_longer_a_recent_change(env) -> None:
+    row = created_and_updated(env)
+    app.dependency_overrides[get_now] = lambda: T0 + timedelta(days=1)
+
+    def recent():
+        return {
+            change["field"]: (change["origin"], change["source_message_id"], change["after"])
+            for change in env.api.get("/applications/recent-changes").json()
+            if change["application_id"] == row.application_id
+        }
+
+    before = recent()
+    assert before["status"] == ("ai", "m2", "interviewing")
+    assert before["year"] == ("ai", "m1", 2027)
+
+    assert env.api.post("/ai-changes/m2/undo").status_code == 200
+
+    after = recent()
+    assert "status" not in after
+    assert after["year"] == ("ai", "m1", 2027)
 
 
 def test_undo_update_409_when_cell_changed_since(env) -> None:
@@ -383,3 +408,121 @@ def test_ai_changes_owner_scoped(env) -> None:
     assert env.api.post("/ai-changes/bf/reconsider").status_code == 404
     assert len(env.apps("user-b")) == 1
     assert "undone_at" not in env.item("b1", "user-b")
+
+
+# ------------------------------------------------------------------ Task 8.1: undo with a retained round
+
+ROUND_QUOTE = "Acme invites you to a second round interview"
+
+
+def applied_row_holding_round_1_then_ai_round_2(env):
+    """An Applied row keeps round 1 after a status-only correction (Decision 2);
+    the AI then writes Interviewing and round 2."""
+    put_plan(env.client, "user-a", "m1", 0, status="applied")
+    env.apply()
+    row = env.apps()[0]
+    row = env.applications.update(
+        owner_id="user-a", application_id=row.application_id,
+        patch=ApplicationPatch(
+            expected_version=row.version, status="interviewing", interview_round=1
+        ),
+        event_id="e-round-1", occurred_at=T0 + timedelta(minutes=1),
+    )
+    row = env.applications.update(
+        owner_id="user-a", application_id=row.application_id,
+        patch=ApplicationPatch(expected_version=row.version, status="applied"),
+        event_id="e-status-fix", occurred_at=T0 + timedelta(minutes=2),
+    )
+    assert (row.status, row.interview_round) == (ApplicationStatus.APPLIED, 1)
+    put_plan(
+        env.client, "user-a", "m2", 5, status="interviewing",
+        plan_extra={"interview_round": 2, "evidence": {"interview_round": ROUND_QUOTE}},
+    )
+    env.apply()
+    after = env.apps()[0]
+    assert (after.status, after.interview_round) == (ApplicationStatus.INTERVIEWING, 2)
+    assert set(env.item("m2")["changes"]) == {"status", "interview_round"}
+    return after
+
+
+def test_undo_restores_applied_with_its_retained_round(env) -> None:
+    row = applied_row_holding_round_1_then_ai_round_2(env)
+
+    response = env.api.post("/ai-changes/m2/undo")
+
+    assert response.status_code == 200
+    restored = env.apps()[0]
+    assert (restored.status, restored.interview_round) == (ApplicationStatus.APPLIED, 1)
+    assert restored.version == row.version + 1
+    assert env.item("m2")["undone_at"]
+    event = env.applications.list_events(
+        owner_id="user-a", application_id=row.application_id
+    )[-1]
+    assert (event.origin.value, event.event_type.value) == ("user", "updated")
+    assert {field: (c.before, c.after) for field, c in event.changes.items()} == {
+        "status": ("interviewing", "applied"), "interview_round": (2, 1),
+    }
+    assert env.api.post("/ai-changes/m2/undo").json() == {"detail": "already_undone"}
+
+
+def test_undo_with_a_retained_round_keeps_the_version_guard(env, monkeypatch) -> None:
+    row = applied_row_holding_round_1_then_ai_round_2(env)
+    real = env.applications._write_mutation
+
+    def stale(**kwargs):
+        env.applications._client.update_item(
+            TableName="Applications",
+            Key={"owner_id": {"S": "user-a"}, "application_id": {"S": row.application_id}},
+            UpdateExpression="SET version = :v",
+            ExpressionAttributeValues={":v": {"N": "99"}},
+        )
+        return real(**kwargs)
+
+    monkeypatch.setattr(env.applications, "_write_mutation", stale)
+    response = env.api.post("/ai-changes/m2/undo")
+
+    assert response.json() == {"detail": "changed_since"}
+    assert "undone_at" not in env.item("m2")
+    assert env.apps()[0].interview_round == 2
+
+
+def test_undo_with_a_retained_round_is_409_after_the_round_changed(env) -> None:
+    row = applied_row_holding_round_1_then_ai_round_2(env)
+    env.applications.update(
+        owner_id="user-a", application_id=row.application_id,
+        patch=ApplicationPatch(expected_version=row.version, interview_round=3),
+        event_id="e-round-3", occurred_at=NOW + timedelta(minutes=10),
+    )
+
+    response = env.api.post("/ai-changes/m2/undo")
+
+    assert (response.status_code, response.json()) == (409, {"detail": "changed_since"})
+    assert env.apps()[0].interview_round == 3
+
+
+def test_another_owner_cannot_undo_a_retained_round_change(env) -> None:
+    applied_row_holding_round_1_then_ai_round_2(env)
+    env.owner = "user-b"
+
+    response = env.api.post("/ai-changes/m2/undo")
+
+    assert response.status_code == 404
+    env.owner = "user-a"
+    assert env.apps()[0].interview_round == 2
+    assert "undone_at" not in env.item("m2")
+
+
+def test_undo_of_an_unrestorable_record_is_409_not_500(env) -> None:
+    row = created_and_updated(env)
+    # A stored before-value the patch model rejects (legacy or damaged record).
+    env.raw(
+        "user-a", "bad", 30, "ai_update", outcome="applied", origin="ai",
+        event_type="updated", application_id=row.application_id,
+        changes={"year": {"before": "not-a-year", "after": 2027}},
+    )
+
+    response = env.api.post("/ai-changes/bad/undo")
+
+    assert (response.status_code, response.json()) == (409, {"detail": "not_undoable"})
+    assert "undone_at" not in env.item("bad")
+    assert env.apps()[0].version == row.version

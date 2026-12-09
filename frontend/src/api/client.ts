@@ -10,13 +10,20 @@ import type {
   ApplicationEvent,
   ApplicationPage,
   ApplicationPatch,
+  Journey,
+  JourneyQuery,
   MergeRequest,
   PlanReportResponse,
   PlanExpectedCounts,
+  RecentChange,
+  ReviewDismissItem,
+  ReviewDismissResult,
   ReviewItem,
   ReviewPage,
   ReviewResolution,
   ReviewResolutionResult,
+  SenderIgnoreRule,
+  SenderIgnoreRules,
   SyncRun,
 } from "./types";
 import { authConfig, authConfigError } from "../auth/config";
@@ -72,6 +79,15 @@ async function errorMessage(response: Response): Promise<string> {
     const body = await response.json();
     if (typeof body?.detail === "string") {
       return body.detail;
+    }
+    // FastAPI validation errors: [{ loc: ["query", "from"], msg: "…" }, …] → "from: …; …".
+    if (Array.isArray(body?.detail)) {
+      const messages = body.detail.flatMap((item: { loc?: unknown[]; msg?: unknown }) => {
+        if (typeof item?.msg !== "string") return [];
+        const field = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : undefined;
+        return [typeof field === "string" && item.loc!.length > 1 ? `${field}: ${item.msg}` : item.msg];
+      });
+      if (messages.length > 0) return messages.join("; ");
     }
   } catch {
     // The error body was not JSON; use the generic message.
@@ -149,6 +165,19 @@ export async function listAllReviews(): Promise<ReviewItem[]> {
   return reviews;
 }
 
+export function getJourney(query: JourneyQuery): Promise<Journey> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined) params.set(key, String(value));
+  }
+  const search = params.toString();
+  return request<Journey>(`/journey${search ? `?${search}` : ""}`);
+}
+
+export function listRecentChanges(days: number): Promise<RecentChange[]> {
+  return request<RecentChange[]>(`/applications/recent-changes?${new URLSearchParams({ days: String(days) })}`);
+}
+
 export function listAiChanges(cursor?: string): Promise<AiChangePage> {
   const query = new URLSearchParams({ limit: "50" });
   if (cursor) query.set("cursor", cursor);
@@ -171,6 +200,32 @@ export function resolveReview(
     `/reviews/${encodeURIComponent(messageId)}/resolve`,
     { method: "POST", body: JSON.stringify(resolution) },
   );
+}
+
+/** Dismiss up to 100 unparseable reviews; each item gets its own result, so partial success is possible. */
+export async function dismissReviews(items: ReviewDismissItem[]): Promise<ReviewDismissResult[]> {
+  const body = await request<{ results: ReviewDismissResult[] }>("/reviews/dismiss", {
+    method: "POST",
+    body: JSON.stringify({ items }),
+  });
+  return body.results;
+}
+
+export function listSenderIgnoreRules(): Promise<SenderIgnoreRules> {
+  return request<SenderIgnoreRules>("/sender-ignore-rules");
+}
+
+export function addSenderIgnoreRule(kind: SenderIgnoreRule["kind"], value: string, expectedVersion: number): Promise<SenderIgnoreRules> {
+  return request<SenderIgnoreRules>("/sender-ignore-rules", {
+    method: "POST",
+    body: JSON.stringify({ kind, value, expected_version: expectedVersion }),
+  });
+}
+
+export function deleteSenderIgnoreRule(ruleId: string, expectedVersion: number): Promise<SenderIgnoreRules> {
+  return request<SenderIgnoreRules>(`/sender-ignore-rules/${encodeURIComponent(ruleId)}?expected_version=${expectedVersion}`, {
+    method: "DELETE",
+  });
 }
 
 export interface GmailConnectionStatus {
