@@ -41,14 +41,16 @@ test("draws the Sankey with labelled, counted nodes and an honest root", async (
   expect(within(chart).getAllByRole("button", { name: /→/ })).toHaveLength(8);
   expect(chart.querySelector("title")).toHaveTextContent("Journey of All cycles: 5 applications");
   expect(screen.getByText(/1 still at Applied had no status change for 30\+ days\. 2 reached an interview; 1 reached an offer\./, { selector: "p" })).toBeInTheDocument();
-  expect(screen.getByText(/Source: status history of 5 applications \(10 status changes\)/)).toBeInTheDocument();
+  // 7 applications are in scope (5 drawn, 2 not shown) and their histories hold 7 changes: the CSV's two sections.
+  expect(screen.getByText(/Source: status history of 7 applications \(5 in the chart\), 7 status changes, as of/)).toBeInTheDocument();
+  expect(screen.getByText(/The CSV lists the same applications and changes\./)).toBeInTheDocument();
 });
 
 test("counts rows it can't place in labelled buckets, once each, and opens them in the grid", async () => {
   await renderPage();
   const notes = screen.getByRole("region", { name: "Not shown" });
   expect(notes).toHaveTextContent("2 applications not shown");
-  expect(notes).toHaveTextContent("Each is counted once, under the first unknown that applies.");
+  expect(notes).toHaveTextContent("These rows have no recorded cycle or status, which the chart or its filters need, so they can't be placed (unknown values are never guessed). Each is counted once, under the first one missing.");
   expect(within(notes).queryByText(/role type/i)).not.toBeInTheDocument();
   fireEvent.click(within(notes).getByRole("button", { name: "Show 1 with unknown status in Applications" }));
   expect(window.location.hash).toBe("#/applications");
@@ -145,7 +147,8 @@ test("keeps a selection across filter changes while it exists, and drops it when
   const withoutOffer = exampleJourney();
   withoutOffer.links = withoutOffer.links.filter((link) => link.target !== "offer");
   withoutOffer.nodes = withoutOffer.nodes.filter((node) => node.id !== "offer");
-  vi.mocked(getJourney).mockResolvedValueOnce(exampleJourney({ status_event_count: 11 })).mockResolvedValueOnce(withoutOffer);
+  const extra = { application_id: "a2", changes: Array.from({ length: 4 }, (_, index) => ({ at: `2026-10-0${index + 1}T10:00:00Z`, from: null, to: "applied" as const, origin: "user" as const })) };
+  vi.mocked(getJourney).mockResolvedValueOnce(exampleJourney({ status_history: [...exampleJourney().status_history, extra] })).mockResolvedValueOnce(withoutOffer);
   fireEvent.change(screen.getByLabelText("No response after"), { target: { value: "31" } });
   await screen.findByText(/11 status changes/);
   expect(screen.getByRole("complementary", { name: /Interviewing → Offer/ })).toBeInTheDocument();
@@ -215,4 +218,72 @@ test("while new filters load, the previous journey is not shown, titled with the
   await act(async () => { resolve(exampleJourney({ flow_total: 4 })); });
   expect(await screen.findByRole("group", { name: /Journey of All cycles: 4 applications/ })).toBeInTheDocument();
   expect(screen.getByRole("region", { name: "Export" })).toBeInTheDocument();
+});
+
+test("the not-shown bucket names what is missing, per bucket", async () => {
+  const journey = exampleJourney();
+  vi.mocked(getJourney).mockResolvedValue({
+    ...journey,
+    excluded: journey.excluded.map((bucket) => ({ ...bucket, count: bucket.key === "unknown_status" ? 0 : bucket.count + (bucket.key === "unknown_role_type" ? 2 : bucket.key === "unknown_date" ? 3 : 0) })),
+  });
+  await renderPage();
+  expect(screen.getByRole("region", { name: "Not shown" })).toHaveTextContent("These rows have no recorded cycle, role type or application date, which the chart or its filters need");
+});
+
+test("selecting a band moves focus to its selection panel's heading, and scrolls it up unless it is already near the top", async () => {
+  const chart = await renderPage();
+  const scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
+  const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 1400, bottom: 1450, left: 0, right: 0, width: 0, height: 50, x: 0, y: 1400, toJSON: () => ({}) });
+  fireEvent.click(within(chart).getByRole("button", { name: "Interviewing → Offer: 1 application" }));
+  const heading = screen.getByRole("heading", { level: 2, name: /Interviewing → Offer/ });
+  expect(heading).toHaveFocus();
+  expect(scrollIntoView).toHaveBeenCalledOnce();
+  expect(scrollIntoView.mock.instances[0]).toBe(heading);
+  // Already near the top: focus moves, the page doesn't jump.
+  rect.mockReturnValue({ top: 100, bottom: 150, left: 0, right: 0, width: 0, height: 50, x: 0, y: 100, toJSON: () => ({}) });
+  scrollIntoView.mockClear();
+  fireEvent.click(within(chart).getByRole("button", { name: "OA received → Interviewing: 1 application" }));
+  expect(screen.getByRole("heading", { level: 2, name: /OA received → Interviewing/ })).toHaveFocus();
+  expect(scrollIntoView).not.toHaveBeenCalled();
+  rect.mockRestore();
+  delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+});
+
+test("selecting a flow in the table also moves focus to the panel; clearing the selection does not steal focus", async () => {
+  await renderPage();
+  fireEvent.click(screen.getByText(/^Table view/));
+  fireEvent.click(screen.getByRole("button", { name: "Select All applications → No response" }));
+  expect(screen.getByRole("heading", { level: 2, name: /All applications → No response/ })).toHaveFocus();
+  const clear = screen.getByRole("button", { name: "Clear selection" });
+  clear.focus();
+  fireEvent.click(clear);
+  expect(document.body).toHaveFocus();
+});
+
+test("a scroll cue under the chart tells narrow screens it moves sideways", async () => {
+  await renderPage();
+  const hint = screen.getByText("Scroll sideways to see the whole chart");
+  expect(hint).toHaveAttribute("aria-hidden", "true");
+  expect(hint.compareDocumentPosition(screen.getByRole("group", { name: /Journey of/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("the not-shown buttons stay the same elements when applications reload, so focus and Tab order hold", async () => {
+  const { rerender } = render(<JourneyPage applications={applications} />);
+  await screen.findByRole("group", { name: /Journey of/ });
+  const bucket = screen.getByRole("button", { name: "Show 1 with unknown cycle in Applications" });
+  bucket.focus();
+  await act(async () => { rerender(<JourneyPage applications={[...applications]} />); });
+  await screen.findByRole("group", { name: /Journey of/ });
+  expect(screen.getByRole("button", { name: "Show 1 with unknown cycle in Applications" })).toBe(bucket);
+  expect(bucket).toHaveFocus();
+});
+
+test("Tab order after the filters is the not-shown buttons, then Skip to table, once the journey has loaded", async () => {
+  await renderPage();
+  const order = [...document.querySelectorAll<HTMLElement>("button, a[href], input, select, [tabindex='0']")]
+    .filter((element) => !element.closest("svg"))
+    .map((element) => element.getAttribute("aria-label") || element.textContent || element.id);
+  const days = order.indexOf("journey-days");
+  expect(order.slice(days + 1, days + 4)).toEqual(["Show 1 with unknown cycle in Applications", "Show 1 with unknown status in Applications", "Skip to table"]);
 });

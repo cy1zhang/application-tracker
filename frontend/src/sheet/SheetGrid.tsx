@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type TdHTMLAttributes } from "react";
 
 import type { Application } from "../api/types";
-import { isActive, statusKey } from "../applications/statuses";
+import { isActive, roundAllowed, statusKey } from "../applications/statuses";
 import { formatDateTime, formatRelative } from "../format/dates";
 import { EditableCell, type EditableField } from "./EditableCell";
 import { INSPECT_SHORTCUT, RowMenu } from "./RowMenu";
@@ -119,6 +119,8 @@ function missingValueAttributes(application: Application, column: GridColumn) {
   if (column.key === "status") return application.status === null ? { "data-needs-input": "" } : {};
   if (column.key === "role_type") return application.role_type === null || application.role_type === "unknown" ? { "data-unknown": "" } : {};
   if (column.key === "updated_at") return {};
+  // A round before interviewing is not applicable rather than unknown.
+  if (column.key === "interview_round") return application.interview_round === null && roundAllowed(application.status) ? { "data-unknown": "" } : {};
   return application[column.key] === null ? { "data-unknown": "" } : {};
 }
 

@@ -43,6 +43,7 @@ const FIELDS: { field: EditableField; wide?: boolean }[] = [
   { field: "company", wide: true },
   { field: "role", wide: true },
   { field: "status" },
+  { field: "interview_round" },
   { field: "role_type" },
   { field: "cycle" },
   { field: "application_date" },
@@ -88,6 +89,8 @@ export function Inspector({
   const drafts = useRef(new Set<EditableField>());
   const actions = useReviewActions(async () => { await onReload(); });
   const others = applications.filter((item) => item.application_id !== applicationId);
+  // A review answered a moment ago is gone from the panel before the reload that drops it from the list.
+  const pendingReviews = reviews.filter((review) => !actions.resolved.has(review.message_id));
 
   useEffect(() => {
     heading.current?.focus();
@@ -152,7 +155,7 @@ export function Inspector({
   return (
     <aside className="inspector" aria-labelledby={`${titleId} ${roleId}`} hidden={hidden} onKeyDown={handleKeyDown}>
       <div className="inspector-head">
-        <StatusChip status={shown.status} />
+        <StatusChip status={shown.status} round={shown.interview_round} />
         <span className="inspector-cycle">{formatCycle(shown.season, shown.year)}</span>
         <button type="button" className="inspector-close" aria-label="Close inspector" onClick={() => onClose()}>
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M3 3l8 8M11 3l-8 8" /></svg>
@@ -177,8 +180,8 @@ export function Inspector({
           </div>
         </div>
         <ReviewFeedback error={actions.error} notice={actions.notice} />
-        {reviews.length > 0 && <div className="inspector-reviews">
-          {reviews.map((review) => {
+        {pendingReviews.length > 0 && <div className="inspector-reviews">
+          {pendingReviews.map((review) => {
             const mine = actions.active?.messageId === review.message_id ? actions.active : null;
             return <div key={review.message_id} className="inspector-review" data-message-id={review.message_id}><TriageCard
               headingLevel={3}

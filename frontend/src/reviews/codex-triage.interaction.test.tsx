@@ -110,7 +110,7 @@ it("keyboard creates a row while leaving unsupported status, cycle and date unkn
   await screen.findByRole("status");
   expect(vi.mocked(resolveReview).mock.calls).toEqual([["fixture-mail", { action: "create", application: {
     company: "Fixture New Company", role: "Fixture New Engineer", role_type: "unknown",
-    status: null, season: null, year: null, application_date: null,
+    status: null, season: null, year: null, application_date: null, interview_round: null,
   } }]]);
 });
 

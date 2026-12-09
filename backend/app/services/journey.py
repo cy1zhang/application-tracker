@@ -3,9 +3,18 @@
 Every application in the flow starts at the root ``applied`` node (the population
 of applications in scope), climbs the stage ladder through the stages its history
 actually recorded, and ends at exactly one node: an exit (rejected/withdrawn) from
-the highest stage it reached, a waiting/no-response outcome, or a stage with no
-waiting outcome (``offer``). Stages are never inferred: a row first recorded at
-``interviewing`` flows root -> interviewing without an OA stage.
+the highest stage it reached, a waiting/no-response outcome, the owner's offer
+outcome (accepted/declined), or a stage with no waiting outcome (``offer``).
+Stages are never inferred: a row first recorded at ``interviewing`` flows
+root -> interviewing without an OA stage.
+
+Interview rounds: a row whose known ``interview_round`` is 2 (or 3 and up) has
+reached the 2nd round (and 3rd round+) stage above Interviewing, and so
+Interviewing itself. Rounds only rise and a status change never clears them, so
+the row's current round is the deepest round it reached (an owner's correction
+wins). A null round is unknown and never counted as round 1 or 2: such a row
+stays at Interviewing. A round at a status before interviewing (left over after a
+status correction) is ignored.
 
 History is folded in chronological order and the row's current status is applied
 last, so the path always agrees with the row. A move down the ladder is treated
@@ -23,6 +32,7 @@ from itertools import pairwise
 from typing import Literal
 
 from app.domain.applications import (
+    INTERVIEW_ROUND_STATUSES,
     Application,
     ApplicationEvent,
     ApplicationStatus,
@@ -52,8 +62,7 @@ class Stage:
     outcomes: dict[Outcome, str] = field(default_factory=dict)
 
 
-# The ladder, in order. Later statuses (interview rounds, offer outcomes) slot in
-# here plus in `_stage_id` / `EXITS`.
+# The ladder, in order.
 STAGES: tuple[Stage, ...] = (
     Stage("applied", "Applied", {
         "rejected": "Rejected, no interview",
@@ -71,7 +80,19 @@ STAGES: tuple[Stage, ...] = (
         "withdrawn": "Withdrew after interview",
         "waiting": "Still interviewing",
     }),
+    Stage("round_2", "2nd round", {
+        "rejected": "Rejected after 2nd round",
+        "withdrawn": "Withdrew after 2nd round",
+        "waiting": "Still in 2nd round",
+    }),
+    Stage("round_3", "3rd round+", {
+        "rejected": "Rejected after 3rd+ round",
+        "withdrawn": "Withdrew after 3rd+ round",
+        "waiting": "Still in 3rd+ round",
+    }),
     Stage("offer", "Offer", {
+        "accepted": "Accepted offer",
+        "declined": "Declined offer",
         "rejected": "Rejected after offer",
         "withdrawn": "Withdrew after offer",
     }),
@@ -82,6 +103,13 @@ EXITS: dict[ApplicationStatus, Outcome] = {
     ApplicationStatus.REJECTED: "rejected",
     ApplicationStatus.WITHDRAWN: "withdrawn",
 }
+# The owner's offer outcomes: the row reached Offer and ends there.
+OFFER_OUTCOMES: dict[ApplicationStatus, Outcome] = {
+    ApplicationStatus.OFFER_ACCEPTED: "accepted",
+    ApplicationStatus.OFFER_DECLINED: "declined",
+}
+# Round stages, deepest first: (lowest round, stage).
+ROUND_STAGES = ((3, "round_3"), (2, "round_2"))
 BUCKET_LABELS: dict[BucketKey, str] = {
     "unknown_cycle": "Unknown cycle",
     "unknown_role_type": "Unknown role type",
@@ -267,7 +295,20 @@ def _scope(application: Application, filters: JourneyFilters) -> BucketKey | Lit
 
 
 def _stage_id(status: ApplicationStatus) -> str:
+    # The owner's offer outcomes reach Offer and end at its outcome nodes.
+    if status in OFFER_OUTCOMES:
+        return "offer"
     return status.value
+
+
+def _round_stages(application: Application) -> list[str]:
+    """Interview stages the row's known round shows it reached (none if unknown)."""
+    interview_round = application.interview_round
+    if interview_round is None or application.status not in INTERVIEW_ROUND_STATUSES:
+        return []
+    return ["interviewing"] + [
+        stage for lowest, stage in reversed(ROUND_STAGES) if interview_round >= lowest
+    ]
 
 
 def _path(
@@ -297,8 +338,9 @@ def _path(
         reached = [step for step in reached if RANK[step] <= RANK[stage]]
         if reached[-1] != stage:
             reached.append(stage)
-        exit_outcome = None
+        exit_outcome = OFFER_OUTCOMES.get(status)
 
+    reached = sorted({*reached, *_round_stages(application)}, key=RANK.__getitem__)
     top = reached[-1]
     outcomes = STAGES[RANK[top]].outcomes
     if exit_outcome is not None:

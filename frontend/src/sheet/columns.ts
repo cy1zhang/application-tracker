@@ -20,6 +20,7 @@ export const GRID_COLUMNS: readonly GridColumn[] = [
   { key: "role", label: "Role", field: "role", hideable: true },
   { key: "cycle", label: "Cycle", field: "cycle", hideable: true },
   { key: "status", label: "Status", field: "status", hideable: true },
+  { key: "interview_round", label: "Round", field: "interview_round", hideable: true },
   { key: "role_type", label: "Role type", field: "role_type", hideable: true },
   { key: "application_date", label: "Applied", field: "application_date", hideable: true },
   { key: "updated_at", label: "Last update", field: null, hideable: true },

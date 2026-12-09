@@ -26,6 +26,7 @@ const COLUMN_FIELDS: Record<GridColumn["key"], readonly string[]> = {
   role: ["role"],
   cycle: ["season", "year"],
   status: ["status"],
+  interview_round: ["interview_round"],
   role_type: ["role_type"],
   application_date: ["application_date"],
   updated_at: Object.keys(FIELD_LABELS),

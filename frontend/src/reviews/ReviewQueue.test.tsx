@@ -246,7 +246,7 @@ test("creates an application while preserving unknown status", async () => {
   await waitFor(() => expect(resolveReview).toHaveBeenCalledWith("msg-1", {
     action: "create", application: {
       company: "Example Co", role: "Engineer", role_type: "unknown", season: null,
-      year: null, status: null, application_date: null,
+      year: null, status: null, application_date: null, interview_round: null,
     },
   }));
   expect(await screen.findByRole("status")).toHaveTextContent("Created a new row: Example Co · Engineer.");
@@ -428,7 +428,7 @@ test("prefills the create form from a full AI proposal and submits only after re
   await waitFor(() => expect(resolveReview).toHaveBeenCalledWith("msg-1", {
     action: "create", application: {
       company: "Example Co", role: "Engineer", role_type: "internship", season: "summer",
-      year: 2027, status: "interviewing", application_date: null,
+      year: 2027, status: "interviewing", application_date: null, interview_round: null,
     },
   }));
 });

@@ -130,7 +130,7 @@ test("test_header_click_toggles_sort", () => {
   fireEvent.click(status);
   expect(rows()).toEqual(["Acme", "Late", "Globex", "Early"]);
 
-  expect(screen.getAllByRole("columnheader").map((cell) => cell.getAttribute("aria-label") ?? cell.textContent)).toEqual(["Row", "Company", "Role", "Cycle", "Status", "Role type", "Applied", "Last update", "Actions"]);
+  expect(screen.getAllByRole("columnheader").map((cell) => cell.getAttribute("aria-label") ?? cell.textContent)).toEqual(["Row", "Company", "Role", "Cycle", "Status", "Round", "Role type", "Applied", "Last update", "Actions"]);
 });
 
 test("test_search_and_filters_reduce_rows", () => {

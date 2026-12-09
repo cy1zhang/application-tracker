@@ -75,6 +75,7 @@ def _apply(
                         year=fields.get("year"),
                         status=fields.get("status"),
                         application_date=None,
+                        interview_round=fields.get("interview_round"),
                         created_at=item.received_at,
                         updated_at=item.received_at,
                         version=1,

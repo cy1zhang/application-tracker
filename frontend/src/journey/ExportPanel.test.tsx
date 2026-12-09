@@ -6,7 +6,7 @@ import { exampleJourney } from "../test/journeyFixtures";
 import { ExportPanel } from "./ExportPanel";
 import * as exportImage from "./exportImage";
 import { DEFAULT_JOURNEY_FILTERS } from "./filters";
-import { layoutJourney } from "./layout";
+import { SANKEY, layoutJourney } from "./layout";
 
 vi.mock("./exportImage", () => ({
   buildStandaloneSvg: vi.fn(async () => "<svg/>"),
@@ -54,7 +54,7 @@ test("copy writes the SankeyMATIC text to the clipboard and announces it", async
   vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
   renderPanel();
   fireEvent.click(screen.getByRole("button", { name: "Copy SankeyMATIC text" }));
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Copied SankeyMATIC text (8 flows)."));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Copied SankeyMATIC text (8 flows, 5 applications in chart)."));
   const text = writeText.mock.calls[0][0] as string;
   expect(text).toContain("All applications [1] Interviewing\n");
   expect(text).toContain("// Filters: Cycle: All cycles; Role type: all;");
@@ -85,15 +85,18 @@ test("a missing clipboard API takes the same fallback", async () => {
 test("SVG and PNG download with dated names and announce", async () => {
   renderPanel();
   fireEvent.click(screen.getByRole("button", { name: "Download SVG" }));
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Downloaded journey-2026-12-07.svg."));
-  expect(exportImage.buildStandaloneSvg).toHaveBeenCalledWith(expect.objectContaining({ title: "Journey of All cycles: 5 applications", description: "A description." }));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Downloaded journey-2026-12-07.svg: 5 applications in chart."));
+  expect(exportImage.buildStandaloneSvg).toHaveBeenCalledWith(expect.objectContaining({
+    title: "Journey of All cycles: 5 applications", description: "A description.",
+    heading: { title: "Where 5 applications went", subtitle: "All cycles · No response after 30 days · Data as of 2026-12-01 · Exported 2026-12-07" },
+  }));
   const [svgBlob, svgName] = vi.mocked(exportImage.downloadBlob).mock.calls[0];
   expect(svgName).toBe("journey-2026-12-07.svg");
   expect(svgBlob.type).toBe("image/svg+xml");
 
   fireEvent.click(screen.getByRole("button", { name: "Download PNG" }));
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Downloaded journey-2026-12-07.png."));
-  expect(exportImage.svgToPngBlob).toHaveBeenCalledWith("<svg/>", layoutJourney(journey).width, layoutJourney(journey).height);
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Downloaded journey-2026-12-07.png: 5 applications in chart."));
+  expect(exportImage.svgToPngBlob).toHaveBeenCalledWith("<svg/>", layoutJourney(journey).width, layoutJourney(journey).height + SANKEY.exportHeader);
   expect(vi.mocked(exportImage.downloadBlob).mock.calls[1][1]).toBe("journey-2026-12-07.png");
 });
 
@@ -108,7 +111,7 @@ test("a failed image export says so", async () => {
 test("CSV downloads with a byte-order mark for spreadsheets and announces the row count", async () => {
   renderPanel();
   fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Downloaded journey-2026-12-07.csv (7 applications)."));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Downloaded journey-2026-12-07.csv: 7 applications (5 in chart)."));
   const [blob, name] = vi.mocked(exportImage.downloadBlob).mock.calls[0];
   expect(name).toBe("journey-2026-12-07.csv");
   expect(blob.type).toBe("text/csv;charset=utf-8");
@@ -125,4 +128,16 @@ test("each export computes its file name once: the announcement matches the file
   fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Downloaded journey-2026-12-07.csv"));
   expect(vi.mocked(exportImage.downloadBlob).mock.calls[0][1]).toBe("journey-2026-12-07.csv");
+});
+
+test("when every application is drawn the messages do not repeat the count", async () => {
+  const all = exampleJourney({ total: 5, excluded: exampleJourney().excluded.map((bucket) => ({ ...bucket, count: 0, application_ids: [] })) });
+  render(
+    <ExportPanel
+      journey={all} layout={layoutJourney(all)} filters={DEFAULT_JOURNEY_FILTERS} scope="All cycles"
+      title="Journey" description="A description." applications={applications}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Downloaded journey-2026-12-07.csv: 5 applications."));
 });

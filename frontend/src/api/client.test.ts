@@ -67,6 +67,7 @@ test("creates an application with a JSON body", async () => {
     year: null,
     status: "applied" as const,
     application_date: null,
+    interview_round: null,
   };
 
   await expect(createApplication(payload)).resolves.toEqual(created);

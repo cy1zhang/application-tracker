@@ -9,7 +9,11 @@ from urllib.parse import quote
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.exceptions import ClientError
 
-from app.domain.applications import EventType
+from app.domain.applications import (
+    EventType,
+    automation_may_set_status,
+    round_allowed,
+)
 from app.domain.reviews import (
     ReviewDismissOutcome,
     ReviewItem,
@@ -17,11 +21,13 @@ from app.domain.reviews import (
     ReviewResolution,
     ReviewResolutionResult,
 )
+from app.repositories.applications import InvalidInterviewRound
 from app.repositories.dynamodb import APPLICATION_FIELDS, _stored_value, field_times_for
 from app.services.email_rules import RuleDecision
 
 _PROPOSAL_FIELDS = (
     "company", "role", "employment_type", "season", "year", "status", "requisition_id",
+    "interview_round",
 )
 
 
@@ -105,7 +111,10 @@ class DynamoReviewRepository:
             raise ReviewAlreadyResolved
         if "ai_proposal" in review or review["reason"] != decision.rule_reason:
             raise ReviewVersionConflict
-        if self._users_table is None or decision.ai_proposal is None:
+        if (
+            self._users_table is None or decision.ai_proposal is None
+            or not automation_may_set_status(decision.status)
+        ):
             raise InvalidReviewResolution
 
         proposal = decision.ai_proposal
@@ -134,6 +143,7 @@ class DynamoReviewRepository:
             ("proposed_status", decision.status),
             ("proposed_season", decision.season),
             ("proposed_year", decision.year),
+            ("proposed_interview_round", decision.interview_round),
             ("requisition_id", decision.requisition_id),
         ):
             if value is None:
@@ -272,14 +282,23 @@ class DynamoReviewRepository:
         if resolution.action == "accept":
             updates = {
                 field: review[f"proposed_{field}"]
-                for field in ("status", "season", "year")
+                for field in ("status", "season", "year", "interview_round")
                 if f"proposed_{field}" in review
             }
-            if not updates:
+            # Accepting copies an automation proposal, which never names an
+            # offer outcome; the owner sets those with edit or the grid.
+            if not updates or not automation_may_set_status(updates.get("status")):
                 raise InvalidReviewResolution
+            if not round_allowed(
+                updates.get("status", application.get("status")),
+                updates.get("interview_round"),
+            ):
+                raise InvalidInterviewRound
         elif resolution.action == "edit":
             if resolution.patch is None:
                 raise InvalidReviewResolution
+            if not resolution.patch.round_allowed_at(application.get("status")):
+                raise InvalidInterviewRound
             updates = {
                 field: _stored_value(value)
                 for field, value in resolution.patch.updates().items()
@@ -287,9 +306,9 @@ class DynamoReviewRepository:
         else:
             updates = {}
         changes = {
-            field: {"before": application[field], "after": value}
+            field: {"before": application.get(field), "after": value}
             for field, value in updates.items()
-            if application[field] != value
+            if application.get(field) != value
         }
         resolved = self._linked_review(
             review,
@@ -492,6 +511,7 @@ class DynamoReviewRepository:
             proposed_status=item.get("proposed_status"),
             proposed_season=item.get("proposed_season"),
             proposed_year=item.get("proposed_year"),
+            proposed_interview_round=item.get("proposed_interview_round"),
             ai_proposal=item.get("ai_proposal"),
             rule_reason=item.get("rule_reason"),
             ai_note=item.get("ai_note"),

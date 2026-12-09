@@ -23,6 +23,7 @@ from app.domain.applications import (
 from app.repositories.applications import (
     ApplicationNotFound,
     InvalidCursor,
+    InvalidInterviewRound,
     InvalidMerge,
     VersionConflict,
 )
@@ -35,6 +36,7 @@ APPLICATION_FIELDS = (
     "year",
     "status",
     "application_date",
+    "interview_round",
 )
 
 
@@ -251,14 +253,16 @@ class DynamoApplicationRepository:
         )
         if current["version"] != patch.expected_version:
             raise VersionConflict
+        if not patch.round_allowed_at(current.get("status")):
+            raise InvalidInterviewRound
 
         updates = {
             field: _stored_value(value) for field, value in patch.updates().items()
         }
         changes = {
-            field: {"before": current[field], "after": value}
+            field: {"before": current.get(field), "after": value}
             for field, value in updates.items()
-            if current[field] != value
+            if current.get(field) != value
         }
         if not changes:
             return self._application_from_item(current)
@@ -325,7 +329,7 @@ class DynamoApplicationRepository:
             event_type=EventType.DELETED,
             occurred_at=occurred_at,
             changes={
-                field: {"before": current[field], "after": None}
+                field: {"before": current.get(field), "after": None}
                 for field in APPLICATION_FIELDS
             },
         )
@@ -358,6 +362,9 @@ class DynamoApplicationRepository:
         ):
             raise VersionConflict
 
+        # Rows stored before a field existed (interview_round) lack its attribute.
+        keep = {field: None for field in APPLICATION_FIELDS} | keep
+        duplicate = {field: None for field in APPLICATION_FIELDS} | duplicate
         conflicts = {
             field
             for field in APPLICATION_FIELDS

@@ -302,7 +302,7 @@ class AutoPipeline:
                 fields = {
                     name: value for name, value in (
                         ("status", rules.status), ("season", rules.season),
-                        ("year", rules.year),
+                        ("year", rules.year), ("interview_round", rules.interview_round),
                     ) if value is not None
                 }
                 return AutoDecision(

@@ -32,6 +32,9 @@ export function useReviewActions(onResolved: () => Promise<void>) {
   const [busy, setBusy] = useState(false);
   // The review whose resolution is in flight, so its card (not every card) can show the busy state.
   const [pendingId, setPendingId] = useState<string | null>(null);
+  // Reviews the server has accepted a resolution for. The list that still holds them catches up after a reload, which
+  // can be slow; a card for one of these is already answered and should not stay on screen.
+  const [resolved, setResolved] = useState<ReadonlySet<string>>(new Set());
 
   function announce(text: string) {
     setError(null);
@@ -54,6 +57,7 @@ export function useReviewActions(onResolved: () => Promise<void>) {
     clear();
     try {
       await resolveReview(messageId, payload);
+      setResolved((previous) => new Set(previous).add(messageId));
       setActive(null);
       // Announce first: the notice takes focus while the card is still mounted, so focus never falls to <body>
       // when the reload removes the resolved card.
@@ -79,7 +83,7 @@ export function useReviewActions(onResolved: () => Promise<void>) {
   }
 
   async function accept(review: ReviewItem, application: Application) {
-    const change = describeProposal(review.proposed_status, review.proposed_season, review.proposed_year);
+    const change = describeProposal(review.proposed_status, review.proposed_season, review.proposed_year, review.proposed_interview_round ?? null);
     await resolve(review.message_id, {
       action: "accept",
       expected_version: application.version,
@@ -124,7 +128,7 @@ export function useReviewActions(onResolved: () => Promise<void>) {
   }
 
   return {
-    active, busy, pendingId, error, notice,
+    active, busy, pendingId, resolved, error, notice,
     start, cancel: () => setActive(null), accept, attach, edit, create, dismiss, announce, fail, clear,
   };
 }

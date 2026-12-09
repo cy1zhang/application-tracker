@@ -280,6 +280,34 @@ def test_histories_cover_realistic_status_paths(seeded):
     assert paths[("applied", None)] >= 1
 
 
+def test_rounds_and_offer_outcomes_are_recorded_by_the_owner_only(seeded):
+    by_status = Counter(row.status for row in seeded.rows)
+    assert by_status[ApplicationStatus.OFFER_ACCEPTED] == 1
+    assert by_status[ApplicationStatus.OFFER_DECLINED] == 1
+    rounds = {row.application_id: row.interview_round for row in seeded.rows}
+    with_round = [row for row in seeded.rows if row.interview_round is not None]
+    assert sorted(row.interview_round for row in with_round) == [2, 2, 2, 3]
+    assert {row.status for row in with_round} == {
+        ApplicationStatus.OFFER_ACCEPTED, ApplicationStatus.OFFER_DECLINED,
+        ApplicationStatus.REJECTED, ApplicationStatus.INTERVIEWING,
+    }
+    # Most interviewing rows keep an unknown round: never guessed.
+    interviewing = [r for r in seeded.rows if r.status is ApplicationStatus.INTERVIEWING]
+    assert sum(r.interview_round is None for r in interviewing) >= 10
+    for application_id, events in seeded.events.items():
+        for event in events:
+            for name, change in event.changes.items():
+                manual = name == "interview_round" and change.after is not None
+                manual |= name == "status" and change.after in {"offer_accepted", "offer_declined"}
+                if manual:
+                    assert event.origin.value == "user", (application_id, name)
+        assert rounds[application_id] == next(
+            (e.changes["interview_round"].after for e in reversed(events)
+             if "interview_round" in e.changes),
+            None,
+        )
+
+
 def test_review_queue_covers_every_reason(seeded):
     reviews = DynamoReviewRepository(
         client=seeded.client, applications_table="Applications", events_table="Events",

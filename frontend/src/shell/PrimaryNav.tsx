@@ -62,7 +62,8 @@ export function PrimaryNav({ current, counts }: Props) {
           <path d="M2 3.5h10M2 7h10M2 10.5h10" />
         </svg>
         <span className="nav-menu-current">{currentLabel}</span>
-        {pending > 0 && <span className="nav-badge nav-badge--accent">{pending}</span>}
+        {/* Worded, so the number beside the page's name isn't read as that page's count. */}
+        {pending > 0 && <span className="nav-badge nav-badge--accent">Needs you {pending}</span>}
       </button>
       <ul id={listId} className="nav-list">
         {ROUTES.map(({ path, label }) => {

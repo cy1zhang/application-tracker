@@ -64,6 +64,13 @@ test("the menu button keeps a waiting Needs you count visible", () => {
   expect(menuButton()).toHaveAccessibleName("Menu, Applications");
 });
 
+test("the menu button's pending count is labelled, so it does not read as the current page's count", () => {
+  render(<PrimaryNav current="applications" counts={{ applications: 398, "needs-you": 6 }} />);
+  const toggle = menuButton();
+  expect(toggle).toHaveTextContent("ApplicationsNeeds you 6");
+  expect(within(toggle).getByText("Needs you 6")).toHaveClass("nav-badge", "nav-badge--accent");
+});
+
 test("Escape closes the open menu and returns focus to its button", () => {
   render(<PrimaryNav current="applications" counts={{}} />);
   fireEvent.click(menuButton());

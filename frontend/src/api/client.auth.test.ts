@@ -38,6 +38,7 @@ test("hosted POST attaches the access token and content type", async () => {
     year: null,
     status: "applied" as const,
     application_date: null,
+    interview_round: null,
   };
   const fetchMock = vi.fn().mockResolvedValue({
     ok: true,

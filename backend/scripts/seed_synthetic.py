@@ -576,6 +576,57 @@ def build_rows(rng: random.Random, now: datetime) -> list[Row]:
     return rows
 
 
+# Rows the owner carried past the main generator: interview rounds (rules move a
+# row to interviewing; only the owner records a round) and the manual offer
+# outcomes. Hand-written so they never shift the main RNG stream, and old
+# enough (> 3 days) that recent changes stay AI-only.
+MANUAL_ROWS = (
+    ("Larkspur Capital", "Quant Research Intern – Fixed Income (Summer 2027)", (
+        (9, 8, "rules", {"status": ApplicationStatus.INTERVIEWING}),
+        (9, 24, "user", {"interview_round": 2}),
+        (10, 9, "user", {"interview_round": 3}),
+        (10, 27, "rules", {"status": ApplicationStatus.OFFER}),
+        (11, 6, "user", {"status": ApplicationStatus.OFFER_ACCEPTED}),
+    )),
+    ("Tessellate AI", "Machine Learning Intern – Perception Platform (Summer 2027)", (
+        (9, 15, "rules", {"status": ApplicationStatus.INTERVIEWING}),
+        (9, 30, "user", {"interview_round": 2}),
+        (10, 21, "user", {"status": ApplicationStatus.OFFER}),
+        (11, 4, "user", {"status": ApplicationStatus.OFFER_DECLINED}),
+    )),
+    ("Meridian Grid", "Grid Software Engineering Intern – Forecasting (Summer 2027)", (
+        (9, 19, "rules", {"status": ApplicationStatus.INTERVIEWING}),
+        (10, 2, "user", {"interview_round": 2}),
+        (10, 23, "rules", {"status": ApplicationStatus.REJECTED}),
+    )),
+    ("Kestrel Security", "Security Engineering Intern – Detection Team (Summer 2027)", (
+        (10, 14, "rules", {"status": ApplicationStatus.INTERVIEWING}),
+        (11, 12, "user", {"interview_round": 2}),
+    )),
+)
+
+
+def build_manual_rows(rng: random.Random) -> list[Row]:
+    rows = []
+    for company, role, steps in MANUAL_ROWS:
+        created_at = datetime(2026, 8, 28, 10, 0, tzinfo=UTC) + timedelta(days=len(rows) * 3)
+        rows.append(Row(
+            application_id=_hex(rng), company=company, role=role,
+            role_type=RoleType.INTERNSHIP, season=Season.SUMMER, year=2027,
+            application_date=created_at.date(), created_at=created_at,
+            created_origin="user", initial_status=ApplicationStatus.APPLIED,
+            initial_season=Season.SUMMER, initial_year=2027,
+            steps=[
+                Step(datetime(2026, month, day, 14, 0, tzinfo=UTC), origin, changes)
+                for month, day, origin, changes in steps
+            ],
+            final_status=next(
+                changes["status"] for *_, changes in reversed(steps) if "status" in changes
+            ),
+        ))
+    return rows
+
+
 def _dedupe_roles(rows: list[Row]) -> None:
     """Keep (company, role) unique except for the big company's near-duplicates."""
     seen: dict[tuple[str, str], int] = {}
@@ -1103,10 +1154,17 @@ def seed(
     _write_ignored(writer, rng, rows, now)
     _write_reviews(writer, rng, rows, now)
     _write_queue(writer, rng, rows, now)
+    # A second, separate RNG so these rows leave every other seeded item unchanged.
+    manual_rng = random.Random(RNG_SEED + 1)
+    manual_rows = build_manual_rows(manual_rng)
+    manual_writer = _Writer(client, tables, owner_id, manual_rng)
+    for row in manual_rows:
+        manual_writer.write_row(row)
     _write_account(client, tables, owner_id, now)
+    all_rows = rows + manual_rows
     return {
-        "applications": len(rows),
-        "companies": len({row.company for row in rows}),
+        "applications": len(all_rows),
+        "companies": len({row.company for row in all_rows}),
         "events": len(_owner_items(client, tables.events, owner_id)),
     }
 

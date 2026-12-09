@@ -28,6 +28,10 @@ class InvalidMerge(Exception):
     pass
 
 
+class InvalidInterviewRound(Exception):
+    """A patch sets an interview round the row's resulting status can't hold."""
+
+
 class ApplicationRepository(Protocol):
     def create(
         self,

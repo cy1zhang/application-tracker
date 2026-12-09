@@ -86,15 +86,15 @@ test("grid status cells render chips; unknown status and unknown cycle cells are
   expect(cells("Stonebridge Analytics")[2]).not.toHaveAttribute("data-needs-input");
   expect(cells("Tessellate AI")[3]).not.toHaveAttribute("data-needs-input");
   // Unknown role type and applied date read as missing values.
-  expect(cells("Saltmarsh Energy")[4]).toHaveAttribute("data-unknown");
   expect(cells("Saltmarsh Energy")[5]).toHaveAttribute("data-unknown");
-  expect(cells("Tessellate AI")[4]).not.toHaveAttribute("data-unknown");
+  expect(cells("Saltmarsh Energy")[6]).toHaveAttribute("data-unknown");
+  expect(cells("Tessellate AI")[5]).not.toHaveAttribute("data-unknown");
 });
 
 test("the totals bar has one count per status, in status order, with Unknown last", () => {
   renderSheet();
   expect(totals().getAllByRole("button").map((button) => button.textContent)).toEqual([
-    "Applied 3", "OA received 1", "Interviewing 1", "Offer 1", "Rejected 1", "Withdrawn 0", "Unknown 1",
+    "Applied 3", "OA received 1", "Interviewing 1", "Offer 1", "Accepted offer 0", "Declined offer 0", "Rejected 1", "Withdrawn 0", "Unknown 1",
   ]);
   expect(totals().getAllByRole("button").every((button) => button.getAttribute("aria-pressed") === "false")).toBe(true);
   // The old status dropdown is replaced by the totals bar.

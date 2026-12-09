@@ -10,6 +10,7 @@ import type {
   Season,
 } from "../api/types";
 import { ROLE_TYPE_LABELS, SEASON_LABELS, STATUS_LABELS, UNKNOWN } from "./labels";
+import { parseRound } from "./statuses";
 
 interface FormState {
   company: string;
@@ -19,6 +20,10 @@ interface FormState {
   year: string;
   status: ApplicationStatus | "";
   applicationDate: string;
+  interviewRound: string;
+  // The number inputs' validity.badInput: unparseable text reads as "" and must not save as unknown.
+  yearBadInput: boolean;
+  interviewRoundBadInput: boolean;
 }
 
 const EMPTY_FORM: FormState = {
@@ -29,6 +34,9 @@ const EMPTY_FORM: FormState = {
   year: "",
   status: "",
   applicationDate: "",
+  interviewRound: "",
+  yearBadInput: false,
+  interviewRoundBadInput: false,
 };
 
 const PATCH_FIELDS = [
@@ -39,6 +47,7 @@ const PATCH_FIELDS = [
   "year",
   "status",
   "application_date",
+  "interview_round",
 ] as const;
 
 function valuesFromApplication(application: Application): FormState {
@@ -50,6 +59,9 @@ function valuesFromApplication(application: Application): FormState {
     year: application.year === null ? "" : String(application.year),
     status: application.status ?? "",
     applicationDate: application.application_date ?? "",
+    interviewRound: application.interview_round === null ? "" : String(application.interview_round),
+    yearBadInput: false,
+    interviewRoundBadInput: false,
   };
 }
 
@@ -73,8 +85,14 @@ function parseForm(
     return "Choose a status.";
   }
   const year = state.year.trim() === "" ? null : Number(state.year);
-  if (year !== null && !Number.isInteger(year)) {
+  if (state.yearBadInput || (year !== null && !Number.isInteger(year))) {
     return "Year must be a whole number.";
+  }
+  const round = parseRound(state.interviewRound, status, {
+    stored: initial?.interview_round ?? null, badInput: state.interviewRoundBadInput,
+  });
+  if (round !== null && typeof round === "object") {
+    return round.error;
   }
   return {
     company,
@@ -84,6 +102,7 @@ function parseForm(
     year,
     status,
     application_date: state.applicationDate || null,
+    interview_round: round,
   };
 }
 
@@ -121,6 +140,7 @@ function valuesFromPrefill(prefill: Partial<ApplicationValues>): FormState {
     season: prefill.season ?? "",
     year: prefill.year == null ? "" : String(prefill.year),
     status: prefill.status ?? "",
+    interviewRound: prefill.interview_round == null ? "" : String(prefill.interview_round),
   };
 }
 
@@ -225,6 +245,7 @@ export function ApplicationForm({
             inputMode="numeric"
             value={state.year}
             onChange={(event) => update("year", event.target.value)}
+            onInput={(event) => update("yearBadInput", event.currentTarget.validity.badInput)}
           />
         </div>
         <div className="field">
@@ -243,6 +264,20 @@ export function ApplicationForm({
               </option>
             ))}
           </select>
+        </div>
+        <div className="field">
+          <label htmlFor="application-interview-round">Interview round</label>
+          <input
+            id="application-interview-round"
+            type="number"
+            min={1}
+            max={99}
+            step={1}
+            inputMode="numeric"
+            value={state.interviewRound}
+            onChange={(event) => update("interviewRound", event.target.value)}
+            onInput={(event) => update("interviewRoundBadInput", event.currentTarget.validity.badInput)}
+          />
         </div>
         <div className="field">
           <label htmlFor="application-date">Application date</label>

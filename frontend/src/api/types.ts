@@ -9,6 +9,8 @@ export type ApplicationStatus =
   | "oa_received"
   | "interviewing"
   | "offer"
+  | "offer_accepted"
+  | "offer_declined"
   | "rejected"
   | "withdrawn";
 export type EventType = "created" | "updated" | "deleted" | "attached" | "merged";
@@ -56,6 +58,8 @@ export interface Application {
   year: number | null;
   status: ApplicationStatus | null;
   application_date: string | null;
+  /** 1, 2, 3, …; null is unknown (never defaulted). Meaningful from interviewing on. */
+  interview_round: number | null;
   created_at: string;
   updated_at: string;
   version: number;
@@ -115,6 +119,7 @@ export interface ApplicationCreate {
   year: number | null;
   status: ApplicationStatus;
   application_date: string | null;
+  interview_round: number | null;
 }
 
 // What the form produces. Creating requires company, role, and status; editing
@@ -127,6 +132,7 @@ export interface ApplicationValues {
   year: number | null;
   status: ApplicationStatus | null;
   application_date: string | null;
+  interview_round: number | null;
 }
 
 export type ApplicationPatch = Partial<ApplicationValues> & {
@@ -147,6 +153,8 @@ export interface ReviewItem {
   proposed_status: ApplicationStatus | null;
   proposed_season: Season | null;
   proposed_year: number | null;
+  /** Only from an email that names the round explicitly; absent on older reviews. */
+  proposed_interview_round?: number | null;
   ai_proposal?: AiProposal | null;
   rule_reason?: string | null;
   ai_note?: string | null;
@@ -161,6 +169,7 @@ export interface AiProposal {
   year?: number | null;
   status?: ApplicationStatus | null;
   requisition_id?: string | null;
+  interview_round?: number | null;
   kind?:
     | null
     | "application_update"
@@ -269,7 +278,8 @@ export interface AccountStatus {
 }
 
 /** GET /journey (Sankey of status history); see backend app/domain/journey.py for the invariants. */
-export type JourneyOutcome = "rejected" | "withdrawn" | "no_response" | "waiting";
+/** accepted / declined: the owner's offer outcome, after Offer. */
+export type JourneyOutcome = "rejected" | "withdrawn" | "no_response" | "waiting" | "accepted" | "declined";
 
 export interface JourneyNode {
   id: string;

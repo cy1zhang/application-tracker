@@ -17,6 +17,9 @@ const OUTCOME_TONES: Record<JourneyOutcome, Tone> = {
   withdrawn: "withdrawn",
   no_response: "waiting",
   waiting: "waiting",
+  // The owner's offer outcomes continue the offer band; their labels tell them apart.
+  accepted: "offer",
+  declined: "offer",
 };
 
 export function toneOf(target: JourneyNode): Tone {
@@ -25,7 +28,7 @@ export function toneOf(target: JourneyNode): Tone {
 }
 
 /** Exit order inside a column, below the stage node. */
-export const OUTCOME_ORDER: readonly JourneyOutcome[] = ["waiting", "no_response", "rejected", "withdrawn"];
+export const OUTCOME_ORDER: readonly JourneyOutcome[] = ["waiting", "no_response", "accepted", "declined", "rejected", "withdrawn"];
 
 export function linkKey(link: Pick<JourneyLink, "source" | "target">): string {
   return `${link.source}>${link.target}`;

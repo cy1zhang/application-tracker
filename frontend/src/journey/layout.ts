@@ -1,12 +1,12 @@
 import type { Journey, JourneyLink, JourneyNode } from "../api/types";
-import { OUTCOME_ORDER, displayLabel, linkKey, toneOf, type Tone } from "./model";
+import { OUTCOME_ORDER, ROOT_ID, displayLabel, linkKey, toneOf, type Tone } from "./model";
 
 /** Geometry in viewBox units. The drawing scales to its container; the height grows with the data. */
 export const SANKEY = {
   width: 1120,
   /** Room left of the root node for its label and count. */
   left: 150,
-  /** Room right of the last column for its labels. */
+  /** Least room right of the last column for its labels (more when they are longer). */
   right: 210,
   top: 16,
   bottom: 16,
@@ -21,9 +21,21 @@ export const SANKEY = {
   maxPerApplication: 24,
   /** Height the whole flow (flow_total) is scaled to, before minimum widths and label slots. */
   flowHeight: 420,
+  /** Width allowed per label character (12.5px sans, semibold name). Measured in Chromium with the fallback sans font: 7.3 to 8.0 per character, so this is the widest seen. */
+  charWidth: 8,
+  /** Gap between a label's name and its count, and between a node and its label. */
+  labelGap: 6,
+  /** Height of a one-line label's box. */
+  labelHeight: 16,
+  /** Height of the title and subtitle an exported picture gets above the chart. */
+  exportHeader: 64,
+  /** Room a band keeps to bend between the end of one column's labels and the next column. */
+  bend: 72,
 } as const;
 
-export type PlacedNode = JourneyNode & { displayLabel: string; x: number; y: number; height: number };
+/** Where a node's label is drawn, in viewBox units (estimated from text length, see SANKEY.charWidth). */
+export type LabelBox = { x: number; y: number; width: number; height: number };
+export type PlacedNode = JourneyNode & { displayLabel: string; x: number; y: number; height: number; labelBox: LabelBox };
 export type PlacedLink = JourneyLink & {
   key: string;
   tone: Tone;
@@ -35,6 +47,10 @@ export type PlacedLink = JourneyLink & {
   path: string;
 };
 export type SankeyLayout = { width: number; height: number; nodes: PlacedNode[]; links: PlacedLink[] };
+
+/** The root's label: its name (12.5px) over its count (30px, about 0.58em a digit); the wider line sets the width. */
+const rootLabelWidth = (node: JourneyNode) =>
+  Math.ceil(Math.max(displayLabel(node).length * SANKEY.charWidth, String(node.value).length * 17.5));
 
 const round = (value: number) => Math.round(value * 10) / 10;
 
@@ -65,6 +81,11 @@ function ribbon(points: Array<readonly [number, number]>, width: number): string
  * minimum of SANKEY.minBand. A band that skips a column (e.g. All applications → Interviewing) runs in a lane
  * reserved above that column's nodes: it leaves and enters its nodes at the top of their stacks and is routed through
  * its lane position in every column it skips, so it never crosses a node it doesn't connect.
+ *
+ * Labels sit right of their node (the root's, left of it), centred on it. So that no band runs under a label that
+ * is not its own, every column is as wide as its longest label, bands leave a labelled node level until past that
+ * width, and a lane band stays level through a column's labels before it bends down to its target. The drawing
+ * widens (never narrows) to make room.
  */
 export function layoutJourney(journey: Journey): SankeyLayout {
   const sorted = [...journey.nodes].sort(nodeOrder);
@@ -86,7 +107,21 @@ export function layoutJourney(journey: Journey): SankeyLayout {
     laneOffset.set(linkKey(link), laneUsed);
     laneUsed += linkWidth.get(linkKey(link))!;
   }
-  const columnX = (column: number) => round(SANKEY.left + column * (SANKEY.width - SANKEY.left - SANKEY.right - SANKEY.nodeWidth) / maxColumn);
+  // Label width per column (the root's label is on the left and needs none) and the x of every column.
+  const labelWidth = (node: JourneyNode) =>
+    Math.ceil((displayLabel(node).length + String(node.value).length) * SANKEY.charWidth) + SANKEY.labelGap;
+  const labelRoom = columns.map((nodes, column) => (column === 0 ? 0 : Math.max(0, ...nodes.map(labelWidth))));
+  // Labels end a little before the bands bend.
+  const labelEnd = (column: number) => SANKEY.nodeWidth + SANKEY.labelGap + labelRoom[column] + SANKEY.labelGap;
+  const least = Array.from({ length: maxColumn }, (_, column) => labelEnd(column) + (column === 0 ? 2 * SANKEY.bend : SANKEY.bend));
+  const right = Math.max(SANKEY.right, labelEnd(maxColumn));
+  const leastTotal = least.reduce((total, value) => total + value, 0);
+  const width = Math.max(SANKEY.width, Math.ceil(SANKEY.left + leastTotal + right));
+  const spare = (width - right - SANKEY.left - leastTotal) / maxColumn;
+  const columnXs = least.reduce<number[]>((xs, value) => [...xs, xs[xs.length - 1] + value + spare], [SANKEY.left]);
+  const columnX = (column: number) => round(columnXs[column]);
+  /** Where a band leaving this column's nodes may start to bend: past the labels. */
+  const bendX = (column: number) => round(columnX(column) + (column === 0 ? SANKEY.nodeWidth : labelEnd(column)));
 
   const placed = new Map<string, PlacedNode>();
   let bottom = 0;
@@ -99,7 +134,14 @@ export function layoutJourney(journey: Journey): SankeyLayout {
       const outflow = sum(links.filter((link) => link.source === node.id)) + (node.remaining > 0 ? widthOf(node.remaining) : 0);
       const height = Math.max(inflow, outflow, SANKEY.minBand);
       const slot = Math.max(height, SANKEY.labelSlot);
-      placed.set(node.id, { ...node, displayLabel: displayLabel(node), x: columnX(column), y: y + (slot - height) / 2, height });
+      const top = y + (slot - height) / 2;
+      const x = columnX(column);
+      const centre = top + height / 2;
+      const labelBox: LabelBox = node.id === ROOT_ID
+        // Name over a large count: about 56 units tall, right-aligned against the node.
+        ? { x: x - 10 - rootLabelWidth(node), y: centre - 28, width: rootLabelWidth(node), height: 56 }
+        : { x: x + SANKEY.nodeWidth + SANKEY.labelGap, y: centre - SANKEY.labelHeight / 2, width: labelWidth(node), height: SANKEY.labelHeight };
+      placed.set(node.id, { ...node, displayLabel: displayLabel(node), x, y: top, height, labelBox });
       y += slot + SANKEY.gap;
     }
     bottom = Math.max(bottom, y - SANKEY.gap);
@@ -137,9 +179,13 @@ export function layoutJourney(journey: Journey): SankeyLayout {
         ...link, key, tone: toneOf(target), width, sourceY: sourceY.get(key)!, targetY: targetY.get(key)!,
         path: ribbon([
           [round(source.x + SANKEY.nodeWidth), sourceY.get(key)!],
-          ...columns.slice(source.column + 1, target.column).map((_, index): [number, number] => [
-            round(columnX(source.column + 1 + index) + SANKEY.nodeWidth / 2), SANKEY.top + laneOffset.get(key)!,
-          ]),
+          ...(source.column > 0 ? [[bendX(source.column), sourceY.get(key)!] as [number, number]] : []),
+          // Through each skipped column the band stays level in its lane until past that column's labels.
+          ...columns.slice(source.column + 1, target.column).flatMap((_, index): Array<[number, number]> => {
+            const column = source.column + 1 + index;
+            const laneY = SANKEY.top + laneOffset.get(key)!;
+            return [[round(columnX(column) + SANKEY.nodeWidth / 2), laneY], [bendX(column), laneY]];
+          }),
           [target.x, targetY.get(key)!],
         ], width),
       };
@@ -147,5 +193,5 @@ export function layoutJourney(journey: Journey): SankeyLayout {
     .sort((a, b) => nodes.indexOf(placed.get(a.source)!) - nodes.indexOf(placed.get(b.source)!) || a.sourceY - b.sourceY);
   // The root's label (name over a large count) needs about 56 units around its centre.
   const height = Math.ceil(Math.max(bottom, SANKEY.top + 56) + SANKEY.bottom);
-  return { width: SANKEY.width, height, nodes, links: placedLinks };
+  return { width, height, nodes, links: placedLinks };
 }

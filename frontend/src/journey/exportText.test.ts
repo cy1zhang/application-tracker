@@ -3,7 +3,9 @@ import { expect, test } from "vitest";
 import { makeApplication } from "../test/fixtures";
 import { exampleJourney } from "../test/journeyFixtures";
 import { DEFAULT_JOURNEY_FILTERS } from "./filters";
-import { CSV_COLUMNS, STATUS_CHANGE_COLUMNS, csvCell, describeFilters, journeyCsv, localIsoDate, sankeymaticText } from "./exportText";
+import {
+  CSV_COLUMNS, STATUS_CHANGE_COLUMNS, csvCell, describeFilters, exportHeading, journeyCsv, localIsoDate, sankeymaticText, statusChangeCount,
+} from "./exportText";
 
 const GENERATED = "2026-12-07";
 
@@ -188,4 +190,21 @@ test("with no status changes the section is just its header", () => {
   const [, changes] = sections(text);
   expect(changes).toEqual([[...STATUS_CHANGE_COLUMNS]]);
   expect(text.endsWith("origin\r\n")).toBe(true);
+});
+
+test("the status-change count is the CSV's second section: every change of every application in scope, drawn or not", () => {
+  const journey = exampleJourney();
+  // a1 (1), a4 (4) are in the chart; a6 (2) is not shown (unknown status). The server's own count is for the chart only.
+  expect(statusChangeCount(journey)).toBe(7);
+  expect(statusChangeCount(journey)).not.toBe(journey.status_event_count);
+  const rows = sections(journeyCsv(journey, applications));
+  expect(rows[1].length - 1).toBe(statusChangeCount(journey));
+});
+
+test("the export heading names the chart, its filters and both dates, so a picture alone says what it shows", () => {
+  const heading = exportHeading(exampleJourney({ as_of: new Date(2026, 11, 1, 12).toISOString() }), {
+    ...DEFAULT_JOURNEY_FILTERS, roleType: "internship", noResponseDays: 45,
+  }, "Summer 2027", new Date(2026, 11, 8, 9));
+  expect(heading.title).toBe("Where 5 applications went");
+  expect(heading.subtitle).toBe("Summer 2027 · Internship · No response after 45 days · Data as of 2026-12-01 · Exported 2026-12-08");
 });

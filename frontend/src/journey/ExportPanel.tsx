@@ -2,9 +2,10 @@ import { useState } from "react";
 
 import type { Application, Journey } from "../api/types";
 import { buildStandaloneSvg, downloadBlob, svgToPngBlob } from "./exportImage";
-import { describeFilters, journeyCsv, localIsoDate, sankeymaticText } from "./exportText";
+import { describeFilters, exportHeading, journeyCsv, localIsoDate, sankeymaticText } from "./exportText";
 import type { JourneyFilters } from "./filters";
-import type { SankeyLayout } from "./layout";
+import { SANKEY, type SankeyLayout } from "./layout";
+import { applicationCount } from "./JourneySankey";
 
 type Props = {
   journey: Journey;
@@ -24,6 +25,7 @@ export function ExportPanel({ journey, layout, filters, scope, title, descriptio
   const [message, setMessage] = useState("");
   const [fallbackText, setFallbackText] = useState<string | null>(null);
   const filename = (extension: string) => `journey-${localIsoDate(new Date())}.${extension}`;
+  const inChart = `${applicationCount(journey.flow_total)} in chart`;
 
   async function copy() {
     if (layout === null) return;
@@ -31,7 +33,7 @@ export function ExportPanel({ journey, layout, filters, scope, title, descriptio
     try {
       await navigator.clipboard.writeText(text);
       setFallbackText(null);
-      setMessage(`Copied SankeyMATIC text (${layout.links.length} flows).`);
+      setMessage(`Copied SankeyMATIC text (${layout.links.length} flows, ${inChart}).`);
     } catch {
       // No clipboard permission or API: show the text selected, so Ctrl+C or Cmd+C finishes the job.
       setFallbackText(text);
@@ -42,22 +44,23 @@ export function ExportPanel({ journey, layout, filters, scope, title, descriptio
   async function downloadImage(kind: "svg" | "png") {
     if (layout === null) return;
     try {
-      const svg = await buildStandaloneSvg({ layout, title, description });
-      const blob = kind === "svg" ? new Blob([svg], { type: "image/svg+xml" }) : await svgToPngBlob(svg, layout.width, layout.height);
+      const heading = exportHeading(journey, filters, scope, new Date());
+      const svg = await buildStandaloneSvg({ layout, title, description, heading });
+      const blob = kind === "svg" ? new Blob([svg], { type: "image/svg+xml" }) : await svgToPngBlob(svg, layout.width, layout.height + SANKEY.exportHeader);
       const name = filename(kind);
       downloadBlob(blob, name);
-      setMessage(`Downloaded ${name}.`);
+      setMessage(`Downloaded ${name}: ${inChart}.`);
     } catch (caught) {
       setMessage(`Could not download the ${kind.toUpperCase()}: ${caught instanceof Error ? caught.message : "unknown error"}.`);
     }
   }
 
   function downloadCsv() {
-    const rows = journey.total;
     const name = filename("csv");
     // The byte-order mark makes Excel read the file as UTF-8.
     downloadBlob(new Blob(["\ufeff", journeyCsv(journey, applications)], { type: "text/csv;charset=utf-8" }), name);
-    setMessage(`Downloaded ${name} (${rows} application${rows === 1 ? "" : "s"}).`);
+    // The file lists every application in scope; the chart draws only those with a known status and cycle, role type and date.
+    setMessage(`Downloaded ${name}: ${applicationCount(journey.total)}${journey.total === journey.flow_total ? "" : ` (${journey.flow_total} in chart)`}.`);
   }
 
   return (

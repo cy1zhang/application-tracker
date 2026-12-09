@@ -4,8 +4,8 @@ import { ApiError, mergeApplication } from "../api/client";
 import type { Application, MergeRequest } from "../api/types";
 import { FIELD_LABELS, formatFieldValue } from "./labels";
 
-const FIELDS: (keyof Pick<Application, "company" | "role" | "role_type" | "season" | "year" | "status" | "application_date">)[] = [
-  "company", "role", "role_type", "season", "year", "status", "application_date",
+const FIELDS: (keyof Pick<Application, "company" | "role" | "role_type" | "season" | "year" | "status" | "application_date" | "interview_round">)[] = [
+  "company", "role", "role_type", "season", "year", "status", "application_date", "interview_round",
 ];
 
 interface MergeFormProps {

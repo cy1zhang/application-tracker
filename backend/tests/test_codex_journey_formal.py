@@ -1,8 +1,14 @@
 """Independent conservation/membership oracles; all names and rows are synthetic.
 
-400 histories over six real statuses plus null, 80,200 unordered history pairs,
-2,800 history/current combinations for each of two event kinds, and four seeds
-x 30 population sizes.
+820 histories over eight real statuses plus null; 29,520 history/current/round
+combinations for each of two event kinds; every unordered pair of the 91
+histories up to length 2 (4,186) plus 20,000 seeded pairs of any history with
+random rounds; and four seeds x 30 population sizes.
+
+The pair oracle used to be exhaustive over all 336,610 pairs of length-3
+histories (~24 s); rows are aggregated independently, so pairs only exercise
+shared nodes and links, which the short-history pairs and the seeded sample
+cover at a fraction of the cost.
 """
 
 import random
@@ -28,7 +34,12 @@ NOW = datetime(2026, 12, 8, 12, tzinfo=UTC)
 START = NOW - timedelta(days=60)
 STATUSES = (None, *ApplicationStatus)
 HISTORIES = tuple(h for length in range(4) for h in product(STATUSES, repeat=length))
+SHORT_HISTORIES = tuple(h for h in HISTORIES if len(h) <= 2)
+ROUNDS = (None, 1, 2, 3)
 SEEDS = (17, 101, 613, 20261208)
+OFFER_OUTCOMES = {"offer_accepted", "offer_declined"}
+ROUND_STATUSES = {"interviewing", "offer", "offer_accepted", "offer_declined", "rejected",
+                  "withdrawn"}
 
 
 def synthetic_row(identifier, history, current, *, first_created=False, **fields):
@@ -127,6 +138,14 @@ def assert_invariants(rows, filters=None):
         endings[current] += 1
         recorded = {event.changes["status"].after for event in history}
         recorded.add(row.status.value)
+        # A manual offer outcome records that the row reached Offer.
+        recorded |= {"offer" for status in recorded if status in OFFER_OUTCOMES}
+        # A known round at an interviewing-or-later status records its rounds.
+        known = row.interview_round
+        if known is not None and row.status.value in ROUND_STATUSES:
+            recorded |= {"interviewing"}
+            recorded |= {"round_2"} if known >= 2 else set()
+            recorded |= {"round_3"} if known >= 3 else set()
         for node_id in reached - {"applied"}:
             stage = nodes[node_id].stage
             assert stage == "applied" or stage in recorded, (row, history, reached)
@@ -147,21 +166,35 @@ def assert_invariants(rows, filters=None):
 
 @pytest.mark.parametrize("first_created", [False, True])
 def test_all_histories_and_independent_current_statuses(first_created):
-    assert len(HISTORIES) == 400
-    for history, current in product(HISTORIES, STATUSES):
+    assert len(HISTORIES) == 820
+    for history, current, interview_round in product(HISTORIES, STATUSES, ROUNDS):
         assert_invariants([synthetic_row("synthetic-single", history, current,
-                                         first_created=first_created)])
+                                         first_created=first_created,
+                                         interview_round=interview_round)])
 
 
-def test_every_unordered_pair_of_small_histories():
+def test_every_unordered_pair_of_short_histories():
     count = 0
-    for left, right in combinations_with_replacement(HISTORIES, 2):
+    for left, right in combinations_with_replacement(SHORT_HISTORIES, 2):
         assert_invariants([
             synthetic_row("synthetic-left", left, left[-1] if left else None),
-            synthetic_row("synthetic-right", right, right[-1] if right else None),
+            synthetic_row("synthetic-right", right, right[-1] if right else None,
+                          interview_round=2),
         ])
         count += 1
-    assert count == 80200
+    assert count == 4186
+
+
+def test_seeded_pairs_of_any_history_with_rounds():
+    rng = random.Random(SEEDS[-1])
+    for _ in range(20000):
+        left, right = rng.choice(HISTORIES), rng.choice(HISTORIES)
+        assert_invariants([
+            synthetic_row("synthetic-left", left, left[-1] if left else None,
+                          interview_round=rng.choice(ROUNDS)),
+            synthetic_row("synthetic-right", right, rng.choice(STATUSES),
+                          interview_round=rng.choice(ROUNDS)),
+        ])
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -181,6 +214,7 @@ def test_seeded_populations_with_unknowns_and_active_filters(seed):
             first_created=rng.choice((True, False)),
             season=rng.choice((None, *Season)), year=rng.choice((None, 2027, 2028)),
             role_type=rng.choice((None, *RoleType)),
+            interview_round=rng.choice(ROUNDS),
             application_date=rng.choice((None, date(2026, 9, 30), date(2026, 10, 1),
                                          date(2026, 10, 31), date(2026, 11, 1))),
         ) for index in range(size)]

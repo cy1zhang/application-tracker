@@ -131,7 +131,7 @@ test("arrow keys inside an open editor are left to the editor", () => {
 test("Tab while editing saves and skips a column hidden with the column chooser", async () => {
   vi.mocked(updateApplication).mockResolvedValue(makeApplication({ role: "Platform Engineer", version: 2 }));
   render(<Sheet applications={[applied]} reviews={[]} onReload={vi.fn()} mode="off" />);
-  fireEvent.click(screen.getByRole("button", { name: "Columns 7 of 7" }));
+  fireEvent.click(screen.getByRole("button", { name: "Columns 8 of 8" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "Cycle" }));
   expect(screen.queryByRole("button", { name: /^Edit Cycle:/ })).not.toBeInTheDocument();
 
@@ -180,7 +180,7 @@ test("ArrowUp from the first row reaches the header, which moves sideways, holds
   fireEvent.keyDown(statusSort, { key: "ArrowUp" });
   expect(statusSort).toHaveFocus();
   fireEvent.keyDown(statusSort, { key: "ArrowRight" });
-  expect(screen.getByRole("button", { name: "Role type" })).toHaveFocus();
+  expect(screen.getByRole("button", { name: "Round" })).toHaveFocus();
   fireEvent.keyDown(document.activeElement!, { key: "End" });
   const lastSort = screen.getByRole("button", { name: "Last update" });
   expect(lastSort).toHaveFocus();

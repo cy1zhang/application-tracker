@@ -28,7 +28,7 @@ function headers() {
 
 test("the grid shows the mockup's columns behind a row-number gutter", () => {
   render(<SheetGrid applications={[makeApplication()]} sortKey="updated_at" direction="desc" onSort={vi.fn()} onSelect={vi.fn()} onReload={vi.fn()} />);
-  expect(headers()).toEqual(["Row", "Company", "Role", "Cycle", "Status", "Role type", "Applied", "Last update", "Actions"]);
+  expect(headers()).toEqual(["Row", "Company", "Role", "Cycle", "Status", "Round", "Role type", "Applied", "Last update", "Actions"]);
   expect(screen.getByRole("rowheader", { name: "1" })).toBeInTheDocument();
 });
 
@@ -83,7 +83,7 @@ test("the sheet sorts by last update, newest first, by default", () => {
 
 test("the column chooser hides columns and remembers them", async () => {
   const view = render(<Sheet applications={[makeApplication()]} reviews={[]} onReload={vi.fn()} mode="live" />);
-  const trigger = screen.getByRole("button", { name: "Columns 7 of 7" });
+  const trigger = screen.getByRole("button", { name: "Columns 8 of 8" });
   expect(trigger).toHaveAttribute("aria-expanded", "false");
   fireEvent.click(trigger);
   expect(trigger).toHaveAttribute("aria-expanded", "true");
@@ -93,7 +93,7 @@ test("the column chooser hides columns and remembers them", async () => {
   fireEvent.click(screen.getByRole("checkbox", { name: "Role type" }));
   expect(screen.getByRole("checkbox", { name: "Role type" })).not.toBeChecked();
   expect(screen.queryByRole("columnheader", { name: "Role type" })).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Columns 6 of 7" })).toBe(trigger);
+  expect(screen.getByRole("button", { name: "Columns 7 of 8" })).toBe(trigger);
   expect(JSON.parse(localStorage.getItem(HIDDEN_COLUMNS_STORAGE_KEY)!)).toEqual(["role_type"]);
 
   fireEvent.keyDown(screen.getByRole("checkbox", { name: "Role" }), { key: "Escape" });
@@ -105,7 +105,7 @@ test("the column chooser hides columns and remembers them", async () => {
   await act(async () => {});
   expect(screen.queryByRole("columnheader", { name: "Role type" })).not.toBeInTheDocument();
   expect(screen.getByRole("columnheader", { name: "Role" })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Columns 6 of 7" }));
+  fireEvent.click(screen.getByRole("button", { name: "Columns 7 of 8" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "Role type" }));
   expect(screen.getByRole("columnheader", { name: "Role type" })).toBeInTheDocument();
   expect(JSON.parse(localStorage.getItem(HIDDEN_COLUMNS_STORAGE_KEY)!)).toEqual([]);
@@ -113,7 +113,7 @@ test("the column chooser hides columns and remembers them", async () => {
 
 test("the column chooser closes on an outside click", () => {
   render(<Sheet applications={[makeApplication()]} reviews={[]} onReload={vi.fn()} mode="live" />);
-  fireEvent.click(screen.getByRole("button", { name: "Columns 7 of 7" }));
+  fireEvent.click(screen.getByRole("button", { name: "Columns 8 of 8" }));
   expect(screen.getByRole("checkbox", { name: "Role" })).toBeInTheDocument();
   fireEvent.mouseDown(screen.getByRole("heading", { name: "Applications" }));
   expect(screen.queryByRole("checkbox", { name: "Role" })).not.toBeInTheDocument();
@@ -123,7 +123,7 @@ test("the sheet works when storage throws", () => {
   vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
   render(<Sheet applications={[makeApplication()]} reviews={[]} onReload={vi.fn()} mode="live" />);
-  fireEvent.click(screen.getByRole("button", { name: "Columns 7 of 7" }));
+  fireEvent.click(screen.getByRole("button", { name: "Columns 8 of 8" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "Cycle" }));
   expect(screen.queryByRole("columnheader", { name: "Cycle" })).not.toBeInTheDocument();
 });

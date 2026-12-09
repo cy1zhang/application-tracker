@@ -87,7 +87,7 @@ test("reconnect_required warns with the last sync date and reconnects through Go
   expect(status).toHaveTextContent("Gmail access expired · last sync Nov 27");
   expect(status.closest(".automation-sync")).toHaveClass("automation-sync--warn");
   expect(screen.queryByRole("button", { name: "Sync now" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+  fireEvent.click(screen.getByRole("button", { name: "Reconnect Gmail, access expired" }));
   await waitFor(() => expect(navigateToGoogle).toHaveBeenCalledWith("https://accounts.google.test/consent"));
 });
 
@@ -171,7 +171,7 @@ test("a failed Reconnect start is reported", async () => {
   vi.mocked(getLatestSync).mockResolvedValue({ ...run, status: "reconnect_required" });
   vi.mocked(startGmailConnection).mockRejectedValue(new Error("offline"));
   renderStatus();
-  fireEvent.click(await screen.findByRole("button", { name: "Reconnect" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Reconnect Gmail, access expired" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Could not start Gmail connection. Try again.");
 });
 
@@ -334,4 +334,13 @@ test("at 1024px (two-row layout) the AI notice and Gmail status show their full 
   renderStatusInTopBar({ mode: "on" });
   expect(shownText(await aiSummary())).toBe("6 waiting for AI · AI can't run, see Settings");
   expect(shownText(await syncStatus())).toBe("Gmail access expired · last sync Nov 27");
+});
+
+test("the Reconnect button keeps why it is needed in its name, even where the compact bar hides the words", async () => {
+  vi.mocked(getLatestSync).mockResolvedValue({ ...run, status: "reconnect_required", last_success_at: null });
+  renderStatusInTopBar({ mode: "off" });
+  const button = await screen.findByRole("button", { name: /access expired/ });
+  // The visible label stays the first words of the name.
+  expect(button).toHaveTextContent("Reconnect");
+  expect(button).toHaveAccessibleName(/^Reconnect/);
 });

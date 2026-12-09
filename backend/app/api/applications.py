@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from app.api.dependencies import get_application_repository, get_current_subject
 from app.domain.applications import (
+    INTERVIEW_ROUND_ERROR,
     Application,
     ApplicationCreate,
     ApplicationEvent,
@@ -18,6 +19,7 @@ from app.repositories.applications import (
     ApplicationNotFound,
     ApplicationRepository,
     InvalidCursor,
+    InvalidInterviewRound,
     InvalidMerge,
     VersionConflict,
 )
@@ -130,6 +132,8 @@ def update_application(
             status_code=409,
             detail="Application version is stale",
         ) from error
+    except InvalidInterviewRound as error:
+        raise HTTPException(status_code=422, detail=INTERVIEW_ROUND_ERROR) from error
 
 
 @router.delete("/{application_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { exampleJourney, lopsidedJourney } from "../test/journeyFixtures";
+import { crowdedJourney, exampleJourney, lopsidedJourney } from "../test/journeyFixtures";
 import { SANKEY, layoutJourney } from "./layout";
 import { displayLabel, linkKey, selectionIds, toneOf } from "./model";
 
@@ -82,7 +82,9 @@ test("columns step left to right and the drawing fits its viewBox", () => {
   const xs = [0, 1, 2, 3].map((column) => layout.nodes.find((node) => node.column === column)!.x);
   expect(xs).toEqual([...xs].sort((a, b) => a - b));
   expect(xs[0]).toBe(SANKEY.left);
-  expect(xs[3] + SANKEY.nodeWidth).toBe(SANKEY.width - SANKEY.right);
+  const last = layout.nodes.filter((node) => node.column === 3);
+  expect(layout.width).toBeGreaterThanOrEqual(SANKEY.width);
+  for (const node of last) expect(node.labelBox.x + node.labelBox.width).toBeLessThanOrEqual(layout.width);
   for (const node of layout.nodes) expect(node.y + node.height).toBeLessThanOrEqual(layout.height);
   for (const link of layout.links) expect(link.path).toMatch(/^M[\d. ]+(C[\d. ,]+)+L[\d. ]+(C[\d. ,]+)+Z$/);
 });
@@ -163,4 +165,103 @@ test("a band that skips a column never passes through a node it does not connect
       }
     }
   }
+});
+
+// Label boxes are estimated from a fixed per-character width (SANKEY.charWidth), not measured; the browser check in
+// the 6.5 report compares that estimate with rendered text.
+type Box = { x: number; y: number; width: number; height: number };
+const boxesOverlap = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+/** True when the ribbon's body covers any part of the box. Ribbons are functions of x, so its top edge decides. */
+function bandCovers(link: { path: string; width: number }, box: Box): boolean {
+  const topEdge = samplePath(link.path.slice(0, link.path.indexOf("L")));
+  return topEdge.some(([x, y]) => x >= box.x && x <= box.x + box.width && y < box.y + box.height && y + link.width > box.y);
+}
+
+const labelFixtures: Array<[string, () => Parameters<typeof layoutJourney>[0]]> = [
+  ["the example", exampleJourney], ["the lopsided journey", lopsidedJourney], ["every node at once", crowdedJourney],
+];
+
+test.each(labelFixtures)("labels never overlap each other, bands that are not theirs, or the edge of the drawing (%s)", (_name, make) => {
+  const layout = layoutJourney(make());
+  for (const node of layout.nodes) {
+    const box = node.labelBox;
+    expect(box.x, `${node.id} left`).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, `${node.id} right`).toBeLessThanOrEqual(layout.width);
+    expect(box.y, `${node.id} top`).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height, `${node.id} bottom`).toBeLessThanOrEqual(layout.height);
+    for (const other of layout.nodes.filter((item) => item.id !== node.id)) {
+      expect(boxesOverlap(box, other.labelBox), `${node.id} label overlaps ${other.id} label`).toBe(false);
+      expect(boxesOverlap(box, { x: other.x, y: other.y, width: SANKEY.nodeWidth, height: other.height }), `${node.id} label covers node ${other.id}`).toBe(false);
+    }
+    for (const link of layout.links.filter((item) => item.source !== node.id && item.target !== node.id)) {
+      expect(bandCovers(link, box), `${node.id} label is crossed by ${link.key}`).toBe(false);
+    }
+  }
+});
+
+test("a label sits beside its node (the root's to the left), centred on it", () => {
+  const layout = layoutJourney(crowdedJourney());
+  for (const node of layout.nodes) {
+    const centre = node.y + node.height / 2;
+    expect(node.labelBox.y + node.labelBox.height / 2).toBeCloseTo(centre);
+    if (node.id === "applied") expect(node.labelBox.x + node.labelBox.width).toBeLessThanOrEqual(node.x);
+    else expect(node.labelBox.x).toBeGreaterThanOrEqual(node.x + SANKEY.nodeWidth);
+  }
+});
+
+test("the drawing widens to give long labels room instead of letting them run over the next column", () => {
+  const layout = layoutJourney(crowdedJourney());
+  const columns = [1, 2, 3].map((column) => layout.nodes.filter((node) => node.column === column));
+  columns.forEach((nodes, index) => {
+    const next = layout.nodes.find((node) => node.column === index + 2)!;
+    for (const node of nodes) expect(node.labelBox.x + node.labelBox.width).toBeLessThan(next.x);
+  });
+});
+
+test("a band leaving a labelled node runs level past the labels before it bends, whatever its target", () => {
+  const layout = layoutJourney(crowdedJourney());
+  const oa = layout.nodes.find((node) => node.id === "oa_received")!;
+  for (const link of layout.links.filter((item) => item.source === "oa_received")) {
+    const edge = samplePath(link.path.slice(0, link.path.indexOf("L")));
+    const level = edge.filter(([x]) => x <= oa.labelBox.x + oa.labelBox.width);
+    expect(new Set(level.map(([, y]) => Math.round(y * 10))).size, link.key).toBe(1);
+  }
+});
+
+test("round stages sit between Interviewing and Offer; the owner's offer outcomes follow Offer in the offer colour", () => {
+  const stage = (id: string, label: string, column: number, value: number, remaining = 0) => ({
+    id, label, kind: "stage" as const, stage: id, outcome: null, column, value, remaining,
+  });
+  const outcome = (id: string, label: string, column: number, value: number, kind: "accepted" | "declined" | "rejected") => ({
+    id, label, kind: "outcome" as const, stage: id.split(".")[0], outcome: kind, column, value, remaining: value,
+  });
+  const band = (source: string, target: string, ids: string[]) => ({ source, target, value: ids.length, application_ids: ids });
+  const journey = exampleJourney({
+    total: 3, flow_total: 3,
+    nodes: [
+      stage("applied", "Applied", 0, 3),
+      stage("interviewing", "Interviewing", 2, 3),
+      stage("round_2", "2nd round", 3, 3),
+      outcome("round_2.rejected", "Rejected after 2nd round", 4, 1, "rejected"),
+      stage("offer", "Offer", 5, 2),
+      outcome("offer.declined", "Declined offer", 6, 1, "declined"),
+      outcome("offer.accepted", "Accepted offer", 6, 1, "accepted"),
+    ],
+    links: [
+      band("applied", "interviewing", ["r1", "r2", "r3"]),
+      band("interviewing", "round_2", ["r1", "r2", "r3"]),
+      band("round_2", "round_2.rejected", ["r3"]),
+      band("round_2", "offer", ["r1", "r2"]),
+      band("offer", "offer.accepted", ["r1"]),
+      band("offer", "offer.declined", ["r2"]),
+    ],
+  });
+  const layout = layoutJourney(journey);
+  const column = (index: number) => layout.nodes.filter((node) => node.column === index).sort((a, b) => a.y - b.y).map((node) => node.id);
+  expect(column(3)).toEqual(["round_2"]);
+  expect(column(6)).toEqual(["offer.accepted", "offer.declined"]);
+  const tones = Object.fromEntries(layout.links.map((link) => [link.key, link.tone]));
+  expect(tones["interviewing>round_2"]).toBe("forward");
+  expect(tones["offer>offer.accepted"]).toBe("offer");
+  expect(tones["offer>offer.declined"]).toBe("offer");
 });

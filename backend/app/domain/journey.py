@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.applications import ApplicationStatus, EventOrigin
 
-Outcome = Literal["rejected", "withdrawn", "no_response", "waiting"]
+Outcome = Literal["rejected", "withdrawn", "no_response", "waiting", "accepted", "declined"]
 BucketKey = Literal["unknown_cycle", "unknown_role_type", "unknown_date", "unknown_status"]
 
 

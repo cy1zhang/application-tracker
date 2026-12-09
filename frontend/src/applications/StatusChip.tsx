@@ -1,8 +1,8 @@
 import type { ApplicationStatus } from "../api/types";
-import { statusKey, statusLabel } from "./statuses";
+import { statusKey, statusLabelWithRound } from "./statuses";
 
-/** A status as a coloured chip; null renders the dashed "Unknown" chip (status is never guessed). */
-export function StatusChip({ status }: { status: ApplicationStatus | null }) {
-  const key = statusKey(status);
-  return <span className={`status-chip status-chip--${key}`}>{statusLabel(key)}</span>;
+/** A status as a coloured chip; null renders the dashed "Unknown" chip (status is never guessed). A known interview
+ *  round is named on an interviewing chip. */
+export function StatusChip({ status, round = null }: { status: ApplicationStatus | null; round?: number | null }) {
+  return <span className={`status-chip status-chip--${statusKey(status)}`}>{statusLabelWithRound(status, round)}</span>;
 }

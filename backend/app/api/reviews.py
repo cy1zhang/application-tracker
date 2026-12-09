@@ -12,6 +12,7 @@ from app.api.dependencies import (
     get_google_oauth_client,
     get_review_repository,
 )
+from app.domain.applications import INTERVIEW_ROUND_ERROR
 from app.domain.reviews import (
     LocalAiSuggestionRequest,
     ReviewDismissRequest,
@@ -21,7 +22,7 @@ from app.domain.reviews import (
     ReviewResolution,
     ReviewResolutionResult,
 )
-from app.repositories.applications import ApplicationRepository
+from app.repositories.applications import ApplicationRepository, InvalidInterviewRound
 from app.repositories.dynamodb_reviews import (
     DynamoReviewRepository,
     InvalidReviewCursor,
@@ -159,3 +160,5 @@ def resolve_review(
         raise HTTPException(status_code=409, detail="Review or application changed") from error
     except InvalidReviewResolution as error:
         raise HTTPException(status_code=422, detail="Invalid review resolution") from error
+    except InvalidInterviewRound as error:
+        raise HTTPException(status_code=422, detail=INTERVIEW_ROUND_ERROR) from error

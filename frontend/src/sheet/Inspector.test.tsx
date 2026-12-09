@@ -76,6 +76,28 @@ test("the row actions menu opens the inspector beside the grid, with focus insid
   expect(within(panel).getByRole("button", { name: /^Edit Applied:/ })).toBeInTheDocument();
 });
 
+test("the inspector edits the interview round and names a known round on the status chip", async () => {
+  const rounded = { ...acme, interview_round: 2 };
+  vi.mocked(updateApplication).mockResolvedValue({ ...rounded, interview_round: 3, version: 3 });
+  const roundEvent: ApplicationEvent = {
+    event_id: "e2", application_id: "app-1", event_type: "updated", origin: "user", occurred_at: "2026-09-25T12:00:00+00:00",
+    changes: { interview_round: { before: null, after: 2 } },
+  };
+  vi.mocked(listApplicationEvents).mockResolvedValue([created, roundEvent]);
+  render(<Sheet applications={[rounded]} reviews={[]} onReload={vi.fn()} mode="live" />);
+  openFromMenu();
+
+  const panel = inspector();
+  expect(panel.querySelector(".inspector-head .status-chip")).toHaveTextContent("Interview · round 2");
+  const timeline = await within(panel).findByRole("list", { name: "History" });
+  await waitFor(() => expect(timeline).toHaveTextContent("Interview round: Unknown → 2"));
+  fireEvent.click(within(panel).getByRole("button", { name: /^Edit Interview round: 2/ }));
+  const editor = within(panel).getByRole("spinbutton", { name: "Interview round" });
+  fireEvent.change(editor, { target: { value: "3" } });
+  fireEvent.keyDown(editor, { key: "Enter" });
+  await waitFor(() => expect(updateApplication).toHaveBeenCalledWith("app-1", { expected_version: 2, interview_round: 3 }));
+});
+
 test("the timeline lists events newest first with origin badges, before → after, and Open email", async () => {
   vi.mocked(listApplicationEvents).mockResolvedValue([created, rulesEvent, aiEvent]);
   render(<Sheet applications={[acme]} reviews={[]} onReload={vi.fn()} mode="live" />);
@@ -416,6 +438,38 @@ test("a pending review for the row shows inline with its resolution buttons", as
   await waitFor(() => expect(resolveReview).toHaveBeenCalledWith("review-1", { action: "accept", expected_version: 2, expected_review_version: 4 }));
   expect(await within(panel).findByRole("alert")).toHaveTextContent("The review or application changed. The latest data is loaded.");
   expect(onReload).toHaveBeenCalled();
+});
+
+test("a resolved review leaves the panel at once, even while the reload that follows is slow; the notice stays", async () => {
+  const review: ReviewItem = {
+    message_id: "review-1", reason: "ambiguous_application", evidence: "Synthetic interview note",
+    received_at: null, thread_id: null, source_url: null, subject: null, sender: null,
+    application_id: "app-1", proposed_status: "offer", proposed_season: null, proposed_year: null, review_version: 4,
+  };
+  vi.mocked(resolveReview).mockResolvedValue(undefined as never);
+  // The reload never finishes: the review prop still lists the review, as on a slow connection.
+  render(<Sheet applications={[acme, globex]} reviews={[review]} onReload={() => new Promise<void>(() => undefined)} mode="live" />);
+  openFromMenu();
+  const panel = inspector();
+  fireEvent.click(within(panel).getByRole("button", { name: "Dismiss" }));
+  expect(await within(panel).findByText("Dismissed. Your sheet was not changed.")).toHaveFocus();
+  await waitFor(() => expect(within(panel).queryByText("Synthetic interview note")).not.toBeInTheDocument());
+  expect(within(panel).queryByRole("button", { name: "Dismiss" })).not.toBeInTheDocument();
+  expect(within(panel).getByText("Dismissed. Your sheet was not changed.")).toBeInTheDocument();
+});
+
+test("a review whose resolution failed stays on the panel", async () => {
+  const review: ReviewItem = {
+    message_id: "review-1", reason: "ambiguous_application", evidence: "Synthetic interview note",
+    received_at: null, thread_id: null, source_url: null, subject: null, sender: null,
+    application_id: "app-1", proposed_status: "offer", proposed_season: null, proposed_year: null, review_version: 4,
+  };
+  vi.mocked(resolveReview).mockRejectedValue(new ApiError(500, "Server error"));
+  render(<Sheet applications={[acme, globex]} reviews={[review]} onReload={vi.fn()} mode="live" />);
+  openFromMenu();
+  fireEvent.click(within(inspector()).getByRole("button", { name: "Dismiss" }));
+  expect(await within(inspector()).findByRole("alert")).toHaveTextContent("Server error");
+  expect(within(inspector()).getByText("Synthetic interview note")).toBeInTheDocument();
 });
 
 test("Merge stays reachable from the inspector", async () => {

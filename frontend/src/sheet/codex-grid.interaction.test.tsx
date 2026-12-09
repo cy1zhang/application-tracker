@@ -179,8 +179,8 @@ function random(seed: number) {
   let state = seed;
   return (n: number) => { state ^= state << 13; state ^= state >>> 17; state ^= state << 5; return (state >>> 0) % n; };
 }
-const statuses = ["applied", "oa_received", "interviewing", "offer", "rejected", "withdrawn", "unknown"] as const;
-const labels = ["Applied", "OA received", "Interviewing", "Offer", "Rejected", "Withdrawn", "Unknown"];
+const statuses = ["applied", "oa_received", "interviewing", "offer", "offer_accepted", "offer_declined", "rejected", "withdrawn", "unknown"] as const;
+const labels = ["Applied", "OA received", "Interviewing", "Offer", "Accepted offer", "Declined offer", "Rejected", "Withdrawn", "Unknown"];
 const activeStatuses = ["oa_received", "interviewing", "offer"];
 
 it.each([17, 41, 97, 257, 4099, 65537])("filter property: DOM rows and totals equal an independent reference after random toggles (seed %i)", async (seed) => {

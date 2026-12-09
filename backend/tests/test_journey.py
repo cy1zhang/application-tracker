@@ -33,6 +33,7 @@ def make_app(
     year: int | None = 2027,
     role_type: RoleType | None = RoleType.INTERNSHIP,
     application_date: date | None = date(2026, 9, 1),
+    interview_round: int | None = None,
 ) -> Application:
     return Application(
         application_id=application_id,
@@ -43,6 +44,7 @@ def make_app(
         year=year,
         status=status,
         application_date=application_date,
+        interview_round=interview_round,
         created_at=created_at,
         updated_at=created_at,
         version=1,
@@ -147,6 +149,81 @@ def test_linear_progression_to_offer_stays_at_offer() -> None:
     offer = next(node for node in journey.nodes if node.id == "offer")
     assert offer.remaining == 1
     assert_conserved(journey, 1)
+
+
+def test_manual_offer_outcomes_end_after_offer() -> None:
+    journey = run([
+        row("accepted", [S.APPLIED, S.INTERVIEWING, S.OFFER, S.OFFER_ACCEPTED]),
+        row("declined", [S.APPLIED, S.INTERVIEWING, S.OFFER_DECLINED]),
+        row("pending", [S.APPLIED, S.OFFER]),
+    ])
+
+    assert paths(journey) == {
+        "accepted": ["applied", "interviewing", "offer", "offer.accepted"],
+        "declined": ["applied", "interviewing", "offer", "offer.declined"],
+        "pending": ["applied", "offer"],
+    }
+    nodes = {node.id: node for node in journey.nodes}
+    assert (nodes["offer.accepted"].label, nodes["offer.declined"].label) == (
+        "Accepted offer", "Declined offer",
+    )
+    assert (nodes["offer"].value, nodes["offer"].remaining) == (3, 1)
+    assert_conserved(journey, 3)
+
+
+def test_an_outcome_reopened_by_the_owner_follows_the_current_status() -> None:
+    journey = run([row("a", [S.OFFER, S.OFFER_ACCEPTED], current=S.OFFER)])
+
+    assert paths(journey) == {"a": ["applied", "offer"]}
+
+
+def test_known_rounds_climb_interview_round_stages() -> None:
+    journey = run([
+        row("r2", [S.APPLIED, S.INTERVIEWING], interview_round=2, start=NOW),
+        row("r3", [S.APPLIED, S.INTERVIEWING], interview_round=3, start=NOW),
+        row("r7", [S.INTERVIEWING], interview_round=7, start=NOW),
+        row("r1", [S.APPLIED, S.INTERVIEWING], interview_round=1, start=NOW),
+    ])
+
+    assert paths(journey) == {
+        "r2": ["applied", "interviewing", "round_2", "round_2.waiting"],
+        "r3": ["applied", "interviewing", "round_2", "round_3", "round_3.waiting"],
+        "r7": ["applied", "interviewing", "round_2", "round_3", "round_3.waiting"],
+        "r1": ["applied", "interviewing", "interviewing.waiting"],
+    }
+    labels = {node.id: node.label for node in journey.nodes}
+    assert (labels["round_2"], labels["round_3"]) == ("2nd round", "3rd round+")
+    assert_conserved(journey, 4)
+
+
+def test_an_unknown_round_stays_at_interviewing_and_is_never_inferred() -> None:
+    journey = run([row("a", [S.APPLIED, S.INTERVIEWING, S.REJECTED])])
+
+    assert paths(journey) == {"a": ["applied", "interviewing", "interviewing.rejected"]}
+    assert not {"round_2", "round_3"} & {node.id for node in journey.nodes}
+
+
+def test_exits_and_offers_keep_the_rounds_reached() -> None:
+    journey = run([
+        row("rejected", [S.APPLIED, S.INTERVIEWING, S.REJECTED], interview_round=2),
+        row("withdrew", [S.APPLIED, S.WITHDRAWN], interview_round=3),
+        row("accepted", [S.APPLIED, S.OFFER_ACCEPTED], interview_round=2),
+    ])
+
+    assert paths(journey) == {
+        "rejected": ["applied", "interviewing", "round_2", "round_2.rejected"],
+        "withdrew": ["applied", "interviewing", "round_2", "round_3", "round_3.withdrawn"],
+        "accepted": ["applied", "interviewing", "round_2", "offer", "offer.accepted"],
+    }
+
+
+def test_a_round_left_at_an_early_status_is_ignored() -> None:
+    # A status correction interviewing -> applied keeps the round (never cleared).
+    journey = run([
+        row("a", [S.APPLIED, S.INTERVIEWING, S.APPLIED], interview_round=2, start=NOW)
+    ])
+
+    assert paths(journey) == {"a": ["applied", "applied.waiting"]}
 
 
 def test_skipped_stage_is_not_invented() -> None:
@@ -386,13 +463,20 @@ def test_labels_are_unique_for_sankeymatic_export() -> None:
                 ([S.OFFER], NOW),
                 ([S.OFFER, S.REJECTED], NOW),
                 ([S.OFFER, S.WITHDRAWN], NOW),
+                ([S.OFFER_ACCEPTED], NOW),
+                ([S.OFFER_DECLINED], NOW),
             ]
         )
+    ] + [
+        row(f"round-{interview_round}-{status.value}", [status], start=NOW,
+            interview_round=interview_round)
+        for interview_round in (2, 3)
+        for status in (S.INTERVIEWING, S.REJECTED, S.WITHDRAWN)
     ]
     journey = run(every_end)
 
     labels = [node.label for node in journey.nodes]
-    assert len(labels) == len(set(labels)) == 16
+    assert len(labels) == len(set(labels)) == 26
     assert_conserved(journey, len(every_end))
 
 
@@ -415,30 +499,52 @@ def test_empty_scope() -> None:
 
 
 VALUES = [*ApplicationStatus, None]
+ROUNDS = (None, 1, 2, 3, 4)
 
 
 def enumerated_rows():
     """Every history of length 0..3 over all statuses and null, crossed with
-    every current status and both sides of the no-response threshold."""
+    every current status, both sides of the no-response threshold and each
+    current round (unknown, 1, 2, 3, 4)."""
     rows = []
     for length in range(4):
         for history in product(VALUES, repeat=length):
             for current in VALUES:
                 for age in (1, 45):
-                    application_id = f"r{len(rows)}"
-                    rows.append(
-                        row(
-                            application_id,
-                            list(history),
-                            current=current,
-                            start=NOW - timedelta(days=age),
+                    for interview_round in ROUNDS:
+                        application_id = f"r{len(rows)}"
+                        rows.append(
+                            row(
+                                application_id,
+                                list(history),
+                                current=current,
+                                start=NOW - timedelta(days=age),
+                                interview_round=interview_round,
+                            )
                         )
-                    )
     return rows
 
 
 ENUMERATED = enumerated_rows()
-STAGE_RANK = {"applied": 0, "oa_received": 1, "interviewing": 2, "offer": 3}
+STAGE_RANK = {
+    "applied": 0, "oa_received": 1, "interviewing": 2, "round_2": 3, "round_3": 4,
+    "offer": 5,
+}
+ROUND_LATER = {S.INTERVIEWING, S.OFFER, S.OFFER_ACCEPTED, S.OFFER_DECLINED, S.REJECTED,
+               S.WITHDRAWN}
+
+
+def round_stages(application) -> set[str]:
+    """Stages a known round at an interviewing-or-later status shows were reached."""
+    known = application.interview_round
+    if known is None or application.status not in ROUND_LATER:
+        return set()
+    stages = {"interviewing"}
+    if known >= 2:
+        stages.add("round_2")
+    if known >= 3:
+        stages.add("round_3")
+    return stages
 
 
 def test_exhaustive_paths_are_valid_and_never_invent_stages() -> None:
@@ -454,14 +560,27 @@ def test_exhaustive_paths_are_valid_and_never_invent_stages() -> None:
         observed = {
             event.changes["status"].after for event in history
         } | {application.status.value}
-        # Stages strictly ascend and come only from recorded statuses.
+        # A manual offer outcome records that the row reached Offer.
+        if observed & {"offer_accepted", "offer_declined"}:
+            observed.add("offer")
+        rounds = round_stages(application)
+        # Stages strictly ascend and come only from recorded statuses and rounds;
+        # every stage a known round shows is on the path, and none without one.
         assert [STAGE_RANK[s] for s in stages] == sorted({STAGE_RANK[s] for s in stages})
-        assert set(stages[1:]) <= observed
+        assert set(stages[1:]) <= observed | rounds
+        assert rounds <= set(stages)
         current = application.status
         if current in (S.REJECTED, S.WITHDRAWN):
             assert end == f"{stages[-1]}.{current.value}"
         elif current == S.OFFER:
             assert end == "offer"
+        elif current == S.OFFER_ACCEPTED:
+            assert end == "offer.accepted"
+        elif current == S.OFFER_DECLINED:
+            assert end == "offer.declined"
+        elif current == S.INTERVIEWING:
+            assert stages[-1] == max(rounds | {"interviewing"}, key=STAGE_RANK.get)
+            assert end == f"{stages[-1]}.waiting"
         else:
             assert stages[-1] == current.value
             assert end.startswith(f"{current.value}.")

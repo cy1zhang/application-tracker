@@ -218,6 +218,7 @@ select {
   font-weight: 600;
 }
 
+.nav-menu-toggle .nav-badge { white-space: nowrap; }
 .nav-badge--accent { background: var(--color-accent); color: var(--color-on-accent); }
 
 /* The page links' disclosure button: shown only in the compact top bar (max-width: 760px below). */
@@ -784,7 +785,8 @@ tbody tr:last-child td {
 
 /* Role takes the remaining width (at least 300px of the 1240px minimum). */
 .sheet-grid .sheet-col-cycle { width: 168px; }
-.sheet-grid .sheet-col-status { width: 132px; }
+.sheet-grid .sheet-col-status { width: 152px; }
+.sheet-grid .sheet-col-interview_round { width: 76px; }
 .sheet-grid .sheet-col-role_type { width: 148px; }
 .sheet-grid .sheet-col-application_date { width: 92px; }
 .sheet-grid .sheet-col-updated_at { width: 104px; }
@@ -1390,9 +1392,9 @@ tbody tr:last-child td {
 .inspector-history-head button.link { margin-left: auto; font-size: var(--text-md); }
 .inspector .merge-form { margin-bottom: var(--space-4); }
 .inspector-timeline { margin: 0; padding: 0; list-style: none; }
-.inspector-event { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: var(--space-3); padding-bottom: 18px; }
+.inspector-event { position: relative; display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: var(--space-3); padding-bottom: 18px; }
 /* The line joining each badge to the next event. */
-.inspector-event:not(:last-child)::before { content: ""; position: absolute; top: 26px; bottom: 0; left: 22px; width: 1px; background: var(--color-border-control); }
+.inspector-event:not(:last-child)::before { content: ""; position: absolute; top: 26px; bottom: 0; left: 25px; width: 1px; background: var(--color-border-control); }
 .inspector-badge {
   display: inline-flex;
   align-items: center;
@@ -1401,6 +1403,7 @@ tbody tr:last-child td {
   height: 22px;
   min-width: 30px;
   padding: 0 6px;
+  white-space: nowrap;
   border: 1px solid var(--neutral-900);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
@@ -1482,7 +1485,22 @@ tbody tr:last-child td {
   list-style: none;
 }
 .journey-swatch { display: inline-block; width: 14px; height: 8px; margin-right: 6px; border-radius: 2px; }
-.journey-sankey-scroll { overflow-x: auto; }
+/* Edge shadows that appear only where the chart continues past the box (white patches that scroll with it hide them
+   at either end), so a narrow screen shows there is more to the right. */
+.journey-sankey-scroll {
+  overflow-x: auto;
+  background:
+    linear-gradient(to right, var(--color-surface) 30%, transparent) left center / 28px 100% no-repeat local,
+    linear-gradient(to left, var(--color-surface) 30%, transparent) right center / 28px 100% no-repeat local,
+    linear-gradient(to right, color-mix(in srgb, var(--color-text) 22%, transparent), transparent) left center / 14px 100% no-repeat scroll,
+    linear-gradient(to left, color-mix(in srgb, var(--color-text) 22%, transparent), transparent) right center / 14px 100% no-repeat scroll;
+}
+/* Only where the chart is wider than its box (its 720px minimum); sighted cue, so hidden from screen readers. */
+.journey-scroll-hint { display: none; margin: var(--space-2) 0 0; color: var(--color-text-muted); font-size: var(--text-sm); }
+@media (max-width: 860px) {
+  .journey-scroll-hint { display: block; }
+}
+.journey-selection h2:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; border-radius: var(--radius-sm); }
 /* Skip link: hidden until focused, then shown above the chart. */
 .journey-skip:not(:focus) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .journey-skip:focus { margin: var(--space-1) 0; padding: 4px var(--space-2); font-size: var(--text-md); }

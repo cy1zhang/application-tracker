@@ -241,7 +241,7 @@ def test_cycle_only_update_on_a_status_change_scenario_is_incorrect() -> None:
     def app(status, season=None, year=None):
         return SimpleNamespace(
             company="Acme", role="Intern", role_type=None, season=season,
-            year=year, status=status, application_date=None,
+            year=year, status=status, application_date=None, interview_round=None,
         )
 
     expected = {
@@ -256,6 +256,44 @@ def test_cycle_only_update_on_a_status_change_scenario_is_incorrect() -> None:
     check = runner._Harness._update_correct
     assert check(expected, stored, ids, before, degraded) is False
     assert check(expected, stored, ids, before, correct) is True
+
+
+def test_round_update_must_equal_the_labeled_round() -> None:
+    from types import SimpleNamespace
+
+    def app(interview_round):
+        return SimpleNamespace(
+            company="Quarry Labs", role="Intern", role_type=None, season=None, year=None,
+            status="interviewing", application_date=None, interview_round=interview_round,
+        )
+
+    stored = SimpleNamespace(outcome="applied", application_id="id-a")
+    ids, before = {"a": "id-a"}, {"a": app(None)}
+    labeled = {"outcome": "applied", "application": "a", "status": "interviewing",
+               "season": None, "year": None, "interview_round": 2}
+    unlabeled = {**labeled, "interview_round": None}
+    check = runner._Harness._update_correct
+    assert check(labeled, stored, ids, before, {"a": app(2)}) is True
+    assert check(labeled, stored, ids, before, {"a": app(3)}) is False
+    assert check(unlabeled, stored, ids, before, {"a": app(2)}) is False
+
+
+def test_rules_inventing_rounds_trip_the_precision_gate(baseline, monkeypatch) -> None:
+    from app.services import email_processing
+
+    fixtures, _ = baseline
+    original = email_processing.classify_message
+
+    def invented_round(message, applications):
+        decision = original(message, applications)
+        if decision.outcome == "applied" and decision.status == ApplicationStatus.INTERVIEWING:
+            return replace(decision, interview_round=(decision.interview_round or 0) + 1)
+        return decision
+
+    monkeypatch.setattr("app.services.email_processing.classify_message", invented_round)
+    evaluation = runner.evaluate(fixtures, providers=())
+    breaches = runner.check(evaluation, runner.load_thresholds())
+    assert any("precision" in breach for breach in breaches)
 
 
 def test_provider_returning_unsupported_status_with_validation_off_trips_check(

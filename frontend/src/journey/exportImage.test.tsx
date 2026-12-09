@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { exampleJourney } from "../test/journeyFixtures";
 import { buildStandaloneSvg, downloadBlob, svgToPngBlob } from "./exportImage";
-import { layoutJourney } from "./layout";
+import { SANKEY, layoutJourney } from "./layout";
 
 const STYLE = `
   .journey-chart { background-color: rgb(250, 250, 250); }
@@ -113,4 +113,29 @@ test("downloadBlob clicks a link with the file name and frees the URL only after
   vi.runAllTimers();
   expect(revoked).toHaveBeenCalledWith("blob:file");
   vi.useRealTimers();
+});
+
+test("a heading adds a title and subtitle above the chart and grows the picture to hold them", async () => {
+  const { layout, title, description } = input();
+  const text = await buildStandaloneSvg({ layout, title, description, heading: { title: "Where 5 applications went", subtitle: "All cycles · Exported 2026-12-08" } });
+  const svg = new DOMParser().parseFromString(text, "image/svg+xml").documentElement;
+  const header = SANKEY.exportHeader;
+  expect(svg.getAttribute("height")).toBe(String(layout.height + header));
+  expect(svg.getAttribute("viewBox")).toBe(`0 0 ${layout.width} ${layout.height + header}`);
+  const background = svg.querySelector(":scope > rect")!;
+  expect(background.getAttribute("height")).toBe(String(layout.height + header));
+  const lines = [...svg.querySelectorAll(":scope > text")];
+  expect(lines.map((line) => line.textContent)).toEqual(["Where 5 applications went", "All cycles · Exported 2026-12-08"]);
+  for (const line of lines) expect(line.getAttribute("style")).toMatch(/fill: /);
+  // The chart itself moves down by the heading's height and keeps its own geometry.
+  const chart = svg.querySelector(":scope > g[transform]")!;
+  expect(chart.getAttribute("transform")).toBe(`translate(0 ${header})`);
+  expect(chart.querySelectorAll("path")).toHaveLength(8);
+  expect(text).not.toMatch(/\bclass=|var\(|<style/);
+});
+
+test("without a heading the picture is exactly the chart", async () => {
+  const svg = new DOMParser().parseFromString(await buildStandaloneSvg(input()), "image/svg+xml").documentElement;
+  expect(svg.getAttribute("height")).toBe(String(layoutJourney(exampleJourney()).height));
+  expect(svg.querySelector(":scope > g[transform]")).toBeNull();
 });

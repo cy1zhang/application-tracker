@@ -26,6 +26,7 @@ function prefillFromReview(review: ReviewItem): Partial<ApplicationValues> {
   const status = proposal?.status ?? review.proposed_status;
   const season = proposal?.season ?? review.proposed_season;
   const year = proposal?.year ?? review.proposed_year;
+  const round = proposal?.interview_round ?? review.proposed_interview_round;
   return {
     company: text(proposal?.company),
     role: text(proposal?.role),
@@ -33,12 +34,13 @@ function prefillFromReview(review: ReviewItem): Partial<ApplicationValues> {
     season: isKey(SEASON_LABELS, season) ? season : null,
     year: Number.isInteger(year) ? (year as number) : null,
     status: isKey(STATUS_LABELS, status) ? status : null,
+    ...(Number.isInteger(round) && { interview_round: round as number }),
   };
 }
 
 const QUOTE_LABELS: Record<string, string> = {
   company: "Company", role: "Role", employment_type: "Type", season: "Season", year: "Year",
-  status: "Status", requisition_id: "Job ID", kind: "Kind",
+  status: "Status", requisition_id: "Job ID", interview_round: "Round", kind: "Kind",
 };
 
 /** The AI's proposed fields in plain labels, with each field's supporting quote on demand. */
@@ -54,6 +56,7 @@ function AiSuggestion({ proposal }: { proposal: AiProposal }) {
     isKey(ROLE_TYPE_LABELS, proposal.employment_type) && proposal.employment_type !== "unknown" ? ["Type", ROLE_TYPE_LABELS[proposal.employment_type]] as const : null,
     season !== null || year !== null ? ["Cycle", formatCycle(season, year)] as const : null,
     text("Job ID", proposal.requisition_id),
+    Number.isInteger(proposal.interview_round) ? ["Round", String(proposal.interview_round)] as const : null,
     isKey(AI_KIND_LABELS, proposal.kind) ? ["Kind", AI_KIND_LABELS[proposal.kind]] as const : null,
   ].filter((field) => field !== null);
   const quotes = Object.entries(proposal.evidence ?? {}).filter(([, quote]) => quote?.trim());
@@ -136,7 +139,7 @@ export function TriageCard({
   const searchId = `${baseId}-search`;
 
   const copy = reviewCopy(review);
-  const proposed = describeProposal(review.proposed_status, review.proposed_season, review.proposed_year);
+  const proposed = describeProposal(review.proposed_status, review.proposed_season, review.proposed_year, review.proposed_interview_round ?? null);
   const matching = application === undefined;
   const picking = action === "pick";
   const showPicker = matching || picking;

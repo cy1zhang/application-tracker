@@ -54,7 +54,10 @@ export function AutomationStatus({ mode, revision }: Props) {
             <span className="automation-sync-headline">{view.headline}</span>
             {view.detail && <span className="automation-sync-detail"> · {view.detail}</span>}
           </span>
-          {view.action === "reconnect" && <button type="button" onClick={() => void connect()}>Reconnect</button>}
+          {/* The compact bar hides "access expired"; the name keeps it (and starts with the visible word). */}
+          {view.action === "reconnect" && (
+            <button type="button" aria-label="Reconnect Gmail, access expired" onClick={() => void connect()}>Reconnect</button>
+          )}
           {view.action === "connect" && <button type="button" onClick={() => void connect()}>Connect Gmail</button>}
           {view.action === "retry" && (
             <button type="button" aria-label="Retry Gmail status" onClick={() => void sync.reload()}>Retry</button>

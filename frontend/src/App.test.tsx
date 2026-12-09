@@ -289,6 +289,7 @@ test("creates an application and opens it in the inspector", async () => {
     year: null,
     status: "applied",
     application_date: null,
+    interview_round: null,
   });
 });
 

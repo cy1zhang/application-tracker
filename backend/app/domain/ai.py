@@ -14,7 +14,15 @@ from pydantic import (
     model_validator,
 )
 
-from app.domain.applications import ApplicationStatus, Name, RoleType, Season
+from app.domain.applications import (
+    AUTOMATION_STATUSES,
+    ApplicationStatus,
+    InterviewRound,
+    Name,
+    RoleType,
+    Season,
+    automation_may_set_status,
+)
 from app.domain.gmail import EncryptedCredential
 
 Quote = Annotated[str, StringConstraints(max_length=1000)]
@@ -46,6 +54,8 @@ class ExtractionEvidence(BaseModel):
     year: Quote | None
     status: Quote | None
     requisition_id: Quote | None
+    # Optional so outputs recorded before rounds existed still validate.
+    interview_round: Quote | None = None
 
 
 class ExtractionOutput(BaseModel):
@@ -58,8 +68,17 @@ class ExtractionOutput(BaseModel):
     year: int | None = Field(ge=2000, le=2100, strict=True)
     status: ApplicationStatus | None
     requisition_id: RequisitionId | None
+    interview_round: InterviewRound | None = None
     kind: ApplicationKind
     evidence: ExtractionEvidence
+
+    @field_validator("status")
+    @classmethod
+    def _automation_status(cls, value: ApplicationStatus | None) -> ApplicationStatus | None:
+        # The schema the provider sees never offers the manual offer outcomes.
+        if not automation_may_set_status(value):
+            raise ValueError("status is not one automation may set")
+        return value
 
     @field_validator("employment_type")
     @classmethod
@@ -85,9 +104,10 @@ _FIELDS = {
     "year": {"type": "integer", "minimum": 2000, "maximum": 2100},
     "status": {
         "type": "string",
-        "enum": [s.value for s in ApplicationStatus] + [None],
+        "enum": [s.value for s in AUTOMATION_STATUSES] + [None],
     },
     "requisition_id": _STRING,
+    "interview_round": {"type": "integer", "minimum": 1, "maximum": 99},
 }
 
 EXTRACTION_JSON_SCHEMA: dict = {

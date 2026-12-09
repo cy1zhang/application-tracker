@@ -22,6 +22,7 @@ const KNOWN_REASON_KEYS = [
   "ambiguous_application",
   "ambiguous_event_identity",
   "status_regression",
+  "round_regression",
   "cycle_conflict",
   "older_evidence",
   "missing_application",

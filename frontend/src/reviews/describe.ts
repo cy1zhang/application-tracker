@@ -6,10 +6,13 @@ export function rowName(row: { company: string | null; role: string | null }): s
   return [row.company?.trim(), row.role?.trim()].filter(Boolean).join(" · ") || "Untitled row";
 }
 
-/** A proposed change in words, e.g. "Interviewing, Summer 2027"; null when nothing is proposed. */
-export function describeProposal(status: ApplicationStatus | null, season: Season | null, year: number | null): string | null {
+/** A proposed change in words, e.g. "Interviewing, round 2, Summer 2027"; null when nothing is proposed. */
+export function describeProposal(
+  status: ApplicationStatus | null, season: Season | null, year: number | null, round: number | null = null,
+): string | null {
   const parts = [
     status ? STATUS_LABELS[status] : null,
+    Number.isInteger(round) ? `round ${round}` : null,
     season !== null || year !== null ? formatCycle(season, year) : null,
   ].filter((part): part is string => part !== null);
   return parts.length > 0 ? parts.join(", ") : null;

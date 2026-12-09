@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 
 import { ApiError, getJourney } from "../api/client";
 import type { Application, Journey, JourneyNode, RoleType } from "../api/types";
@@ -12,6 +12,7 @@ import {
   type JourneyFilters,
 } from "./filters";
 import { ExportPanel } from "./ExportPanel";
+import { statusChangeCount } from "./exportText";
 import { applicationCount, JourneySankey, linkName } from "./JourneySankey";
 import { layoutJourney, type PlacedNode, type SankeyLayout } from "./layout";
 import { ROOT_ID, displayLabel, linkKey, selectionIds, type Selection } from "./model";
@@ -61,6 +62,9 @@ export function JourneyPage({ applications }: Props) {
   const [retry, setRetry] = useState(0);
   const [selection, setSelection] = useState<Selection | null>(null);
   const latest = useRef(0);
+  const panelHeading = useRef<HTMLHeadingElement>(null);
+  // Set by a user choosing a band, node or table row (not by filters dropping a selection), so only that moves focus.
+  const focusPanel = useRef(false);
   const daysErrorId = useId();
   const problem = filtersProblem(filters);
   const daysInvalid = parseDays(daysDraft) === null;
@@ -90,6 +94,23 @@ export function JourneyPage({ applications }: Props) {
   const layout = useMemo(() => (journey && journey.flow_total > 0 ? layoutJourney(journey) : null), [journey]);
   const selectedIds = journey && selection ? selectionIds(journey, selection) : null;
   const activeSelection = selectedIds === null ? null : selection;
+
+  function select(next: Selection) {
+    focusPanel.current = true;
+    setSelection(next);
+  }
+
+  // The panel sits beside the chart on wide screens and below it on narrow ones, where nothing visible would happen
+  // otherwise: focus its heading (announcing it) and scroll it up unless it is already in the top half of the screen.
+  useEffect(() => {
+    if (!focusPanel.current || selection === null) return;
+    focusPanel.current = false;
+    const heading = panelHeading.current;
+    if (heading === null) return;
+    heading.focus({ preventScroll: true });
+    const { top, bottom } = heading.getBoundingClientRect();
+    if (top < 0 || bottom > window.innerHeight || top > window.innerHeight / 2) heading.scrollIntoView?.({ block: "start" });
+  }, [selection]);
 
   function update(patch: Partial<JourneyFilters>) {
     setFilters((current) => ({ ...current, ...patch }));
@@ -181,23 +202,34 @@ export function JourneyPage({ applications }: Props) {
               ) : (
                 <Chart
                   journey={journey} layout={layout} scope={scope} filters={filters} applications={applications}
-                  selection={activeSelection} onSelect={setSelection}
+                  selection={activeSelection} onSelect={select}
                 />
               )}
               <p className="journey-source">
-                Source: status history of {applicationCount(journey.flow_total)} ({journey.status_event_count} status
-                change{journey.status_event_count === 1 ? "" : "s"}), as of {formatDate(journey.as_of)}.
+                Source: status history of {applicationCount(journey.total)}
+                {journey.total !== journey.flow_total && <> ({journey.flow_total} in the chart)</>}
+                , {statusChangeCount(journey)} status change{statusChangeCount(journey) === 1 ? "" : "s"}, as of{" "}
+                {formatDate(journey.as_of)}. The CSV lists the same applications and changes.
               </p>
             </section>
             <SelectionPanel
               journey={journey} layout={layout} selection={activeSelection} ids={selectedIds ?? []}
-              applications={applications} onClear={() => setSelection(null)}
+              applications={applications} headingRef={panelHeading} onClear={() => setSelection(null)}
             />
           </div>
         </>
       )}
     </section>
   );
+}
+
+const MISSING: Record<string, string> = {
+  unknown_cycle: "cycle", unknown_role_type: "role type", unknown_date: "application date", unknown_status: "status",
+};
+
+/** "cycle", "cycle or status", "cycle, role type or status". */
+function orList(items: string[]): string {
+  return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} or ${items.at(-1)}`;
 }
 
 function NotShown({ journey }: { journey: Journey }) {
@@ -216,7 +248,11 @@ function NotShown({ journey }: { journey: Journey }) {
           {bucket.label} <span className="filter-count">{bucket.count}</span>
         </button>
       ))}
-      <span className="journey-muted">Each is counted once, under the first unknown that applies.</span>
+      <span className="journey-muted">
+        These rows have no recorded {orList(buckets.map((bucket) => MISSING[bucket.key]))}, which the chart or its
+        filters need, so they can&apos;t be placed (unknown values are never guessed). Each is counted once, under
+        the first one missing.
+      </span>
     </section>
   );
 }
@@ -246,6 +282,7 @@ function Chart({ journey, layout, scope, filters, applications, selection, onSel
       >
         Skip to table
       </button>
+      <p className="journey-scroll-hint" aria-hidden="true">Scroll sideways to see the whole chart</p>
       <div className="journey-sankey-scroll">
         <JourneySankey
           layout={layout} title={title} description={description} selection={selection} onSelect={onSelect}
@@ -292,10 +329,11 @@ type PanelProps = {
   selection: Selection | null;
   ids: string[];
   applications: Application[];
+  headingRef: RefObject<HTMLHeadingElement | null>;
   onClear: () => void;
 };
 
-function SelectionPanel({ journey, layout, selection, ids, applications, onClear }: PanelProps) {
+function SelectionPanel({ journey, layout, selection, ids, applications, headingRef, onClear }: PanelProps) {
   if (selection === null || layout === null) {
     return (
       <aside className="journey-selection" aria-label="Selection">
@@ -315,7 +353,7 @@ function SelectionPanel({ journey, layout, selection, ids, applications, onClear
   return (
     <aside className="journey-selection" aria-labelledby="journey-selection-title">
       <p className="journey-eyebrow">{link ? "Selected flow" : "Selected stage"}</p>
-      <h2 id="journey-selection-title">{label} <span className="journey-number">· {ids.length}</span></h2>
+      <h2 id="journey-selection-title" ref={headingRef} tabIndex={-1}>{label} <span className="journey-number">· {ids.length}</span></h2>
       {definition && <p className="journey-muted">{definition}</p>}
       <div className="journey-selection-actions">
         <button type="button" className="primary" onClick={() => showInApplications({ ids, label })}>Show {ids.length} in Applications</button>

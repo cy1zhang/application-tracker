@@ -5,9 +5,10 @@ import type { Application, ApplicationPatch, ApplicationValues, ApplicationStatu
 import { buildPatch } from "../applications/ApplicationForm";
 import { StatusChip } from "../applications/StatusChip";
 import { ROLE_TYPE_LABELS, SEASON_LABELS, STATUS_LABELS, UNKNOWN, formatCycle } from "../applications/labels";
+import { parseRound, roundAllowed, statusLabelWithRound } from "../applications/statuses";
 import { formatDate } from "../format/dates";
 
-export type EditableField = "company" | "role" | "role_type" | "cycle" | "status" | "application_date";
+export type EditableField = "company" | "role" | "role_type" | "cycle" | "status" | "interview_round" | "application_date";
 
 type Props = {
   application: Application;
@@ -22,8 +23,9 @@ type Props = {
   /** Id of an element describing the cell's value (e.g. the recent-change legend). */
   describedBy?: string;
   /**
-   * Told whether the open editor holds a draft that can't be saved (a year that isn't a whole number). Any other
-   * draft is saved on blur, like a cell, so leaving the editor never loses it. Told false on unmount.
+   * Told whether the open editor holds a draft that can't be saved (a year that isn't a whole number, an invalid
+   * round). Any other draft is saved on blur, like a cell, so leaving the editor never loses it. Told false on
+   * unmount.
    */
   onDraftChange?: (unsaveable: boolean) => void;
   /** Shortcut announced on the edit button (the grid's Shift+Enter opens the row inspector). */
@@ -36,8 +38,12 @@ export const EDITABLE_FIELD_LABELS: Record<EditableField, string> = {
   role_type: "Role type",
   cycle: "Cycle",
   status: "Status",
+  interview_round: "Interview round",
   application_date: "Applied",
 };
+
+/** Shown for a round the row's status can't hold yet (before interviewing); not an unknown to fill in. */
+const NOT_APPLICABLE = "Not applicable";
 
 const CONFLICT_MESSAGE = "Changed elsewhere. Latest loaded; press Enter to save your edit again";
 
@@ -45,10 +51,20 @@ export function displayValue(application: Application, field: EditableField): st
   switch (field) {
     case "cycle": return formatCycle(application.season, application.year);
     case "role_type": return ROLE_TYPE_LABELS[application.role_type ?? "unknown"];
-    case "status": return application.status === null ? UNKNOWN : STATUS_LABELS[application.status];
+    // Matches the chip's visible text, so a known round is part of the cell's name.
+    case "status": return statusLabelWithRound(application.status, application.interview_round);
     case "application_date": return formatDate(application.application_date);
+    case "interview_round":
+      if (application.interview_round !== null) return String(application.interview_round);
+      return roundAllowed(application.status) ? UNKNOWN : NOT_APPLICABLE;
     default: return application[field] ?? UNKNOWN;
   }
+}
+
+function cellContent(application: Application, field: EditableField) {
+  if (field === "status") return <StatusChip status={application.status} round={application.interview_round} />;
+  const text = displayValue(application, field);
+  return field === "interview_round" && text === NOT_APPLICABLE ? <span aria-hidden="true">–</span> : text;
 }
 
 export function EditableCell({ application, field, onSave, onSaved, onConflict, onSaveError, onEditStart, tabIndex, describedBy, onDraftChange, keyShortcuts }: Props) {
@@ -56,6 +72,9 @@ export function EditableCell({ application, field, onSave, onSaved, onConflict, 
   const [value, setValue] = useState("");
   const [season, setSeason] = useState<Season | "">("");
   const [year, setYear] = useState("");
+  // The number inputs' validity.badInput: unparseable text ("1e", "-") reads as "" and must not save as unknown.
+  const [valueBadInput, setValueBadInput] = useState(false);
+  const [yearBadInput, setYearBadInput] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const saving = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -94,12 +113,14 @@ export function EditableCell({ application, field, onSave, onSaved, onConflict, 
     setValue(field === "cycle" ? "" : field === "role_type" ? application.role_type ?? "unknown" : String(application[field] ?? ""));
     setSeason(application.season ?? "");
     setYear(application.year === null ? "" : String(application.year));
+    setValueBadInput(false);
+    setYearBadInput(false);
     setError(null);
     setEditing(true);
   }
 
-  /** The row's values with the editor's draft applied; null when the year isn't a whole number. */
-  function draftValues(snapshot: Application): ApplicationValues | null {
+  /** The row's values with the editor's draft applied, or why the draft can't be saved. */
+  function draftValues(snapshot: Application): ApplicationValues | string {
     const values: ApplicationValues = {
       company: snapshot.company,
       role: snapshot.role,
@@ -108,20 +129,26 @@ export function EditableCell({ application, field, onSave, onSaved, onConflict, 
       year: snapshot.year,
       status: snapshot.status,
       application_date: snapshot.application_date,
+      interview_round: snapshot.interview_round,
     };
     if (field === "company" || field === "role") values[field] = value.trim() || null;
     if (field === "role_type") values.role_type = value as RoleType;
     if (field === "status") values.status = (value || null) as ApplicationStatus | null;
     if (field === "application_date") values.application_date = value || null;
+    if (field === "interview_round") {
+      const round = parseRound(value, snapshot.status, { stored: snapshot.interview_round, badInput: valueBadInput });
+      if (round !== null && typeof round === "object") return round.error;
+      values.interview_round = round;
+    }
     if (field === "cycle") {
-      if (year !== "" && !Number.isInteger(Number(year))) return null;
+      if (yearBadInput || (year !== "" && !Number.isInteger(Number(year)))) return "Year must be a whole number.";
       values.season = season || null;
       values.year = year === "" ? null : Number(year);
     }
     return values;
   }
 
-  const unsaveable = editing && !isSaving && original.current !== null && draftValues(original.current) === null;
+  const unsaveable = editing && !isSaving && original.current !== null && typeof draftValues(original.current) === "string";
   const latestOnDraftChange = useRef(onDraftChange);
   latestOnDraftChange.current = onDraftChange;
   useLayoutEffect(() => {
@@ -134,8 +161,8 @@ export function EditableCell({ application, field, onSave, onSaved, onConflict, 
     if (saving.current || cancelled.current || original.current === null) return;
     const snapshot = original.current;
     const values = draftValues(snapshot);
-    if (values === null) {
-      setError("Year must be a whole number.");
+    if (typeof values === "string") {
+      setError(values);
       return;
     }
     const patch = buildPatch(snapshot, values);
@@ -226,7 +253,7 @@ export function EditableCell({ application, field, onSave, onSaved, onConflict, 
             <option value="">{UNKNOWN}</option>
             {(Object.keys(SEASON_LABELS) as Season[]).map((option) => <option key={option} value={option}>{SEASON_LABELS[option]}</option>)}
           </select>
-          <input disabled={isSaving} aria-busy={isSaving} ref={yearEditor} aria-label="Year" type="number" step={1} value={year} onChange={(event) => setYear(event.target.value)} />
+          <input disabled={isSaving} aria-busy={isSaving} ref={yearEditor} aria-label="Year" type="number" step={1} value={year} onChange={(event) => setYear(event.target.value)} onInput={(event) => setYearBadInput(event.currentTarget.validity.badInput)} />
         </span>
       ) : field === "role_type" || field === "status" ? (
         <select disabled={isSaving} aria-busy={isSaving} aria-label={EDITABLE_FIELD_LABELS[field]} value={value} onChange={(event) => setValue(event.target.value)} autoFocus>
@@ -236,9 +263,9 @@ export function EditableCell({ application, field, onSave, onSaved, onConflict, 
             : (Object.keys(STATUS_LABELS) as ApplicationStatus[]).map((option) => <option key={option} value={option}>{STATUS_LABELS[option]}</option>)}
         </select>
       ) : (
-        <input disabled={isSaving} aria-busy={isSaving} maxLength={field === "company" || field === "role" ? 200 : undefined} aria-label={EDITABLE_FIELD_LABELS[field]} type={field === "application_date" ? "date" : "text"} value={value} onChange={(event) => setValue(event.target.value)} autoFocus />
+        <input disabled={isSaving} aria-busy={isSaving} maxLength={field === "company" || field === "role" ? 200 : undefined} aria-label={EDITABLE_FIELD_LABELS[field]} type={field === "application_date" ? "date" : field === "interview_round" ? "number" : "text"} {...(field === "interview_round" ? { min: 1, max: 99, step: 1, inputMode: "numeric" as const } : {})} value={value} onChange={(event) => setValue(event.target.value)} onInput={(event) => setValueBadInput(event.currentTarget.validity.badInput)} autoFocus />
       ) : (
-        <button ref={editButton} type="button" tabIndex={tabIndex} className="sheet-cell-button" aria-label={`Edit ${EDITABLE_FIELD_LABELS[field]}: ${displayValue(application, field)} (${rowContext})`} aria-describedby={describedBy} aria-keyshortcuts={keyShortcuts} title={`Edit ${EDITABLE_FIELD_LABELS[field]}`} onClick={startEditing}>{field === "status" ? <StatusChip status={application.status} /> : displayValue(application, field)}</button>
+        <button ref={editButton} type="button" tabIndex={tabIndex} className="sheet-cell-button" aria-label={`Edit ${EDITABLE_FIELD_LABELS[field]}: ${displayValue(application, field)} (${rowContext})`} aria-describedby={describedBy} aria-keyshortcuts={keyShortcuts} title={`Edit ${EDITABLE_FIELD_LABELS[field]}`} onClick={startEditing}>{cellContent(application, field)}</button>
       )}
       {error && <span role="alert" className="sheet-cell-error">{error}</span>}
     </span>

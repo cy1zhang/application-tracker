@@ -68,6 +68,12 @@ export const REVIEW_REASONS: Record<string, ReasonCopy> = {
       ? `This would move a row back to ${proposed ?? "an earlier stage"}. ${WHICH_ONE}`
       : `This would move ${row ?? "your row"} from ${current ?? "its status"} back to ${proposed ?? "an earlier stage"}. Keep ${current ?? "the current status"}?`),
   },
+  round_regression: {
+    tag: "Round would go backwards",
+    question: ({ row, proposed, linked }) => (linked === false
+      ? `This email names an earlier interview round (${proposed ?? "an earlier round"}). ${WHICH_ONE}`
+      : `This email names an earlier interview round than ${row ?? "your row"} has: ${proposed ?? "an earlier round"}. Use it anyway?`),
+  },
   older_evidence: {
     tag: "Older email",
     question: ({ proposed, linked }) => `A newer update may already cover this. ${linked === false ? WHICH_ONE : `Set ${proposed ?? "it"} anyway?`}`,

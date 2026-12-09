@@ -20,6 +20,26 @@ export function describeFilters(filters: JourneyFilters, scope: string): string 
 }
 
 /**
+ * Every status change of every application in the journey's scope, drawn or not shown: the rows of the CSV's second
+ * section. (The server's `status_event_count` covers only the drawn applications, so it is not used for display.)
+ */
+export function statusChangeCount(journey: Journey): number {
+  return journey.status_history.reduce((total, { changes }) => total + changes.length, 0);
+}
+
+/** The title and subtitle written above an exported picture: what it shows, for which filters, and both dates. */
+export function exportHeading(journey: Journey, filters: JourneyFilters, scope: string, exportedAt: Date): { title: string; subtitle: string } {
+  const drawn = journey.flow_total;
+  return {
+    title: `Where ${drawn} application${drawn === 1 ? "" : "s"} went`,
+    subtitle: [
+      scope, ...(filters.roleType ? [ROLE_TYPE_LABELS[filters.roleType]] : []), `No response after ${filters.noResponseDays} days`,
+      `Data as of ${localIsoDate(new Date(journey.as_of))}`, `Exported ${localIsoDate(exportedAt)}`,
+    ].join(" · "),
+  };
+}
+
+/**
  * SankeyMATIC input: one `Source [N] Target` line per flow, with the labels the chart shows (the root is "All
  * applications"). Applications that can't be placed are `//` comments, never flows. Links come in the chart's order.
  */

@@ -93,3 +93,52 @@ export function lopsidedJourney(): Journey {
     status_history: [],
   };
 }
+
+/**
+ * Every node of the ladder at once, with exits from every stage and bands that skip one and two columns: the
+ * crowded case for label placement. 394 applications; counts vary from 1 to 264.
+ */
+export function crowdedJourney(): Journey {
+  const specs: Array<[string, string, number, number, number]> = [
+    // id, label, column, value, remaining
+    ["applied", "Applied", 0, 394, 0],
+    ["oa_received", "OA received", 1, 24, 0],
+    ["applied.rejected", "Rejected, no interview", 1, 71, 71],
+    ["applied.withdrawn", "Withdrew early", 1, 4, 4],
+    ["applied.no_response", "No response", 1, 264, 264],
+    ["applied.waiting", "Still waiting", 1, 10, 10],
+    ["interviewing", "Interviewing", 2, 31, 0],
+    ["oa_received.rejected", "Rejected after OA", 2, 5, 5],
+    ["oa_received.withdrawn", "Withdrew after OA", 2, 1, 1],
+    ["oa_received.waiting", "Awaiting OA result", 2, 6, 6],
+    ["offer", "Offer", 3, 9, 7],
+    ["interviewing.rejected", "Rejected after interview", 3, 10, 10],
+    ["interviewing.withdrawn", "Withdrew after interview", 3, 2, 2],
+    ["interviewing.waiting", "Still interviewing", 3, 12, 12],
+    ["offer.rejected", "Rejected after offer", 4, 1, 1],
+    ["offer.withdrawn", "Withdrew after offer", 4, 1, 1],
+  ];
+  const nodes = specs.map(([id, label, column, value, remaining]) => ({ ...node(id, label, column, value, remaining) }));
+  const flows: Array<[string, string, number]> = [
+    ["applied", "oa_received", 24], ["applied", "applied.rejected", 71], ["applied", "applied.withdrawn", 4],
+    ["applied", "applied.no_response", 264], ["applied", "applied.waiting", 10],
+    ["applied", "interviewing", 20], ["applied", "offer", 1],
+    ["oa_received", "oa_received.rejected", 5], ["oa_received", "oa_received.withdrawn", 1],
+    ["oa_received", "oa_received.waiting", 6], ["oa_received", "interviewing", 11], ["oa_received", "offer", 1],
+    ["interviewing", "interviewing.rejected", 10], ["interviewing", "interviewing.withdrawn", 2],
+    ["interviewing", "interviewing.waiting", 12], ["interviewing", "offer", 7],
+    ["offer", "offer.rejected", 1], ["offer", "offer.withdrawn", 1],
+  ];
+  return {
+    as_of: "2026-12-01T00:00:00Z", no_response_days: 30, total: 394, flow_total: 394, status_event_count: 540,
+    nodes,
+    links: flows.map(([source, target, value]) => link(source, target, ids(`${source}-${target}-`, value))),
+    excluded: [
+      { key: "unknown_cycle", label: "Unknown cycle", count: 0, application_ids: [] },
+      { key: "unknown_role_type", label: "Unknown role type", count: 0, application_ids: [] },
+      { key: "unknown_date", label: "Unknown application date", count: 0, application_ids: [] },
+      { key: "unknown_status", label: "Unknown status", count: 0, application_ids: [] },
+    ],
+    status_history: [],
+  };
+}

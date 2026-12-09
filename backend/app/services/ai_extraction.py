@@ -6,7 +6,14 @@ from pydantic import ValidationError
 
 from app.domain.ai import ApplicationKind, ExtractionOutput
 from app.domain.applications import ApplicationStatus, RoleType, Season
-from app.services.email_rules import HYPOTHETICAL, UNCERTAIN, ApplicationCandidate
+from app.services.email_rules import (
+    HYPOTHETICAL,
+    PAST_ROUND,
+    ROUND_INVITATION,
+    UNCERTAIN,
+    ApplicationCandidate,
+    round_number,
+)
 from app.services.gmail_message import ParsedGmailMessage
 
 BODY_LIMIT = 8_000
@@ -30,13 +37,16 @@ SYSTEM_PROMPT = (
     "recruiter_outreach for unsolicited interest in a role the recipient has not "
     "applied to, job_alert for job recommendations or listings, "
     "newsletter_or_event for newsletters, events, and marketing, and other for "
-    "anything else."
+    "anything else. "
+    "Set interview_round only when the email invites the recipient to an interview "
+    "round it names by number (for example second round, 2nd round, or round 2); "
+    "a final or next round without a number is null."
 )
 
 _CUES = {
     ApplicationStatus.APPLIED: r"applied|application (?:has been )?(?:received|submitted)|thank(?:s| you) for applying|application (?:has been |was )?(?:received|submitted)|received your application|(?:we|have) received your|submitted your application|thank(?:s| you) for (?:your )?(?:application|applying|submitting|your interest|interest in)|application (?:confirmation|for)|successfully (?:applied|submitted)|receipt of your|your application has landed safely with us|thank you for taking the time to (?:submit your application|apply)|we appreciate you taking the time to apply|job application is considered|thank you for your recent application|online application was successfully received|(?:is|are) (?:currently )?under review|being reviewed|review(?:ing)? your application|your application (?:is|will be) (?:being )?reviewed",
     ApplicationStatus.OA_RECEIVED: r"(?:online|technical|coding) assessment|coding challenge|online test|hackerrank|codesignal|assessment",
-    ApplicationStatus.INTERVIEWING: r"invite you to (?:an? |the )?(?:\w+ )?interview|schedule (?:an? |your )?(?:\w+ )?interview|interview (?:is )?(?:scheduled|confirmed)|next round of interviews|(?:invite|invitation|invited|schedule|scheduled|scheduling|confirm|next|first|phone|video|virtual|technical|onsite|on-site|final|your|an|the) (?:\w+ )?interview|interview (?:invitation|request|with|for|is scheduled|has been scheduled)|phone screen|recruiter (?:call|screen)|next round|schedule (?:a |an |your )?(?:call|chat|time|meeting)|your availability",
+    ApplicationStatus.INTERVIEWING: r"invite you to (?:an? |the )?(?:\w+ )?interview|schedule (?:an? |your )?(?:\w+ )?interview|interview (?:is )?(?:scheduled|confirmed)|next round of interviews|(?:invite|invitation|invited|schedule|scheduled|scheduling|confirm|next|first|phone|video|virtual|technical|onsite|on-site|final|your|an|the) (?:\w+ )?interview|interview (?:invitation|request|with|for|is scheduled|has been scheduled)|phone screen|recruiter (?:call|screen)|next round|[\w-]+ round (?:of )?interviews?|round \w+ interviews?|schedule (?:a |an |your )?(?:call|chat|time|meeting)|your availability",
     ApplicationStatus.OFFER: r"pleased to offer|offer (?:you|of employment)|offer letter|extend(?:ing)? (?:you )?an offer|(?:formal|verbal|written) offer",
     ApplicationStatus.REJECTED: r"(?:not|no longer) (?:be )?moving forward|will not be moving forward|decided (?:not to|to (?:move|go) forward with other)|other candidates|regret to inform|not (?:been )?selected|unable to offer|unfortunately,? (?:we|after|at this time|your application|the (?:team|position|role))|pursue other|not to proceed|position has been filled|no longer (?:considering|under consideration)|will not be proceeding|move forward with other|decided to go in a different direction|decided to not move forward|not able to offer",
     ApplicationStatus.WITHDRAWN: r"withdr[ae]w",
@@ -88,6 +98,8 @@ class ValidatedExtraction:
     evidence: dict[str, str]
     status_in_subject_only: bool
     kind: ApplicationKind | None = None
+    # Kept only with an interviewing status and a quote naming that round.
+    interview_round: int | None = None
 
 
 def _normalize(text: str) -> str:
@@ -163,14 +175,18 @@ def validate_extraction(raw: object, prompt_input: PromptInput) -> ValidatedExtr
             continue
         if field == "year" and not _single_year(value, quote, found, sections):
             continue
-        if field == "status" and _unsafe_status_context(
-            value, quote, found, prompt_input.sections
+        if field in {"status", "interview_round"} and _unsafe_context(
+            field, value, quote, found, prompt_input.sections
         ):
             continue
         kept[field] = value
         quotes[field] = quote
         quote_sections[field] = found
 
+    # A round comes only from interview mail.
+    if kept.get("status") != ApplicationStatus.INTERVIEWING:
+        kept.pop("interview_round", None)
+        quotes.pop("interview_round", None)
     return ValidatedExtraction(
         company=kept.get("company"),
         role=kept.get("role"),
@@ -182,11 +198,13 @@ def validate_extraction(raw: object, prompt_input: PromptInput) -> ValidatedExtr
         evidence=quotes,
         status_in_subject_only=quote_sections.get("status") == {"subject"},
         kind=output.kind,
+        interview_round=kept.get("interview_round"),
     )
 
 
-def _unsafe_status_context(
-    status: ApplicationStatus,
+def _unsafe_context(
+    field: str,
+    value: object,
     quote: str,
     found: set[str],
     sections: tuple[tuple[str, str], ...],
@@ -206,7 +224,7 @@ def _unsafe_status_context(
         if any(_INJECTION.search(part) for part in containing or [quote]):
             return True
         if any(
-            not _supports("status", status, part[: part.index(quote) + len(quote)])
+            not _supports(field, value, part[: part.index(quote) + len(quote)])
             for part in containing
         ):
             return True
@@ -247,10 +265,20 @@ def _supports(field: str, value: object, quote: str) -> bool:
         return str(value) in quote
     if field == "season":
         return value.value in lowered
-    if field == "status" and (
+    if field in {"status", "interview_round"} and (
         HYPOTHETICAL.search(quote) or UNCERTAIN.search(_COURTESY.sub(" ", lowered))
     ):
         return False
-    if field == "status" and value != ApplicationStatus.REJECTED and _NEGATION.search(quote):
+    if field in {"status", "interview_round"} and (
+        value != ApplicationStatus.REJECTED and _NEGATION.search(quote)
+    ):
         return False
+    if field == "interview_round":
+        # The quote itself must invite to that round; a past round or a round of
+        # something else ("second round of applications") is not one.
+        return (
+            ROUND_INVITATION.search(quote) is not None
+            and PAST_ROUND.search(quote) is None
+            and round_number(quote) == value
+        )
     return re.search(_CUES[value], lowered) is not None

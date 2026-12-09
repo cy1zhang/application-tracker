@@ -98,7 +98,7 @@ _None yet._
       per stage, "No response" = still applied with no update after N days (default 30); unknown status/cycle
       counted separately and labeled, never guessed; filters cycle/role type/date range; band click filters the
       grid; exports: SankeyMATIC text, SVG, PNG, CSV (rows + status history).
-- [ ] P7 New statuses: `interview_round`, `offer_accepted`, `offer_declined` through domain, DynamoDB repo,
+- [x] P7 New statuses: `interview_round`, `offer_accepted`, `offer_declined` through domain, DynamoDB repo,
       API, frontend labels/filters/chips, rules + AI extraction (rounds only on clear evidence; outcome never),
       evaluation gates; update docs/PRD.md and docs/TECHNICAL_DESIGN.md.
 - [ ] P8 Final: whole-branch Codex review triaged; Claude app-use pass on the final build; all CI commands
@@ -217,6 +217,18 @@ _None yet._
 - 2026-12-08 · P6 commit after the owner-ordered stop: cd51b0b held the reviewed P5/P6 part; Task 6.4 (resumed from
   `claude/redesign-wip`, now superseded) and Task 5.2b complete P5/P6 in the next commit. Codex static review of
   cd51b0b found 5 P2s, all fixed in 6.4/5.2b. · Owner instruction. · Two commits for P5/P6.
+- 2026-12-08 · App-use p56 triage: both p34 majors confirmed fixed; one new major (Journey selection panel off-screen
+  at 390 px) and minors → Task 6.5 (lands with P7). Esc returning focus to the row actions (not the originating
+  cell) stays as designed (recorded in 5.1). · Fix before the final pass. · One more task.
+- 2026-12-08 · P7 statuses and rounds: `offer_accepted`/`offer_declined` are manual-only (`MANUAL_ONLY_STATUSES`;
+  shared guards `automation_may_set_status`/`automation_may_set_round` on every automation path plus the write path;
+  automation proposals on outcome rows go to review; AI output naming an outcome is invalid → review).
+  `interview_round` is 1–99 or null, settable only with interviewing-or-later, never defaulted, never cleared by a
+  status change; rules raise it only from explicit numbered invitations, AI only when its own quote is an
+  invitation (past-round wording rejected); upward only (`round_regression` review otherwise); "final/next round"
+  → review, no number inferred. Grid gains a Round column; Active excludes outcomes. Journey adds "2nd round",
+  "3rd round+" (a known round implies the rounds below it) and the two outcomes after Offer; a null round stays at
+  Interviewing. · PRD + invariants. · Live round recall is lower (errs to null).
 - 2026-12-06 · Per-phase commits: implementers do NOT commit; the orchestrator snapshots the working tree as
   unreferenced commit objects (`refs/sdd/snap`, never pushed) to produce per-task review diffs, and makes one commit
   per verified phase. · Owner commit rule + per-task review still needs diffs. · None on the branch history.
@@ -276,8 +288,16 @@ _None yet._
   unknown-never-inferred over 960 seeded cases, owner isolation of journey/recent-changes/sender rules,
   recent-change windows) — no product bugs; one CSV test adapted to 6.4's second section. Tree checks: backend ruff
   clean, pytest 1649 passed, `evaluation.run --check` 0; frontend lint/typecheck/build clean, vitest 658/658,
-  `npm audit` 0; `scripts/test_deploy.py` OK. `sam validate` not run (sam not installed locally). App-use p56 and
-  Codex static of this commit: see below. NOT verified: real data.
+  `npm audit` 0; `scripts/test_deploy.py` OK. `sam validate` not run (sam not installed locally). Codex static review of
+  32bce31: no actionable regressions. App-use p56: both p34 majors fixed (53 px header at 1440, Menu at 390/375,
+  totals at y=258); one new major (Journey selection off-screen at 390 px) and minors → Task 6.5. NOT verified: real data.
+
+- P7 (Tasks 7.1, 7.2, plus 6.5 Journey/inspector follow-ups): task reviews clean (7.1 and 6.5 first pass; 7.2
+  after one fix round: AI round from a non-invitation quote). Ten deliberate guard breakages each caught by a test;
+  new evaluation cases (rounds, ambiguous wording, offer accept/decline confirmations) — every gate passes, AI
+  precision 100%. Tree checks: backend ruff clean, pytest 1995 passed, `evaluation.run --check` 0; frontend
+  lint/typecheck/build clean, vitest 710/710, `npm audit` 0; `scripts/test_deploy.py` OK. Codex static/dynamic/formal
+  and app-use p7: see below. NOT verified: live providers, real inbox.
 
 ## Global constraints (every task)
 
@@ -562,6 +582,19 @@ Source: `C-Inspector-Journey.dc.html`, restyled into A's tokens.
   "status changes" section, one row per change), so "rows + status history" holds.
 - Also: "data as of" uses the local date like the filenames; object URLs revoked after the download starts; one
   filename per export.
+
+### Task 6.5 — Journey and inspector follow-ups from app-use p56 (added by orchestrator)
+
+- Journey at ≤480 px (major): selecting a band brings its selection panel into view (scroll + focus its heading);
+  the horizontally scrolling chart shows a cue (edge fade/"scroll for more") or switches to a compact vertical
+  layout; record the choice.
+- Journey: stable Tab order after load (the not-shown row must not remount and drop focus); chart labels never
+  overlap bands or each other (collision-avoiding placement or leader lines) and click targets match what is drawn;
+  PNG export gains a title and date; unknown-bucket copy explains why rows are not shown; export messages say
+  "400 applications (395 in chart)"; the source-line status-change count matches the CSV section.
+- Inspector: a resolved inline review is removed (or shows "Resolved"); the origin badge fits "Rules".
+- Narrow top bar: the Menu toggle text doesn't read as a count for the current page; the Gmail chip keeps
+  "access expired" in its accessible name.
 
 ### Task 7.1 — New statuses and interview_round through the stack
 
