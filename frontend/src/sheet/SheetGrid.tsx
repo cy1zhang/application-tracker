@@ -1,11 +1,11 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type TdHTMLAttributes } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type TdHTMLAttributes } from "react";
 
 import type { Application } from "../api/types";
 import { isActive, statusKey } from "../applications/statuses";
 import { formatDateTime, formatRelative } from "../format/dates";
 import { EditableCell, type EditableField } from "./EditableCell";
 import { INSPECT_SHORTCUT, RowMenu } from "./RowMenu";
-import { useRowSaves } from "./rowSaves";
+import { useRowSaves, type SaveApplication } from "./rowSaves";
 import type { SortKey } from "./sorting";
 import { GRID_COLUMNS, columnLetter, type ColumnKey, type GridColumn } from "./columns";
 
@@ -27,6 +27,8 @@ type Props = {
   /** Opens the row inspector (Shift+Enter on a row's cell, or the row actions menu). */
   onSelect: (applicationId: string) => void;
   onReload: () => Promise<void> | void;
+  /** Row-save queue shared with the inspector (see Sheet); the grid keeps its own when omitted. */
+  saveApplication?: SaveApplication;
   /** Fields per application that rules or the AI changed recently (see recentFields); their cells are tinted. */
   recentChanges?: Map<string, Set<string>>;
   /** Element describing the tint (the legend), referenced by tinted cells' edit buttons. */
@@ -36,6 +38,8 @@ type Props = {
   /** Controlled active cell; when omitted the grid keeps its own. */
   activeCell?: ActiveCell | null;
   onActiveCellChange?: (cell: ActiveCell) => void;
+  /** Called when the grid unmounts (say, an edit leaves no rows under the filters), which fires no blur. */
+  onUnmount?: () => void;
 };
 
 type RowGroup = { key: string; label?: string; description?: string; rows: Application[] };
@@ -125,9 +129,13 @@ function isRecent(application: Application, column: GridColumn, recentChanges?: 
   return column.field === "cycle" ? fields.has("season") || fields.has("year") : fields.has(column.field);
 }
 
-export function SheetGrid({ applications, columns = GRID_COLUMNS, allApplications = applications, pinActive = false, newSince = null, sortKey, direction, onSort, onSelect, onReload, recentChanges, recentHintId, onSaveError, onEditStart, activeCell, onActiveCellChange }: Props) {
-  const saveApplication = useRowSaves();
+export function SheetGrid({ applications, columns = GRID_COLUMNS, allApplications = applications, pinActive = false, newSince = null, sortKey, direction, onSort, onSelect, onReload, saveApplication: sharedSaves, recentChanges, recentHintId, onSaveError, onEditStart, activeCell, onActiveCellChange, onUnmount }: Props) {
+  const ownSaves = useRowSaves();
+  const saveApplication = sharedSaves ?? ownSaves;
   const table = useRef<HTMLTableElement>(null);
+  const unmounted = useRef(onUnmount);
+  unmounted.current = onUnmount;
+  useEffect(() => () => unmounted.current?.(), []);
   const [ownActiveCell, setOwnActiveCell] = useState<ActiveCell | null>(null);
   // A focused sort button holds the grid's Tab stop until a body cell is focused again (not shared with the strip).
   const [headerStop, setHeaderStop] = useState<ColumnKey | null>(null);

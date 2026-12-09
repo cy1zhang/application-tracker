@@ -84,7 +84,7 @@ test("columns step left to right and the drawing fits its viewBox", () => {
   expect(xs[0]).toBe(SANKEY.left);
   expect(xs[3] + SANKEY.nodeWidth).toBe(SANKEY.width - SANKEY.right);
   for (const node of layout.nodes) expect(node.y + node.height).toBeLessThanOrEqual(layout.height);
-  for (const link of layout.links) expect(link.path).toMatch(/^M[\d. ]+C[\d. ,]+L[\d. ]+C[\d. ,]+Z$/);
+  for (const link of layout.links) expect(link.path).toMatch(/^M[\d. ]+(C[\d. ,]+)+L[\d. ]+(C[\d. ,]+)+Z$/);
 });
 
 test("labels: the root reads as all applications in scope, other nodes keep the server's label", () => {
@@ -113,4 +113,54 @@ test("selection ids: a band is its ids, a node is the union of its inbound bands
   expect(selectionIds(journey, { kind: "node", id: "applied" })).toEqual(["a1", "a2", "a3", "a4", "a5"]);
   expect(selectionIds(journey, { kind: "node", id: "gone" })).toBeNull();
   expect(selectionIds(journey, { kind: "link", key: "gone>x" })).toBeNull();
+});
+
+/** Points along every cubic segment of a ribbon path (M x y C ... L ... Z; absolute coordinates). */
+function samplePath(path: string): Array<[number, number]> {
+  const points: Array<[number, number]> = [];
+  let current: [number, number] = [0, 0];
+  for (const [, command, args] of path.matchAll(/([MLC])([^MLCZ]*)/g)) {
+    const numbers = args.split(/[ ,]+/).filter(Boolean).map(Number);
+    if (command === "C") {
+      const [x1, y1, x2, y2, x3, y3] = numbers;
+      for (let step = 0; step <= 40; step++) {
+        const t = step / 40, u = 1 - t;
+        points.push([
+          u ** 3 * current[0] + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t ** 3 * x3,
+          u ** 3 * current[1] + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t ** 3 * y3,
+        ]);
+      }
+    }
+    current = [numbers.at(-2)!, numbers.at(-1)!];
+    if (command !== "C") points.push(current);
+  }
+  return points;
+}
+
+test("a band that skips a column never passes through a node it does not connect", () => {
+  // 50 Applied -> OA -> Offer, and 1 Applied -> Interviewing: the thin band skips the tall OA node.
+  const base = exampleJourney();
+  const nodes = base.nodes.filter((item) => ["applied", "oa_received", "interviewing", "offer"].includes(item.id));
+  const ids = (prefix: string, count: number) => Array.from({ length: count }, (_, index) => `${prefix}${index}`);
+  const journey = {
+    ...base, flow_total: 51, nodes,
+    links: [
+      { source: "applied", target: "oa_received", value: 50, application_ids: ids("o", 50) },
+      { source: "oa_received", target: "offer", value: 50, application_ids: ids("o", 50) },
+      { source: "applied", target: "interviewing", value: 1, application_ids: ["i0"] },
+    ],
+  };
+  for (const variant of [journey, exampleJourney(), lopsidedJourney()]) {
+    const layout = layoutJourney(variant);
+    const column = new Map(layout.nodes.map((item) => [item.id, item.column]));
+    for (const link of layout.links) {
+      const points = samplePath(link.path);
+      for (const other of layout.nodes) {
+        const between = column.get(link.source)! < other.column && other.column < column.get(link.target)!;
+        if (!between) continue;
+        const inside = points.filter(([x, y]) => x >= other.x && x <= other.x + SANKEY.nodeWidth && y > other.y && y < other.y + other.height);
+        expect(inside, `${link.key} crosses ${other.id}`).toEqual([]);
+      }
+    }
+  }
 });

@@ -164,6 +164,83 @@ def test_merge_keeping_retained_status_uses_current_status(
     assert flows(body) == {("applied", "applied.waiting"): ["keep"]}
 
 
+def history(body) -> dict[str, list[dict]]:
+    return {item["application_id"]: item["changes"] for item in body["status_history"]}
+
+
+def test_status_history_is_dated_and_in_order(
+    api_client, authenticate_as, repository, application_factory
+) -> None:
+    application_factory(repository, owner_id="user-a", application_id="a1")
+    set_status(repository, "user-a", "a1", 1, ApplicationStatus.OA_RECEIVED, LATER)
+    set_status(
+        repository, "user-a", "a1", 2, ApplicationStatus.REJECTED,
+        LATER + timedelta(days=1),
+    )
+    authenticate_as("user-a")
+
+    changes = history(api_client.get("/journey").json())["a1"]
+
+    assert [(c["from"], c["to"], c["origin"]) for c in changes] == [
+        (None, "applied", "user"),
+        ("applied", "oa_received", "user"),
+        ("oa_received", "rejected", "user"),
+    ]
+    assert changes[1]["at"] == "2026-11-20T00:00:00Z"
+    assert [c["at"] for c in changes] == sorted(c["at"] for c in changes)
+
+
+def test_status_history_is_owner_scoped(
+    api_client, authenticate_as, repository, application_factory
+) -> None:
+    application_factory(repository, owner_id="user-a", application_id="a1")
+    application_factory(
+        repository, owner_id="user-b", application_id="b1",
+        status=ApplicationStatus.INTERVIEWING,
+    )
+
+    authenticate_as("user-a")
+    body_a = api_client.get("/journey").json()
+    authenticate_as("user-c")
+    body_c = api_client.get("/journey").json()
+
+    assert set(history(body_a)) == {"a1"}
+    assert body_c["status_history"] == []
+
+
+def test_status_history_files_a_merged_duplicate_under_the_kept_row(
+    api_client, authenticate_as, repository, application_factory
+) -> None:
+    application_factory(repository, owner_id="user-a", application_id="keep")
+    application_factory(repository, owner_id="user-a", application_id="dup")
+    set_status(repository, "user-a", "dup", 1, ApplicationStatus.INTERVIEWING, LATER)
+    repository.merge(
+        owner_id="user-a",
+        keep_id="keep",
+        payload=MergeRequest(
+            duplicate_id="dup",
+            expected_keep_version=1,
+            expected_duplicate_version=2,
+            resolutions={"status": "duplicate"},
+        ),
+        event_id="merge-1",
+        occurred_at=LATER + timedelta(days=1),
+    )
+    authenticate_as("user-a")
+
+    by_row = history(api_client.get("/journey").json())
+
+    assert set(by_row) == {"keep"}
+    # keep's and dup's creation, dup's own update, then the merge event that
+    # carries dup's status onto the kept row.
+    assert [(c["at"][:10], c["from"], c["to"]) for c in by_row["keep"]] == [
+        ("2026-09-24", None, "applied"),
+        ("2026-09-24", None, "applied"),
+        ("2026-11-20", "applied", "interviewing"),
+        ("2026-11-21", "applied", "interviewing"),
+    ]
+
+
 def test_filters_and_unknown_buckets(
     api_client, authenticate_as, repository, application_factory
 ) -> None:
@@ -267,8 +344,10 @@ def test_journey_loads_events_in_constant_calls(
     journey = journey_for_owner("user-a", counted, JourneyFilters(), NOW)
 
     assert journey.flow_total == rows
-    # One applications page plus one events page, whatever the row count.
+    # One applications page plus one events page, whatever the row count; the
+    # status history comes from those same events.
     assert client.calls == 2
+    assert len(journey.status_history) == rows
 
 
 def test_owner_events_are_owner_scoped_and_follow_merges(

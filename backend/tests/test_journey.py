@@ -474,3 +474,81 @@ def test_conservation_holds_for_random_populations(seed: int) -> None:
     filters = JourneyFilters(no_response_days=rng.randint(1, 60))
 
     assert_conserved(run(sample, filters), len(sample))
+
+
+def history_of(journey) -> dict[str, list[tuple]]:
+    return {
+        item.application_id: [
+            (change.at, change.from_status, change.to_status, change.origin)
+            for change in item.changes
+        ]
+        for item in journey.status_history
+    }
+
+
+def test_status_history_is_chronological_with_origins() -> None:
+    application, events = row("a", [S.APPLIED, S.OA_RECEIVED, S.INTERVIEWING])
+    events[1] = events[1].model_copy(update={"origin": EventOrigin.AI})
+    events[2] = events[2].model_copy(update={"origin": EventOrigin.RULES})
+
+    journey = run([(application, list(reversed(events)))])
+
+    assert history_of(journey) == {
+        "a": [
+            (START, None, S.APPLIED, EventOrigin.USER),
+            (START + timedelta(days=1), S.APPLIED, S.OA_RECEIVED, EventOrigin.AI),
+            (START + timedelta(days=2), S.OA_RECEIVED, S.INTERVIEWING, EventOrigin.RULES),
+        ]
+    }
+
+
+def test_status_history_ties_break_by_event_id() -> None:
+    application, events = row("a", [S.APPLIED, S.OA_RECEIVED])
+    same_time = [event.model_copy(update={"occurred_at": START}) for event in events]
+
+    journey = run([(application, list(reversed(same_time)))])
+
+    assert [change.to_status for change in journey.status_history[0].changes] == [
+        S.APPLIED, S.OA_RECEIVED,
+    ]
+
+
+def test_status_history_keeps_unknown_statuses_null() -> None:
+    journey = run([row("a", [S.APPLIED, None, S.OA_RECEIVED], current=S.OA_RECEIVED)])
+
+    assert [(c.from_status, c.to_status) for c in journey.status_history[0].changes] == [
+        (None, S.APPLIED), (S.APPLIED, None), (None, S.OA_RECEIVED),
+    ]
+
+
+def test_status_history_covers_rows_in_scope_only_and_skips_other_events() -> None:
+    no_cycle = row("no-cycle", [S.APPLIED], season=None)
+    unknown_status = row("unknown", [None], current=None)
+    out_of_scope = row("other-year", [S.APPLIED], year=2026)
+    quiet = (make_app("quiet", S.APPLIED), [
+        ApplicationEvent(
+            event_id="quiet-e0", application_id="quiet", event_type=EventType.UPDATED,
+            origin=EventOrigin.USER, occurred_at=START,
+            changes={"role": FieldChange(before="a", after="b")},
+        ),
+    ])
+
+    journey = run(
+        [no_cycle, unknown_status, out_of_scope, quiet, row("flow", [S.APPLIED])],
+        JourneyFilters(season=Season.SUMMER, year=2027),
+    )
+
+    assert set(history_of(journey)) == {"no-cycle", "unknown", "flow"}
+    assert [item.application_id for item in journey.status_history] == [
+        "flow", "no-cycle", "unknown",
+    ]
+
+
+def test_status_history_serialises_from_and_to() -> None:
+    journey = run([row("a", [S.APPLIED])])
+
+    change = journey.model_dump(mode="json", by_alias=True)["status_history"][0]["changes"][0]
+
+    assert change == {
+        "at": "2026-09-01T00:00:00Z", "from": None, "to": "applied", "origin": "user",
+    }

@@ -25,3 +25,10 @@ export function sortApplications(apps: Application[], key: SortKey, dir: "asc" |
     );
   });
 }
+
+/** `apps` with the ids in `order` kept in that order; rows not in it (new since) follow, in their given order. */
+export function keepOrder(apps: Application[], order: readonly string[]): Application[] {
+  const rank = new Map(order.map((id, index) => [id, index]));
+  const position = (application: Application) => rank.get(application.application_id) ?? order.length;
+  return [...apps].sort((a, b) => position(a) - position(b));
+}

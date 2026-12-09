@@ -298,6 +298,20 @@ export interface JourneyBucket {
   application_ids: string[];
 }
 
+/** One recorded status change; `from`/`to` are null when the event recorded no status on that side. */
+export interface JourneyStatusChange {
+  at: string;
+  from: ApplicationStatus | null;
+  to: ApplicationStatus | null;
+  origin: "user" | "rules" | "ai";
+}
+
+/** An in-scope application's status changes, oldest first (rows with none are omitted). */
+export interface JourneyStatusHistory {
+  application_id: string;
+  changes: JourneyStatusChange[];
+}
+
 export interface Journey {
   as_of: string;
   no_response_days: number;
@@ -307,6 +321,7 @@ export interface Journey {
   nodes: JourneyNode[];
   links: JourneyLink[];
   excluded: JourneyBucket[];
+  status_history: JourneyStatusHistory[];
 }
 
 export interface JourneyQuery {

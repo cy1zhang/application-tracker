@@ -39,10 +39,24 @@ function nodeDefinition(node: JourneyNode, days: number): string | null {
   return null;
 }
 
+/** The chart's summary line and its SVG title and description. */
+function chartText(journey: Journey, scope: string) {
+  const days = journey.no_response_days;
+  const summary = `${nodeValue(journey, "applied.no_response")} still at Applied had no status change for ${days}+ days. ${nodeValue(journey, "interviewing")} reached an interview; ${nodeValue(journey, "offer")} reached an offer.`;
+  const rootNote = "All applications is every application in these filters with a known status; rows first recorded at a later stage flow straight to that stage.";
+  return {
+    summary,
+    title: `Journey of ${scope}: ${applicationCount(journey.flow_total)}`,
+    description: `${summary} ${rootNote} A table of every flow follows the chart.`,
+  };
+}
+
 export function JourneyPage({ applications }: Props) {
   const [filters, setFilters] = useState<JourneyFilters>(() => filtersFromQuery(hashQuery(window.location.hash)));
   const [daysDraft, setDaysDraft] = useState(String(filters.noResponseDays));
-  const [journey, setJourney] = useState<Journey | null>(null);
+  // The loaded journey is keyed by the query it answers: while the page's filters have moved on, it is not shown,
+  // titled with the new filters, or exportable.
+  const [loaded, setLoaded] = useState<{ query: string; journey: Journey } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -63,8 +77,8 @@ export function JourneyPage({ applications }: Props) {
     const load = ++latest.current;
     setError(null);
     getJourney(toJourneyQuery(filtersFromQuery(new URLSearchParams(query))))
-      .then((loaded) => {
-        if (load === latest.current) setJourney(loaded);
+      .then((result) => {
+        if (load === latest.current) setLoaded({ query, journey: result });
       })
       .catch((caught: unknown) => {
         if (load === latest.current) setError(caught instanceof ApiError ? caught.message : "Request failed");
@@ -72,6 +86,7 @@ export function JourneyPage({ applications }: Props) {
     // Applications reloading (a sync, an edit elsewhere) may change the journey too.
   }, [query, problem, applications, retry]);
 
+  const journey = loaded !== null && loaded.query === query ? loaded.journey : null;
   const layout = useMemo(() => (journey && journey.flow_total > 0 ? layoutJourney(journey) : null), [journey]);
   const selectedIds = journey && selection ? selectionIds(journey, selection) : null;
   const activeSelection = selectedIds === null ? null : selection;
@@ -156,7 +171,13 @@ export function JourneyPage({ applications }: Props) {
               </p>
               <h2 id="journey-chart-title">Where {applicationCount(journey.flow_total)} went</h2>
               {layout === null ? (
-                <p className="empty">No applications with a known status match these filters.</p>
+                <>
+                  <p className="empty">No applications with a known status match these filters.</p>
+                  <ExportPanel
+                    journey={journey} layout={null} filters={filters} scope={scope} applications={applications}
+                    title={chartText(journey, scope).title} description={chartText(journey, scope).description}
+                  />
+                </>
               ) : (
                 <Chart
                   journey={journey} layout={layout} scope={scope} filters={filters} applications={applications}
@@ -209,14 +230,8 @@ function Chart({ journey, layout, scope, filters, applications, selection, onSel
   const tableView = useRef<HTMLDetailsElement>(null);
   const table = useRef<HTMLTableElement>(null);
   const days = journey.no_response_days;
-  const noResponse = nodeValue(journey, "applied.no_response");
-  const interviewed = nodeValue(journey, "interviewing");
-  const offers = nodeValue(journey, "offer");
   const nodes = new Map<string, PlacedNode>(layout.nodes.map((node) => [node.id, node]));
-  const summary = `${noResponse} still at Applied had no status change for ${days}+ days. ${interviewed} reached an interview; ${offers} reached an offer.`;
-  const title = `Journey of ${scope}: ${applicationCount(journey.flow_total)}`;
-  const rootNote = "All applications is every application in these filters with a known status; rows first recorded at a later stage flow straight to that stage.";
-  const description = `${summary} ${rootNote} A table of every flow follows the chart.`;
+  const { summary, title, description } = chartText(journey, scope);
   return (
     <>
       <p className="journey-summary">{summary} Select a stage or band to list its applications.</p>

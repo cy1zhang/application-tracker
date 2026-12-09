@@ -14,7 +14,8 @@ vi.mock("./exportImage", () => ({
   downloadBlob: vi.fn(),
 }));
 
-const journey = exampleJourney();
+// Local noon, so "data as of" is the same local day in every time zone.
+const journey = exampleJourney({ as_of: new Date(2026, 11, 1, 12).toISOString() });
 const applications = [makeApplication({ application_id: "a1", company: "Acme" })];
 
 function renderPanel() {
@@ -113,5 +114,15 @@ test("CSV downloads with a byte-order mark for spreadsheets and announces the ro
   expect(blob.type).toBe("text/csv;charset=utf-8");
   const bytes = new Uint8Array(await blob.arrayBuffer());
   expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
-  expect(new TextDecoder().decode(bytes.slice(3))).toMatch(/^application_id,company,/);
+  const csv = new TextDecoder().decode(bytes.slice(3));
+  expect(csv).toMatch(/^application_id,company,/);
+  expect(csv).toContain("\r\n\r\napplication_id,company,changed_at,from_status,to_status,origin\r\n");
+});
+
+test("each export computes its file name once: the announcement matches the file even if midnight passes", async () => {
+  vi.mocked(exportImage.downloadBlob).mockImplementationOnce(() => vi.setSystemTime(new Date(2026, 11, 8, 0, 1)));
+  renderPanel();
+  fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Downloaded journey-2026-12-07.csv"));
+  expect(vi.mocked(exportImage.downloadBlob).mock.calls[0][1]).toBe("journey-2026-12-07.csv");
 });

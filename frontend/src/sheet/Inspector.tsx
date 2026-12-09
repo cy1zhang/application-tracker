@@ -10,7 +10,7 @@ import { ReviewFeedback, useReviewActions } from "../reviews/useReviewActions";
 import { EDITABLE_FIELD_LABELS, EditableCell, type EditableField } from "./EditableCell";
 import { HistoryEntry, ORIGIN_SOURCES } from "./InspectorHistory";
 import { canUndoAiChange } from "./aiMarkers";
-import { useRowSaves } from "./rowSaves";
+import type { SaveApplication } from "./rowSaves";
 
 type Props = {
   applicationId: string;
@@ -25,6 +25,8 @@ type Props = {
   /** After an AI change is undone: reloads the grid, the AI change list and the queue. */
   onAiChanged: () => Promise<void>;
   onReload: () => Promise<void> | void;
+  /** The sheet's row-save queue, shared with the grid so edits to one row from either are sent in turn. */
+  saveApplication: SaveApplication;
   onSaveError?: (application: Application, field: EditableField, message: string) => void;
   onEditStart?: (application: Application, field: EditableField) => void;
   /** The fields whose editor holds a draft that can't be saved (others save on blur, like cells). */
@@ -68,7 +70,7 @@ function useEvents(applicationId: string, version: number | undefined, revision:
 
 /** Side panel for one row: its fields (edited like cells), pending reviews, and history with Undo. */
 export function Inspector({
-  applicationId, application, applications, reviews, inView, aiChanges, onAiChanged, onReload,
+  applicationId, application, applications, reviews, inView, aiChanges, onAiChanged, onReload, saveApplication,
   onSaveError, onEditStart, onDraftChange, onClose, focusRequest, hidden = false,
 }: Props) {
   const titleId = useId();
@@ -81,7 +83,8 @@ export function Inspector({
   const [revision, setRevision] = useState(0);
   const events = useEvents(applicationId, application?.version, revision);
   const [merging, setMerging] = useState(false);
-  const saveApplication = useRowSaves();
+  const mergeButton = useRef<HTMLButtonElement>(null);
+  const refocusMerge = useRef(false);
   const drafts = useRef(new Set<EditableField>());
   const actions = useReviewActions(async () => { await onReload(); });
   const others = applications.filter((item) => item.application_id !== applicationId);
@@ -89,6 +92,18 @@ export function Inspector({
   useEffect(() => {
     heading.current?.focus();
   }, [focusRequest]);
+
+  // A cancelled merge form unmounts with focus inside it; the button that opened it takes focus back.
+  useEffect(() => {
+    if (merging || !refocusMerge.current) return;
+    refocusMerge.current = false;
+    mergeButton.current?.focus();
+  }, [merging]);
+
+  function cancelMerge() {
+    refocusMerge.current = true;
+    setMerging(false);
+  }
 
   function draftChanged(field: EditableField, dirty: boolean) {
     if (dirty === drafts.current.has(field)) return;
@@ -113,6 +128,19 @@ export function Inspector({
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     event.preventDefault();
+    // Escape inside a nested form cancels that form only, as in a field editor: a pending review's open action
+    // (edit, create, row search) or the merge form. Their drafts aren't known to the panel's discard check.
+    const target = event.target as HTMLElement;
+    const review = target.closest<HTMLElement>(".inspector-review");
+    if (review && review.dataset.messageId === actions.active?.messageId) {
+      actions.cancel();
+      review.querySelector<HTMLElement>(".triage-card")?.focus();
+      return;
+    }
+    if (merging && target.closest(".merge-form")) {
+      cancelMerge();
+      return;
+    }
     onClose();
   }
 
@@ -152,8 +180,7 @@ export function Inspector({
         {reviews.length > 0 && <div className="inspector-reviews">
           {reviews.map((review) => {
             const mine = actions.active?.messageId === review.message_id ? actions.active : null;
-            return <TriageCard
-              key={review.message_id}
+            return <div key={review.message_id} className="inspector-review" data-message-id={review.message_id}><TriageCard
               headingLevel={3}
               review={review}
               application={application}
@@ -169,15 +196,15 @@ export function Inspector({
               onDismiss={() => void actions.dismiss(review)}
               onEdit={(row, values) => actions.edit(review, row, values)}
               onCreate={(values) => actions.create(review, values)}
-            />;
+            /></div>;
           })}
         </div>}
         <div className="inspector-history-head">
           <h3 id={historyId}>History</h3>
           {Array.isArray(events) && <span className="inspector-count">{eventCount} {eventCount === 1 ? "event" : "events"}</span>}
-          {others.length > 0 && !merging && <button type="button" className="link" onClick={() => setMerging(true)}>Merge with another row</button>}
+          {others.length > 0 && !merging && <button ref={mergeButton} type="button" className="link" onClick={() => setMerging(true)}>Merge with another row</button>}
         </div>
-        {merging && <MergeForm retained={application} candidates={others} onMerged={async () => { setMerging(false); await onReload(); }} onReload={async () => { await onReload(); }} onCancel={() => setMerging(false)} />}
+        {merging && <MergeForm retained={application} candidates={others} onMerged={async () => { setMerging(false); await onReload(); }} onReload={async () => { await onReload(); }} onCancel={cancelMerge} />}
         {events === "loading" ? <p className="muted">Loading history…</p>
           : events === "error" ? <div role="alert" className="error"><p>Couldn't load history.</p><button type="button" onClick={() => setRevision((current) => current + 1)}>Retry</button></div>
           : <ol className="inspector-timeline" aria-labelledby={historyId}>

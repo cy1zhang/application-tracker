@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { listAiChanges } from "../api/client";
@@ -264,4 +264,126 @@ test("filters combine: search, season, year, statuses and quick filters all appl
   // The totals bar stays so a status can be deselected.
   fireEvent.click(totals().getByRole("button", { name: "Applied 0" }));
   expect(companies()).toEqual(["Saltmarsh Energy"]);
+});
+
+test("the totals bar sits under the quick filters, above the grid, so progress shows on the first screen", () => {
+  renderSheet();
+  const quick = screen.getByRole("group", { name: "Quick filters" });
+  const status = screen.getByRole("group", { name: "Status" });
+  const grid = screen.getByRole("region", { name: "Applications grid" });
+  expect(quick.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(status.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("the empty filter state clears every filter, the Journey pick included, and focuses Search", async () => {
+  window.history.replaceState({ journeyFilter: { id: "1", ids: ["tess", "halc", "salt"], label: "Interviewing" } }, "", "/#/applications");
+  try {
+    renderSheet();
+    await act(async () => {});
+    fireEvent.change(screen.getByLabelText("Season"), { target: { value: "unknown" } });
+    fireEvent.click(quickFilters().getByRole("button", { name: /^Missing cycle/ }));
+    fireEvent.click(totals().getByRole("button", { name: "Unknown 1" }));
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "no such company" } });
+    expect(screen.getByText("No applications match these filters.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(companies()).toHaveLength(all.length);
+    expect(screen.getByLabelText("Search")).toHaveValue("");
+    expect(screen.getByLabelText("Season")).toHaveValue("all");
+    expect(quickFilters().getByRole("button", { name: /^Missing cycle/ })).toHaveAttribute("aria-pressed", "false");
+    expect(totals().getAllByRole("button").filter((button) => button.getAttribute("aria-pressed") === "true")).toEqual([]);
+    expect(screen.queryByText(/from Journey/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Search")).toHaveFocus();
+  } finally {
+    window.history.replaceState(null, "", "/");
+  }
+});
+
+test("with no applications at all there is nothing to clear", () => {
+  renderSheet([]);
+  expect(screen.getByText("No applications yet.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
+});
+
+// Rule: while focus is inside the grid, rows keep the order they had when focus entered it (a reload after an edit
+// bumps Last update, which would otherwise move the row to the top of its group). Focus leaving the grid, or a
+// column sort / Default order, applies the current order again. Grouping still follows each row's status.
+function editRole(company: string) {
+  return screen.getByRole("button", { name: new RegExp(`^Edit Role: .*${company}`) });
+}
+
+test("a row edited in the grid keeps its place until focus leaves the grid", () => {
+  const view = renderSheet();
+  const before = companies();
+  expect(before.slice(0, 3)).toEqual(["Tessellate AI", "Halcyon Bio", "Vantage Orbital"]);
+  act(() => editRole("Vantage Orbital").focus());
+
+  // The save's reload: Vantage now has the newest Last update.
+  const edited = [...all.filter((application) => application !== vantage), { ...vantage, role: "Edited", version: 2, updated_at: "2026-12-07T10:00:00Z" }];
+  view.rerender(<Sheet applications={edited} reviews={[]} onReload={vi.fn()} mode="live" />);
+  expect(companies()).toEqual(before);
+  expect(editRole("Vantage Orbital")).toHaveFocus();
+
+  // Moving within the grid keeps the order too.
+  act(() => editRole("Halcyon Bio").focus());
+  expect(companies()).toEqual(before);
+
+  act(() => screen.getByLabelText("Search").focus());
+  expect(companies().slice(0, 3)).toEqual(["Vantage Orbital", "Tessellate AI", "Halcyon Bio"]);
+});
+
+test("focus dropped to the page (a click outside any control) also releases the kept order", () => {
+  const view = renderSheet();
+  act(() => editRole("Vantage Orbital").focus());
+  const edited = [...all.filter((application) => application !== vantage), { ...vantage, version: 2, updated_at: "2026-12-07T10:00:00Z" }];
+  view.rerender(<Sheet applications={edited} reviews={[]} onReload={vi.fn()} mode="live" />);
+  expect(companies()[2]).toBe("Vantage Orbital");
+  act(() => (document.activeElement as HTMLElement).blur());
+  expect(companies()[0]).toBe("Vantage Orbital");
+});
+
+test("a column sort applies the new order at once, then keeps it while focus stays in the grid", () => {
+  const view = renderSheet();
+  act(() => editRole("Vantage Orbital").focus());
+  const sortButton = screen.getByRole("button", { name: "Company" });
+  act(() => sortButton.focus());
+  fireEvent.click(sortButton);
+  const sorted = companies();
+  expect(sorted[0]).toBe("Brightwater Health");
+
+  act(() => editRole("Brightwater Health").focus());
+  const renamed = [...all.filter((application) => application !== brightwater), { ...brightwater, company: "Zephyr Health", version: 2 }];
+  view.rerender(<Sheet applications={renamed} reviews={[]} onReload={vi.fn()} mode="live" />);
+  expect(companies()[0]).toBe("Zephyr Health");
+});
+
+test("a kept order doesn't outlive the grid: an edit that empties it under a filter releases it", () => {
+  const view = renderSheet();
+  fireEvent.click(totals().getByRole("button", { name: "Interviewing 1" }));
+  act(() => editRole("Tessellate AI").focus());
+  // The edit's reload: Tessellate is now Rejected, so the Interviewing filter empties the grid (and drops its focus).
+  const edited = [...all.filter((application) => application !== tessellate), { ...tessellate, status: "rejected" as const, version: 2, updated_at: "2026-11-01T00:00:00Z" }];
+  view.rerender(<Sheet applications={edited} reviews={[]} onReload={vi.fn()} mode="live" />);
+  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(companies().at(-1)).toBe("Tessellate AI");
+});
+
+test("the inspector counts as part of the grid: opening it and editing there keep the order behind the panel", () => {
+  const view = renderSheet();
+  const before = companies();
+  fireEvent.click(screen.getByRole("button", { name: /^Row actions for Vantage Orbital/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Details and history" }));
+  const panel = screen.getByRole("complementary", { name: /Vantage Orbital/ });
+  expect(panel).toContainElement(document.activeElement as HTMLElement);
+
+  // An edit saved in the inspector reloads the row with the newest Last update.
+  const edited = [...all.filter((application) => application !== vantage), { ...vantage, role: "Edited", version: 2, updated_at: "2026-12-07T10:00:00Z" }];
+  view.rerender(<Sheet applications={edited} reviews={[]} onReload={vi.fn()} mode="live" />);
+  expect(companies()).toEqual(before);
+  // Back from the panel to the grid: still kept.
+  act(() => editRole("Halcyon Bio").focus());
+  expect(companies()).toEqual(before);
+
+  act(() => screen.getByLabelText("Search").focus());
+  expect(companies()[0]).toBe("Vantage Orbital");
 });

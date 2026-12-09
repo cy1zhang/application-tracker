@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { makeApplication } from "../test/fixtures";
 import { exampleJourney } from "../test/journeyFixtures";
 import { DEFAULT_JOURNEY_FILTERS } from "./filters";
-import { CSV_COLUMNS, csvCell, describeFilters, journeyCsv, localIsoDate, sankeymaticText } from "./exportText";
+import { CSV_COLUMNS, STATUS_CHANGE_COLUMNS, csvCell, describeFilters, journeyCsv, localIsoDate, sankeymaticText } from "./exportText";
 
 const GENERATED = "2026-12-07";
 
@@ -30,7 +30,9 @@ test("SankeyMATIC text is stable whatever order the response lists its links in"
 });
 
 test("unknown buckets are comments, never flows; the header records filters and dates", () => {
-  const text = sankeymaticText(exampleJourney(), { filters: "Cycle: Summer 2027", generated: GENERATED });
+  // Local noon: the local calendar day is the same whatever the time zone.
+  const asOf = new Date(2026, 11, 1, 12).toISOString();
+  const text = sankeymaticText(exampleJourney({ as_of: asOf }), { filters: "Cycle: Summer 2027", generated: GENERATED });
   const comments = text.split("\n").filter((line) => line.startsWith("//"));
   expect(comments).toContain("// Filters: Cycle: Summer 2027");
   expect(comments).toContain("// Generated: 2026-12-07 (data as of 2026-12-01)");
@@ -39,6 +41,14 @@ test("unknown buckets are comments, never flows; the header records filters and 
   expect(comments.some((line) => line.includes("unknown role type"))).toBe(false);
   expect(text).not.toMatch(/^(?!\/\/).*Unknown/im);
   expect(text.endsWith("\n")).toBe(true);
+});
+
+test("'data as of' is the local day of the snapshot, like the file names", () => {
+  // 23:30 local on the 1st is already the 2nd in UTC for any zone west of it, and 00:30 local the 1st is still the 30th in UTC east of it.
+  for (const as_of of [new Date(2026, 11, 1, 23, 30), new Date(2026, 11, 1, 0, 30)]) {
+    const text = sankeymaticText(exampleJourney({ as_of: as_of.toISOString() }), { filters: "All cycles", generated: GENERATED });
+    expect(text).toContain("(data as of 2026-12-01)");
+  }
 });
 
 test("describeFilters lists every filter, saying 'any' for unset ones", () => {
@@ -89,6 +99,16 @@ function parseCsv(text: string): string[][] {
   return rows;
 }
 
+/** The CSV's sections: tables separated by one blank line. */
+function sections(text: string): string[][][] {
+  const result: string[][][] = [[]];
+  for (const row of parseCsv(text)) {
+    if (row.length === 1 && row[0] === "") result.push([]);
+    else result.at(-1)!.push(row);
+  }
+  return result;
+}
+
 const applications = [
   makeApplication({ application_id: "a1", company: "Acme, Inc.", role: 'The "Big" Role', status: "applied", application_date: "2026-09-20" }),
   makeApplication({ application_id: "a2", company: "=cmd|' /C calc'!A0", role: "Dev", status: "applied", application_date: "2026-11-25" }),
@@ -103,7 +123,7 @@ const applications = [
 test("CSV has a header, one row per application in scope, journey paths, and the reason for those not shown", () => {
   const text = journeyCsv(exampleJourney(), applications);
   expect(text.endsWith("\r\n")).toBe(true);
-  const rows = parseCsv(text);
+  const [rows] = sections(text);
   expect(rows[0]).toEqual([...CSV_COLUMNS]);
   expect(rows).toHaveLength(1 + 7);
   const byId = Object.fromEntries(rows.slice(1).map((row) => [row[0], Object.fromEntries(CSV_COLUMNS.map((name, index) => [name, row[index]]))]));
@@ -122,7 +142,7 @@ test("CSV has a header, one row per application in scope, journey paths, and the
 });
 
 test("CSV never infers: unknowns say Unknown, unplaced rows have no path and say why", () => {
-  const rows = parseCsv(journeyCsv(exampleJourney(), applications)).slice(1);
+  const rows = sections(journeyCsv(exampleJourney(), applications))[0].slice(1);
   const row = (id: string) => Object.fromEntries(CSV_COLUMNS.map((name, index) => [name, rows.find((r) => r[0] === id)![index]]));
   expect(row("a6")).toMatchObject({ current_status: "Unknown", cycle: "Unknown", journey_path: "", journey_end: "", not_shown_reason: "Unknown status" });
   expect(row("a7")).toMatchObject({ cycle: "Unknown", journey_path: "", not_shown_reason: "Unknown cycle" });
@@ -132,9 +152,40 @@ test("CSV guards formula injection in text fields and keeps ids it has no row fo
   const text = journeyCsv(exampleJourney(), applications.filter((application) => application.application_id !== "a1"));
   expect(text).toContain(",'=cmd|' /C calc'!A0,");
   expect(text).not.toMatch(/(^|,)=cmd/m);
-  const rows = parseCsv(text).slice(1);
+  const rows = sections(text)[0].slice(1);
   const missing = rows.find((row) => row[0] === "a1")!;
   expect(missing.slice(1, 7)).toEqual(Array(6).fill("Unknown"));
   expect(missing[7]).toBe("All applications → No response");
   expect(rows.some((row) => row[0] === "zz")).toBe(false);
+});
+
+test("a second section after a blank line lists every status change, oldest first per application, with its own header", () => {
+  const text = journeyCsv(exampleJourney(), applications);
+  expect(text).toContain("\r\n\r\napplication_id,company,changed_at,from_status,to_status,origin\r\n");
+  const [, changes] = sections(text);
+  expect(changes[0]).toEqual([...STATUS_CHANGE_COLUMNS]);
+  expect(changes.slice(1)).toEqual([
+    ["a1", "Acme, Inc.", "2026-09-20T10:00:00Z", "Unknown", "Applied", "user"],
+    ["a4", "Multi\nLine", "2026-09-02T09:30:00Z", "Unknown", "Applied", "user"],
+    ["a4", "Multi\nLine", "2026-09-20T14:05:00Z", "Applied", "OA received", "rules"],
+    ["a4", "Multi\nLine", "2026-10-03T08:00:00Z", "OA received", "Interviewing", "ai"],
+    ["a4", "Multi\nLine", "2026-11-01T16:45:00Z", "Interviewing", "Rejected", "user"],
+    ["a6", "Nostatus", "2026-09-05T12:00:00Z", "Unknown", "Applied", "user"],
+    ["a6", "Nostatus", "2026-09-06T12:00:00Z", "Applied", "Unknown", "user"],
+  ]);
+});
+
+test("status changes guard formula injection, keep ids without a row, and need no applications", () => {
+  const text = journeyCsv(exampleJourney(), applications.filter((application) => application.application_id === "a2"));
+  const [, changes] = sections(text);
+  expect(changes[1]).toEqual(["a1", "Unknown", "2026-09-20T10:00:00Z", "Unknown", "Applied", "user"]);
+  const injected = journeyCsv(exampleJourney(), [makeApplication({ application_id: "a1", company: "@SUM(A1)" })]);
+  expect(injected).toContain("\r\na1,'@SUM(A1),2026-09-20T10:00:00Z,");
+});
+
+test("with no status changes the section is just its header", () => {
+  const text = journeyCsv(exampleJourney({ status_history: [] }), applications);
+  const [, changes] = sections(text);
+  expect(changes).toEqual([[...STATUS_CHANGE_COLUMNS]]);
+  expect(text.endsWith("origin\r\n")).toBe(true);
 });

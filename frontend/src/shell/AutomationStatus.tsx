@@ -13,7 +13,24 @@ type Props = {
 };
 
 type Tone = "neutral" | "warn";
-type SyncView = { headline: string; detail?: string; tone: Tone; action: "sync" | "reconnect" | "connect" | "retry" | null };
+type SyncView = { headline: ReactNode; detail?: string; tone: Tone; action: "sync" | "reconnect" | "connect" | "retry" | null };
+
+/**
+ * Words the compact top bar (≤ 560 px) hides visually; `wide` ones are also hidden in the one-row bar (≥ 1440 px),
+ * where the status has little room. Screen readers always read the full text.
+ */
+function Long({ wide = false, children }: { wide?: boolean; children: ReactNode }) {
+  return <span className={wide ? "automation-long automation-long--wide" : "automation-long"}>{children}</span>;
+}
+
+/** Marks a warning in the compact top bar, where the shortened text alone may not say it. */
+function WarnIcon() {
+  return (
+    <svg className="automation-warn-icon" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4">
+      <path d="M6 1.5 11 10.5H1Z" strokeLinejoin="round" /><path d="M6 5v2.5M6 9v.01" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 export function AutomationStatus({ mode, revision }: Props) {
   const sync = useGmailSync();
@@ -75,7 +92,8 @@ function syncView({ connection, connectionError, run }: GmailSync): SyncView | n
     case "reconnect_required":
       return {
         // Same words as Settings: the account is still linked, but Google no longer accepts its access.
-        headline: "Gmail access expired",
+        // Compact: "Gmail" beside Reconnect in the warning pill, so the AI notice fits on the same line.
+        headline: <>Gmail<Long> access expired</Long></>,
         detail: run.last_success_at ? `last sync ${formatDate(run.last_success_at)}` : undefined,
         tone: "warn",
         action: "reconnect",
@@ -107,18 +125,18 @@ function AiQueueSummary({ mode, revision }: { mode: AutoApplyMode; revision: num
   if (status.waiting === 0) {
     text = `AI ${status.requests_today} of ${status.daily_limit} today`;
   } else {
-    const waiting = `${status.waiting} waiting for AI`;
+    const waiting = <>{status.waiting} waiting<Long wide> for AI</Long></>;
     if (!status.provider_ready) {
       // The queue status doesn't say why (no key, AI turned off, key rejected, or the provider isn't offered by this
       // deployment); Settings shows which, so link there instead of guessing.
-      text = <>{waiting} · <a href={routeHref("settings")}>AI can't run, see Settings</a></>;
+      text = <>{waiting} · <a href={routeHref("settings")}><Long>AI can't run, see</Long> Settings</a></>;
       tone = "warn";
     } else if (status.requests_today >= status.daily_limit) {
-      text = `${waiting} · limit of ${status.daily_limit} reached, resumes tomorrow (UTC)`;
+      text = <>{waiting} · limit<Long> of {status.daily_limit}</Long> reached<Long>, resumes tomorrow (UTC)</Long></>;
       tone = "warn";
     } else {
-      text = `${waiting} · ${status.requests_today} of ${status.daily_limit} requests today`;
+      text = <>{waiting} · {status.requests_today} of {status.daily_limit}<Long> requests</Long> today</>;
     }
   }
-  return <span role="status" aria-label="AI queue" className={`automation-ai automation-ai--${tone}`}>{text}</span>;
+  return <span role="status" aria-label="AI queue" className={`automation-ai automation-ai--${tone}`}>{tone === "warn" && <WarnIcon />}{text}</span>;
 }

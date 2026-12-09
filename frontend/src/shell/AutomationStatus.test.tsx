@@ -13,6 +13,7 @@ import {
 import type { SyncRun } from "../api/types";
 import { GmailSyncProvider } from "../gmail/GmailSyncContext";
 import { navigateToGoogle } from "../gmail/navigation";
+import { applyStyles, removeStyles } from "../test/mediaStyles";
 import { AutomationStatus } from "./AutomationStatus";
 
 vi.mock("../api/client", async (importOriginal) => {
@@ -47,12 +48,22 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.resetAllMocks();
+  removeStyles();
 });
 
 function renderStatus(props: Partial<ComponentProps<typeof AutomationStatus>> = {}) {
   return render(
     <GmailSyncProvider>
       <AutomationStatus mode="off" revision={0} {...props} />
+    </GmailSyncProvider>,
+  );
+}
+
+/** In the top bar, whose layout rules (see styles.css) apply to the status as its child. */
+function renderStatusInTopBar(props: Partial<ComponentProps<typeof AutomationStatus>> = {}) {
+  return render(
+    <GmailSyncProvider>
+      <header className="top-bar"><AutomationStatus mode="off" revision={0} {...props} /></header>
     </GmailSyncProvider>,
   );
 }
@@ -258,4 +269,69 @@ test("reloads the AI queue when automatic tracking moves from plan to on", async
   );
   await waitFor(() => expect(screen.getByRole("status", { name: "AI queue" })).toHaveTextContent("AI 12 of 50 today"));
   expect(getAiQueueStatus).toHaveBeenCalledTimes(2);
+});
+
+/** Shown on screen: not inside an element the stylesheet hides visually (a clipped 1px box) or removes. */
+function shownText(root: Element): string {
+  const parts: string[] = [];
+  const walk = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) { parts.push(node.textContent ?? ""); return; }
+    if (!(node instanceof Element)) return;
+    const style = getComputedStyle(node);
+    // jsdom reports `clip` as auto, so the visually-hidden pattern is recognised by its 1px absolute box.
+    if (style.display === "none" || style.position === "absolute" && style.width === "1px" && style.overflow === "hidden") return;
+    node.childNodes.forEach(walk);
+  };
+  walk(root);
+  return parts.join("").replace(/\s+/g, " ").trim();
+}
+
+test.each([
+  [{ ...queue, waiting: 6, provider_ready: false }, "6 waiting · Settings", "6 waiting for AI · AI can't run, see Settings"],
+  [{ ...queue, waiting: 4, requests_today: 50 }, "4 waiting · limit reached", "4 waiting for AI · limit of 50 reached, resumes tomorrow (UTC)"],
+  [{ ...queue, waiting: 3 }, "3 waiting · 12 of 50 today", "3 waiting for AI · 12 of 50 requests today"],
+])("at 375px the AI notice is one short line and keeps its full text for screen readers (%#)", async (status, short, full) => {
+  applyStyles(375);
+  vi.mocked(getLatestSync).mockResolvedValue({ ...run, status: "reconnect_required", last_success_at: "2026-11-27T08:14:00Z" });
+  vi.mocked(getAiQueueStatus).mockResolvedValue(status);
+  renderStatusInTopBar({ mode: "on" });
+  const summary = await aiSummary();
+  expect(shownText(summary)).toBe(short);
+  expect(summary).toHaveTextContent(full);
+  // The status row wraps rather than scrolling sideways, so nothing is clipped at the edge.
+  const row = summary.closest(".automation-status")!;
+  expect(getComputedStyle(row).overflowX).not.toBe("auto");
+  expect(getComputedStyle(row).flexWrap).toBe("wrap");
+  // Gmail: short headline beside Reconnect on screen; the full words, last sync date included, stay readable by screen readers.
+  const sync = await syncStatus();
+  expect(shownText(sync)).toBe("Gmail");
+  expect(sync).toHaveTextContent("Gmail access expired · last sync Nov 27");
+});
+
+// One-row layout (≥ 1440 px): the AI notice drops " for AI", and while it warns the Gmail pill drops its last-sync
+// detail, so the bar stays ≤ 56 px tall. The full sentences stay in the DOM for screen readers.
+test.each([
+  [{ ...queue, waiting: 6, provider_ready: false }, "6 waiting · AI can't run, see Settings", "Gmail access expired"],
+  [{ ...queue, waiting: 4, requests_today: 50 }, "4 waiting · limit of 50 reached, resumes tomorrow (UTC)", "Gmail access expired"],
+  [{ ...queue, waiting: 3 }, "3 waiting · 12 of 50 requests today", "Gmail access expired · last sync Nov 27"],
+])("at 1440px the status is shortened to fit one slim row (%#)", async (status, ai, gmail) => {
+  applyStyles(1440);
+  vi.mocked(getLatestSync).mockResolvedValue({ ...run, status: "reconnect_required", last_success_at: "2026-11-27T08:14:00Z" });
+  vi.mocked(getAiQueueStatus).mockResolvedValue(status);
+  renderStatusInTopBar({ mode: "on" });
+  const summary = await aiSummary();
+  expect(shownText(summary)).toBe(ai);
+  expect(summary).toHaveTextContent(/^\d+ waiting for AI · /);
+  const sync = await syncStatus();
+  expect(shownText(sync)).toBe(gmail);
+  expect(sync).toHaveTextContent("Gmail access expired · last sync Nov 27");
+});
+
+test("at 1024px (two-row layout) the AI notice and Gmail status show their full text", async () => {
+  applyStyles(1024);
+  vi.mocked(getLatestSync).mockResolvedValue({ ...run, status: "reconnect_required", last_success_at: "2026-11-27T08:14:00Z" });
+  vi.mocked(getAiQueueStatus).mockResolvedValue({ ...queue, waiting: 6, provider_ready: false });
+  renderStatusInTopBar({ mode: "on" });
+  expect(shownText(await aiSummary())).toBe("6 waiting for AI · AI can't run, see Settings");
+  expect(shownText(await syncStatus())).toBe("Gmail access expired · last sync Nov 27");
 });

@@ -191,3 +191,28 @@ test("offers the exports under the chart, using the page's filters", async () =>
   expect(within(region).getAllByRole("button")).toHaveLength(4);
   expect(region.compareDocumentPosition(screen.getByText(/^Table view/))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });
+
+test("when nothing can be drawn the CSV export is still offered", async () => {
+  vi.mocked(getJourney).mockResolvedValue({
+    ...exampleJourney(), total: 2, flow_total: 0, status_event_count: 0,
+    nodes: [{ ...exampleJourney().nodes[0], value: 0 }], links: [],
+  });
+  render(<JourneyPage applications={applications} />);
+  const region = await screen.findByRole("region", { name: "Export" });
+  expect(within(region).getAllByRole("button").map((button) => button.textContent)).toEqual(["Download CSV"]);
+});
+
+test("while new filters load, the previous journey is not shown, titled with the new filters, or exportable", async () => {
+  const chart = await renderPage();
+  expect(within(chart).getByRole("button", { name: "Interviewing → Offer: 1 application" })).toBeInTheDocument();
+  let resolve!: (journey: ReturnType<typeof exampleJourney>) => void;
+  vi.mocked(getJourney).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  fireEvent.change(screen.getByLabelText("Role type"), { target: { value: "internship" } });
+  expect(await screen.findByRole("status")).toHaveTextContent("Loading journey");
+  expect(screen.queryByRole("group", { name: /Journey of/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Export" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Show \d+ in Applications/ })).not.toBeInTheDocument();
+  await act(async () => { resolve(exampleJourney({ flow_total: 4 })); });
+  expect(await screen.findByRole("group", { name: /Journey of All cycles: 4 applications/ })).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Export" })).toBeInTheDocument();
+});

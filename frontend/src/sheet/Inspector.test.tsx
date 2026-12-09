@@ -426,3 +426,81 @@ test("Merge stays reachable from the inspector", async () => {
   expect(within(inspector()).getByRole("heading", { name: "Merge duplicate" })).toBeInTheDocument();
   expect(within(inspector()).getByRole("option", { name: "Globex · Analyst" })).toBeInTheDocument();
 });
+
+test("Escape in a pending review's form cancels that form only; the panel stays open with focus on the card", async () => {
+  const review: ReviewItem = {
+    message_id: "review-1", reason: "ambiguous_application", evidence: "Synthetic interview note",
+    received_at: null, thread_id: null, source_url: null, subject: null, sender: null,
+    application_id: "app-1", proposed_status: "offer", proposed_season: null, proposed_year: null, review_version: 4,
+  };
+  render(<Sheet applications={[acme, globex]} reviews={[review]} onReload={vi.fn()} mode="live" />);
+  openFromMenu();
+  fireEvent.click(within(inspector()).getByRole("button", { name: "Edit first" }));
+  const role = within(inspector()).getByRole("textbox", { name: "Role" });
+  fireEvent.change(role, { target: { value: "Typed in the review form" } });
+  fireEvent.keyDown(role, { key: "Escape" });
+
+  expect(inspector()).toBeInTheDocument();
+  expect(within(inspector()).queryByRole("button", { name: "Save review changes" })).not.toBeInTheDocument();
+  expect(document.activeElement).toHaveClass("triage-card");
+  expect(inspector()).toContainElement(document.activeElement as HTMLElement);
+});
+
+test("Escape in the merge form closes the merge form only and returns focus to Merge", () => {
+  render(<Sheet applications={[acme, globex]} reviews={[]} onReload={vi.fn()} mode="live" />);
+  openFromMenu();
+  fireEvent.click(within(inspector()).getByRole("button", { name: "Merge with another row" }));
+  const select = within(inspector()).getByRole("combobox");
+  fireEvent.keyDown(select, { key: "Escape" });
+
+  expect(inspector()).toBeInTheDocument();
+  expect(within(inspector()).queryByRole("heading", { name: "Merge duplicate" })).not.toBeInTheDocument();
+  expect(within(inspector()).getByRole("button", { name: "Merge with another row" })).toHaveFocus();
+});
+
+test("a grid edit and an inspector edit to the same row are sent one after the other, the second with the new version", async () => {
+  let finishFirst: (saved: Application) => void = () => {};
+  vi.mocked(updateApplication)
+    .mockImplementationOnce(() => new Promise((resolve) => { finishFirst = resolve; }))
+    .mockResolvedValueOnce({ ...acme, role: "Grid role", company: "Inspector Co", version: 4 });
+  render(<Sheet applications={[acme, globex]} reviews={[]} onReload={vi.fn()} mode="live" />);
+  openFromMenu();
+
+  const grid = within(screen.getByRole("table"));
+  fireEvent.click(grid.getByRole("button", { name: /^Edit Role: .*Acme/ }));
+  const gridEditor = grid.getByRole("textbox", { name: "Role" });
+  fireEvent.change(gridEditor, { target: { value: "Grid role" } });
+  fireEvent.keyDown(gridEditor, { key: "Enter" });
+  await waitFor(() => expect(updateApplication).toHaveBeenCalledTimes(1));
+
+  fireEvent.click(within(inspector()).getByRole("button", { name: /^Edit Company:/ }));
+  const panelEditor = within(inspector()).getByRole("textbox", { name: "Company" });
+  fireEvent.change(panelEditor, { target: { value: "Inspector Co" } });
+  fireEvent.keyDown(panelEditor, { key: "Enter" });
+  await act(async () => {});
+  expect(updateApplication).toHaveBeenCalledTimes(1);
+
+  await act(async () => finishFirst({ ...acme, role: "Grid role", version: 3 }));
+  await waitFor(() => expect(updateApplication).toHaveBeenCalledTimes(2));
+  expect(vi.mocked(updateApplication).mock.calls).toEqual([
+    ["app-1", { expected_version: 2, role: "Grid role" }],
+    ["app-1", { expected_version: 3, company: "Inspector Co" }],
+  ]);
+});
+
+test("Escape cancels only the card whose action is open; on another card it closes the panel as usual", () => {
+  const first: ReviewItem = {
+    message_id: "review-1", reason: "ambiguous_application", evidence: "First synthetic note",
+    received_at: null, thread_id: null, source_url: null, subject: null, sender: null,
+    application_id: "app-1", proposed_status: "offer", proposed_season: null, proposed_year: null, review_version: 4,
+  };
+  const second: ReviewItem = { ...first, message_id: "review-2", evidence: "Second synthetic note" };
+  render(<Sheet applications={[acme, globex]} reviews={[first, second]} onReload={vi.fn()} mode="live" />);
+  openFromMenu();
+  const [firstCard, secondCard] = within(inspector()).getAllByRole("article");
+  fireEvent.click(within(firstCard).getByRole("button", { name: "Edit first" }));
+  expect(within(firstCard).getByRole("button", { name: "Save review changes" })).toBeInTheDocument();
+
+  fireEvent.keyDown(within(secondCard).getByRole("button", { name: "Edit first" }), { key: "Escape" });
+  expect(screen.queryByRole("complementary", { name: /Acme/ })).not.toBeInTheDocument();
+});

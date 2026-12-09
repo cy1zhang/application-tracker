@@ -97,7 +97,8 @@ test("PNG reports a canvas that can't produce an image", async () => {
   await expect(svgToPngBlob("<svg/>", 100, 100)).rejects.toThrow("Could not create the PNG");
 });
 
-test("downloadBlob clicks a link with the file name and frees the URL", () => {
+test("downloadBlob clicks a link with the file name and frees the URL only after the download has started", () => {
+  vi.useFakeTimers();
   const created = vi.fn(() => "blob:file");
   const revoked = vi.fn();
   vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: created, revokeObjectURL: revoked }));
@@ -107,6 +108,9 @@ test("downloadBlob clicks a link with the file name and frees the URL", () => {
   });
   downloadBlob(new Blob(["x"]), "journey-2026-12-07.csv");
   expect(clicked).toEqual([{ download: "journey-2026-12-07.csv", href: "blob:file" }]);
-  expect(revoked).toHaveBeenCalledWith("blob:file");
   expect(document.querySelector("a[download]")).toBeNull();
+  expect(revoked).not.toHaveBeenCalled();
+  vi.runAllTimers();
+  expect(revoked).toHaveBeenCalledWith("blob:file");
+  vi.useRealTimers();
 });

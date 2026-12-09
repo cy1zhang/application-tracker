@@ -92,5 +92,6 @@ export function downloadBlob(blob: Blob, filename: string) {
   document.body.append(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  // After click() the browser may still be reading the blob; free it once the download has started.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }

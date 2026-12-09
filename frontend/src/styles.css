@@ -220,6 +220,10 @@ select {
 
 .nav-badge--accent { background: var(--color-accent); color: var(--color-on-accent); }
 
+/* The page links' disclosure button: shown only in the compact top bar (max-width: 760px below). */
+.nav-menu { position: relative; display: flex; align-items: center; min-width: 0; }
+.top-bar .nav-menu-toggle { display: none; }
+
 .top-bar button {
   display: inline-flex;
   align-items: center;
@@ -273,6 +277,13 @@ select {
 .automation-ai { min-width: 0; font-size: var(--text-sm); line-height: 1.3; color: var(--color-text-muted); }
 .automation-ai a { color: inherit; }
 .automation-ai--warn { color: var(--color-warning); font-weight: 600; }
+.automation-warn-icon { display: none; }
+/* One-row bar: room for the status is tight, so the AI notice drops " for AI" and, while it warns, the Gmail pill drops
+   its last-sync detail (Settings shows both); this keeps the bar ≤ 56 px. Screen readers still read the full text. */
+@media (min-width: 1440px) {
+  .automation-long--wide,
+  .automation-status:has(.automation-ai--warn) .automation-sync-detail { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+}
 .automation-error { font-size: var(--text-sm); color: var(--color-danger); }
 
 .user-menu { position: relative; }
@@ -883,6 +894,8 @@ tbody tr:last-child td {
   font-size: var(--text-sm);
 }
 .status-totals { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); flex: 1; }
+.sheet-page > .status-totals { margin: var(--space-2) 0; }
+.sheet-empty { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .status-totals-label { margin-right: 6px; color: var(--color-text-muted); }
 .status-total { height: 24px; padding: 0 var(--space-2); border-color: transparent; background: transparent; font-size: var(--text-sm); }
 .sheet-sort-note { color: var(--color-text-muted); }
@@ -1165,6 +1178,26 @@ tbody tr:last-child td {
   .automation-ai { flex: 1 1 200px; }
 }
 @media (max-width: 760px) {
+  /* The page links no longer fit on one row: a "Menu" button naming the current page opens them as a list below it.
+     The links follow the button in DOM order, so Tab moves from the button into the open list. */
+  .top-bar > .top-bar-nav { overflow: visible; }
+  .top-bar .nav-menu-toggle { display: inline-flex; gap: var(--space-2); height: 32px; font-weight: 600; }
+  .nav-menu:not([data-open]) .nav-list { display: none; }
+  .nav-menu .nav-list {
+    position: absolute;
+    top: calc(100% + var(--space-1));
+    left: 0;
+    z-index: 20;
+    flex-direction: column;
+    min-width: 220px;
+    padding: var(--space-1);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+  }
+  .nav-menu .nav-link { display: flex; justify-content: space-between; width: 100%; border-radius: var(--radius-md); }
+  .nav-menu .nav-link[aria-current="page"] { background: var(--color-accent-subtle); box-shadow: inset 3px 0 0 var(--color-accent); }
   .app-shell { width: 100%; border: 0; }
   .content { padding: 28px 20px 48px; }
   .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1180,12 +1213,15 @@ tbody tr:last-child td {
   .form-grid > .field:nth-child(-n + 2) { grid-column: auto; }
 }
 @media (max-width: 560px) {
-  /* Two short rows: mark and nav; then status (one line, scrolls sideways; its action comes first) and account. */
+  /* Two short rows: mark and the page menu; then status (short words on one line; its action comes first) and account. */
   .top-bar { gap: 0 var(--space-2); min-height: 0; padding: var(--space-1) var(--space-3); }
   .top-bar-wordmark-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .top-bar > .automation-status { flex-wrap: nowrap; overflow-x: auto; padding-block: var(--space-1); scrollbar-width: thin; }
-  .automation-sync-detail { display: none; }
-  .automation-ai { flex: none; white-space: nowrap; }
+  /* Status condensed to short words (the rest stays for screen readers); wraps rather than clipping if still too long. */
+  .top-bar > .automation-status { flex-wrap: wrap; gap: var(--space-1) var(--space-2); padding-block: var(--space-1); }
+  .automation-sync-detail,
+  .automation-long { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .automation-ai { flex: 0 1 auto; }
+  .automation-warn-icon { display: inline; margin-right: var(--space-1); vertical-align: -1px; }
 }
 @media (max-width: 480px) {
   .content { padding: 20px 12px 40px; }
@@ -1344,6 +1380,8 @@ tbody tr:last-child td {
 .inspector-source { display: block; color: var(--color-text-secondary); font-size: var(--text-md); line-height: 32px; }
 .inspector .triage-notice, .inspector .review-error { margin-top: var(--space-4); }
 .inspector-reviews { display: grid; gap: var(--space-3); margin-top: var(--space-5); }
+/* Marks which review a card belongs to (for Escape); adds no box, so the cards stay grid items. */
+.inspector-review { display: contents; }
 .inspector .triage-card { border-color: var(--color-accent-border); background: var(--color-accent-subtle); }
 .inspector .triage-question { font-size: var(--text-lg); }
 .inspector-history-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); margin: var(--space-6) 0 var(--space-3); }

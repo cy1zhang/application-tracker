@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from "react";
 
 import { createApplication, getSettings, listAiChanges, listRecentChanges } from "../api/client";
 import type { AiChange, Application, ApplicationCreate, ApplicationValues, AutoApplyMode, RecentChange, ReviewItem } from "../api/types";
@@ -18,7 +18,8 @@ import { SheetGrid, renderedRows, type ActiveCell } from "./SheetGrid";
 import { QuickFilters, StatusTotals } from "./StatusFilters";
 import { GRID_COLUMNS, columnLetter, useHiddenColumns } from "./columns";
 import { RECENT_CHANGE_DAYS, recentFields } from "./recentChanges";
-import { sortApplications, type SortKey } from "./sorting";
+import { useRowSaves } from "./rowSaves";
+import { keepOrder, sortApplications, type SortKey } from "./sorting";
 import { usePlanApply } from "./usePlanApply";
 import { previousVisit } from "./visits";
 
@@ -65,6 +66,9 @@ export function Sheet({ applications, reviews, onReload, mode, onModeChange, onA
   // After the inspector closes, focus returns to this row's actions control (or the grid's Tab stop if it's gone).
   const [refocusRow, setRefocusRow] = useState<string | null>(null);
   const workspace = useRef<HTMLDivElement>(null);
+  // One save queue for the grid and the inspector: both edit the same rows, and each save must see the version the
+  // one before it produced.
+  const saveApplication = useRowSaves();
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [sortKey, setSortKey] = useState<SortKey>("updated_at");
   const [direction, setDirection] = useState<"asc" | "desc">("desc");
@@ -85,7 +89,13 @@ export function Sheet({ applications, reviews, onReload, mode, onModeChange, onA
   // Rows picked on the Journey page (route state); a new pick drops grid filters that could hide them.
   const journey = useJourneyGridFilter(() => setFilters(DEFAULT_FILTERS));
   const journeyRows = inJourneyFilter(applications, journey.filter);
-  const visible = sortApplications(filterApplications(journeyRows, filters), sortKey, direction);
+  // Row order kept while focus is in the grid or the inspector: the ids as ordered when focus entered them, so a reload
+  // after an edit (which bumps Last update) doesn't move the row away. Released when focus leaves both (or the grid
+  // unmounts), and on a column sort or Default order. Filters and grouping (by status) still apply; rows new since
+  // then follow the kept ones.
+  const [frozenOrder, setFrozenOrder] = useState<string[] | null>(null);
+  const sorted = sortApplications(filterApplications(journeyRows, filters), sortKey, direction);
+  const visible = frozenOrder === null ? sorted : keepOrder(sorted, frozenOrder);
   const unparsedReviews = reviews.filter((review) => !isDecisionReview(review));
   const decisionReviews = reviews.filter(isDecisionReview);
   const changeLog = aiChanges.filter((change) => change.action !== "ignored");
@@ -187,13 +197,39 @@ export function Sheet({ applications, reviews, onReload, mode, onModeChange, onA
     setFilters((current) => ({ ...current, [key]: value }));
   }
 
+  /** The empty state's way out: every grid filter and the Journey pick go; focus moves to Search, which stays. */
+  function clearFilters() {
+    setFilters(DEFAULT_FILTERS);
+    journey.clear();
+    document.getElementById("sheet-search")?.focus();
+  }
+
+  /** Where focus keeps the row order: the grid and the inspector. */
+  function inOrderRegion(node: EventTarget | null): boolean {
+    return node instanceof Element && node.closest(".sheet-grid-scroll, .inspector") !== null;
+  }
+
+  function keepOrderOnFocus(event: FocusEvent) {
+    if (!inOrderRegion(event.target)) return;
+    setFrozenOrder((current) => current ?? sorted.map((application) => application.application_id));
+  }
+
+  function releaseOrderOnBlur(event: FocusEvent) {
+    if (!inOrderRegion(event.target)) return;
+    // No next target: focus dropped to the page, or the window lost focus (the element stays active then).
+    const next = event.relatedTarget ?? document.activeElement;
+    if (!inOrderRegion(next)) setFrozenOrder(null);
+  }
+
   function sortBy(key: SortKey) {
+    setFrozenOrder(null);
     setExplicitSort(true);
     if (key === sortKey) setDirection((current) => current === "asc" ? "desc" : "asc");
     else { setSortKey(key); setDirection("asc"); }
   }
 
   function defaultOrder() {
+    setFrozenOrder(null);
     setExplicitSort(false);
     setSortKey("updated_at");
     setDirection("desc");
@@ -256,7 +292,7 @@ export function Sheet({ applications, reviews, onReload, mode, onModeChange, onA
           return next;
         })}>Dismiss</button>
       </div>)}
-      <div ref={workspace} className="sheet-workspace" hidden={page !== "applications"} data-inspector-open={page === "applications" && !creating && inspectorId !== null ? "" : undefined}>
+      <div ref={workspace} className="sheet-workspace" onFocus={keepOrderOnFocus} onBlur={releaseOrderOnBlur} hidden={page !== "applications"} data-inspector-open={page === "applications" && !creating && inspectorId !== null ? "" : undefined}>
         {page === "applications" && (creating ? (
           <section className="page" aria-labelledby="create-title">
             <h1 id="create-title">New application</h1>
@@ -283,10 +319,14 @@ export function Sheet({ applications, reviews, onReload, mode, onModeChange, onA
                 <span className="sheet-legend-swatch" aria-hidden="true" /><span id={recentLegendId}>Changed by automation in the last {RECENT_CHANGE_DAYS} days</span>
               </p>}
             </div>
+            {/* Above the grid (not in the footer) so progress shows on the first screen. */}
+            {applications.length > 0 && <StatusTotals applications={journeyRows} filters={filters} onChange={setFilters} />}
             {visible.length > 0 && <ProvenanceStrip application={activeColumn ? gridRows[activeRowIndex] : null} column={activeColumn} cellRef={activeColumn ? `${columnLetter(activeColumn.key)}${activeRowIndex + 1}` : null} onViewHistory={openInspector} />}
-            {visible.length === 0 ? <p className="empty">{applications.length === 0 ? "No applications yet." : "No applications match these filters."}</p> : <SheetGrid applications={visible} columns={visibleColumns} activeCell={activeCell} onActiveCellChange={setActiveCell} allApplications={applications} pinActive={!explicitSort} newSince={lastVisit} recentChanges={recentChanges} recentHintId={recentLegendId} sortKey={sortKey} direction={direction} onSort={sortBy} onSelect={openInspector} onReload={onReload} onSaveError={recordSaveError} onEditStart={clearSaveError} />}
+            {visible.length === 0 ? (applications.length === 0 ? <p className="empty">No applications yet.</p> : <div className="sheet-empty">
+              <p className="empty">No applications match these filters.</p>
+              <button type="button" onClick={clearFilters}>Clear filters</button>
+            </div>) : <SheetGrid applications={visible} columns={visibleColumns} activeCell={activeCell} onActiveCellChange={setActiveCell} allApplications={applications} pinActive={!explicitSort} newSince={lastVisit} recentChanges={recentChanges} recentHintId={recentLegendId} sortKey={sortKey} direction={direction} onSort={sortBy} onSelect={openInspector} onReload={onReload} saveApplication={saveApplication} onSaveError={recordSaveError} onEditStart={clearSaveError} onUnmount={() => setFrozenOrder(null)} />}
             {applications.length > 0 && <footer className="sheet-footer">
-              <StatusTotals applications={journeyRows} filters={filters} onChange={setFilters} />
               <span className="sheet-sort-note">Sorted by {GRID_COLUMNS.find((column) => column.key === sortKey)?.label}</span>
               {explicitSort && <button type="button" className="filter-button" onClick={defaultOrder}>Default order</button>}
             </footer>}
@@ -303,6 +343,7 @@ export function Sheet({ applications, reviews, onReload, mode, onModeChange, onA
           aiChanges={aiChanges}
           onAiChanged={aiChanged}
           onReload={onReload}
+          saveApplication={saveApplication}
           onSaveError={recordSaveError}
           onEditStart={clearSaveError}
           onDraftChange={(fields) => { inspectorDrafts.current = fields; }}

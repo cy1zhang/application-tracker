@@ -36,6 +36,8 @@ from app.domain.journey import (
     JourneyBucket,
     JourneyLink,
     JourneyNode,
+    JourneyStatusChange,
+    JourneyStatusHistory,
     Outcome,
 )
 from app.repositories.applications import ApplicationRepository
@@ -154,19 +156,33 @@ def build_journey(
     remaining: Counter[str] = Counter()
     flow_total = 0
     status_event_count = 0
+    status_history: list[JourneyStatusHistory] = []
 
     for application in applications:
         scope = _scope(application, filters)
         if scope is None:
-            continue
-        if scope != "flow":
-            buckets[scope].append(application.application_id)
             continue
         history = sorted(
             (event for event in events_for(application.application_id)
              if "status" in event.changes),
             key=lambda event: (event.occurred_at, event.event_id),
         )
+        if history:
+            status_history.append(JourneyStatusHistory(
+                application_id=application.application_id,
+                changes=[
+                    JourneyStatusChange(
+                        at=event.occurred_at,
+                        from_status=event.changes["status"].before,
+                        to_status=event.changes["status"].after,
+                        origin=event.origin,
+                    )
+                    for event in history
+                ],
+            ))
+        if scope != "flow":
+            buckets[scope].append(application.application_id)
+            continue
         status_event_count += len(history)
         path = _path(
             application, application.status, history, filters.no_response_days, now
@@ -214,6 +230,7 @@ def build_journey(
             for (source, target), ids in ordered_links
         ],
         excluded=excluded,
+        status_history=sorted(status_history, key=lambda item: item.application_id),
     )
 
 

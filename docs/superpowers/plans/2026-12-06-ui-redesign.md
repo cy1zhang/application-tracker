@@ -91,9 +91,9 @@ _None yet._
 - [x] P4 Needs you (B): question-first cards per review reason, friendly labels (no raw enums), candidate rows
       for matching ("matches 3 of your 19 X rows — which one?"), compact evidence; Ignored mail with subject +
       snippet, bulk dismiss non-recruiting, per-sender "Always ignore" (owner-scoped; cross-user + stale tests).
-- [ ] P5 History inspector (C): right panel for the selected row; editable fields; timeline with origin
+- [x] P5 History inspector (C): right panel for the selected row; editable fields; timeline with origin
       (you/rules/AI), before→after, "Open email", Undo; inline pending review for that row.
-- [ ] P6 Journey (C): read-only owner-scoped aggregation endpoint from history events → stage transitions;
+- [x] P6 Journey (C): read-only owner-scoped aggregation endpoint from history events → stage transitions;
       nodes Applied → OA → Interviewing (→ rounds) → Offer (→ Accepted/Declined manual), exits Rejected/Withdrawn
       per stage, "No response" = still applied with no update after N days (default 30); unknown status/cycle
       counted separately and labeled, never guessed; filters cycle/role type/date range; band click filters the
@@ -206,6 +206,17 @@ _None yet._
   counts follow the pick. Exports: SankeyMATIC text (unknowns as `//` comments), standalone SVG, 2× PNG, CSV
   (RFC 4180, formula-injection guard); dated history added in Task 6.4. · Brief + unknowns never inferred. ·
   Live-data latency unmeasured.
+- 2026-12-08 · P5 inspector and follow-ups: the inspector renders beside the grid (not in a row), opened by
+  Shift+Enter on the active row, the row menu or the strip's "View history"; Esc returns focus to the row's actions.
+  Inspector fields commit on blur like cells; only an unsaveable draft (invalid year) prompts. The grid and inspector
+  share one save queue. Row order freezes while focus is in the grid or inspector. Narrow screens (≤760 px) get a
+  "Menu" disclosure; ≤560 px status text is shortened; at ≥1440 px the visible AI/Gmail wording is shortened so the
+  header stays ≤56 px (full sentences stay accessible); 1024 px keeps the two-row header (89 px) by design. The
+  totals bar sits above the grid. Ignored mail lists always-ignore rules independently of mail. · App-use p34 +
+  Codex. · Close/row switch still discards an open review/merge form.
+- 2026-12-08 · P6 commit after the owner-ordered stop: cd51b0b held the reviewed P5/P6 part; Task 6.4 (resumed from
+  `claude/redesign-wip`, now superseded) and Task 5.2b complete P5/P6 in the next commit. Codex static review of
+  cd51b0b found 5 P2s, all fixed in 6.4/5.2b. · Owner instruction. · Two commits for P5/P6.
 - 2026-12-06 · Per-phase commits: implementers do NOT commit; the orchestrator snapshots the working tree as
   unreferenced commit objects (`refs/sdd/snap`, never pushed) to produce per-task review diffs, and makes one commit
   per verified phase. · Owner commit rule + per-task review still needs diffs. · None on the branch history.
@@ -257,6 +268,16 @@ _None yet._
   fixed by 5.1, 1 by 5.2a; tests now normal). Tree checks before the commit: backend ruff clean, pytest 1582 passed;
   frontend lint/typecheck/build clean, vitest 593/593. NOT verified: Codex static review of this commit, P6 Codex
   dynamic/formal tests, app-use passes after P5/P6, real data.
+
+- P5 + P6 complete (Tasks 5.2b, 6.4 on top of cd51b0b): task reviews clean (5.2b after one fix round: 1440 header
+  height; 6.4 first pass). Codex static review of cd51b0b: 5 P2s (stale Journey data while loading, skipping bands
+  crossing nodes, CSV hidden when nothing to draw, Esc in inline forms, separate save queues) — all fixed with
+  tests. Codex dynamic + formal P6: 86 tests (conservation over 400 histories / 80,200 pairs / 5,600 combinations,
+  unknown-never-inferred over 960 seeded cases, owner isolation of journey/recent-changes/sender rules,
+  recent-change windows) — no product bugs; one CSV test adapted to 6.4's second section. Tree checks: backend ruff
+  clean, pytest 1649 passed, `evaluation.run --check` 0; frontend lint/typecheck/build clean, vitest 658/658,
+  `npm audit` 0; `scripts/test_deploy.py` OK. `sam validate` not run (sam not installed locally). App-use p56 and
+  Codex static of this commit: see below. NOT verified: real data.
 
 ## Global constraints (every task)
 

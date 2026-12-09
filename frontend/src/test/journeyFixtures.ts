@@ -45,6 +45,25 @@ export function exampleJourney(overrides: Partial<Journey> = {}): Journey {
       { key: "unknown_date", label: "Unknown application date", count: 0, application_ids: [] },
       { key: "unknown_status", label: "Unknown status", count: 1, application_ids: ["a6"] },
     ],
+    status_history: [
+      { application_id: "a1", changes: [{ at: "2026-09-20T10:00:00Z", from: null, to: "applied", origin: "user" }] },
+      {
+        application_id: "a4",
+        changes: [
+          { at: "2026-09-02T09:30:00Z", from: null, to: "applied", origin: "user" },
+          { at: "2026-09-20T14:05:00Z", from: "applied", to: "oa_received", origin: "rules" },
+          { at: "2026-10-03T08:00:00Z", from: "oa_received", to: "interviewing", origin: "ai" },
+          { at: "2026-11-01T16:45:00Z", from: "interviewing", to: "rejected", origin: "user" },
+        ],
+      },
+      {
+        application_id: "a6",
+        changes: [
+          { at: "2026-09-05T12:00:00Z", from: null, to: "applied", origin: "user" },
+          { at: "2026-09-06T12:00:00Z", from: "applied", to: null, origin: "user" },
+        ],
+      },
+    ],
     ...overrides,
   };
 }
@@ -71,5 +90,6 @@ export function lopsidedJourney(): Journey {
       { key: "unknown_date", label: "Unknown application date", count: 0, application_ids: [] },
       { key: "unknown_status", label: "Unknown status", count: 0, application_ids: [] },
     ],
+    status_history: [],
   };
 }
