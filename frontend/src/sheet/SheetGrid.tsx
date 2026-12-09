@@ -192,7 +192,7 @@ export function SheetGrid({ applications, columns = GRID_COLUMNS, allApplication
   let rowNumber = 0;
 
   return (
-    <div className="sheet-grid-scroll" role="region" aria-label="Applications grid">
+    <div className="sheet-grid-scroll" role="region" aria-label="Applications grid" tabIndex={-1}>
       <table ref={table} className="sheet-grid" onKeyDown={handleKeyDown}>
         <thead>
           <tr className="sheet-letter-row" aria-hidden="true">

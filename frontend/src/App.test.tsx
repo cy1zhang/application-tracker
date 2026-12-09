@@ -634,3 +634,31 @@ test("returning to Applications re-checks a plan that the server has since appli
   follow("Settings");
   expect(screen.getByText("Automatic tracking is on.")).toBeInTheDocument();
 });
+
+test("a Skip to sheet button is the first Tab stop on Applications and moves focus into the grid (Task 8.2)", async () => {
+  vi.mocked(listAllApplications).mockResolvedValue([internship, coop]);
+  render(<App />);
+  await screen.findByRole("cell", { name: "Acme" });
+
+  const skip = screen.getByRole("button", { name: "Skip to sheet" });
+  const tabbable = [...document.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex='0']")]
+    .filter((element) => !element.hasAttribute("disabled") && element.tabIndex >= 0);
+  expect(tabbable[0]).toBe(skip);
+  fireEvent.click(skip);
+  const grid = screen.getByRole("table");
+  expect(grid).toContainElement(document.activeElement as HTMLElement);
+  expect(document.activeElement).toHaveAttribute("tabindex", "0");
+
+  follow("Settings");
+  expect(screen.queryByRole("button", { name: "Skip to sheet" })).not.toBeInTheDocument();
+});
+
+test("Skip to sheet falls back to the grid region when no cell is a Tab stop (Task 8.2 follow-up)", async () => {
+  vi.mocked(listAllApplications).mockResolvedValue([internship]);
+  render(<App />);
+  await screen.findByRole("cell", { name: "Acme" });
+  // As with an empty list: nothing in the grid is in the Tab order.
+  document.querySelectorAll(".sheet-grid [tabindex='0']").forEach((element) => element.setAttribute("tabindex", "-1"));
+  fireEvent.click(screen.getByRole("button", { name: "Skip to sheet" }));
+  expect(screen.getByRole("region", { name: "Applications grid" })).toHaveFocus();
+});

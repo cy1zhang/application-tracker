@@ -85,7 +85,13 @@ function AiSuggestion({ proposal }: { proposal: AiProposal }) {
   );
 }
 
-function CandidateRow({ row, showCompany, busy, onAttach }: { row: Application; showCompany: boolean; busy: boolean; onAttach: () => void }) {
+type CandidateRowProps = {
+  row: Application; showCompany: boolean; busy: boolean; onAttach: () => void;
+  /** The button's text and accessible name; Attach by default (the merge form picks a duplicate with it too). */
+  action?: string; actionName?: string;
+};
+
+export function CandidateRow({ row, showCompany, busy, onAttach, action = "Attach", actionName = `Attach to ${rowName(row)}` }: CandidateRowProps) {
   const cycle = row.season !== null || row.year !== null ? formatCycle(row.season, row.year) : "Cycle unknown";
   const applied = row.application_date ? ` · Applied ${formatDate(row.application_date)}` : "";
   return (
@@ -93,7 +99,7 @@ function CandidateRow({ row, showCompany, busy, onAttach }: { row: Application; 
       <span className="triage-candidate__name">{showCompany ? rowName(row) : row.role?.trim() || "Role unknown"}</span>
       <span className="triage-candidate__meta">{cycle}{applied}</span>
       <StatusChip status={row.status} />
-      <button type="button" disabled={busy} aria-label={`Attach to ${rowName(row)}`} onClick={onAttach}>Attach</button>
+      <button type="button" disabled={busy} aria-label={actionName} onClick={onAttach}>{action}</button>
     </li>
   );
 }

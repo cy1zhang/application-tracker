@@ -11,7 +11,7 @@ import { ReviewQueue } from "../reviews/ReviewQueue";
 import { AiChangesTab } from "./AiChangesTab";
 import { ColumnChooser } from "./ColumnChooser";
 import { EDITABLE_FIELD_LABELS, type EditableField } from "./EditableCell";
-import { Inspector } from "./Inspector";
+import { Inspector, type InspectorDrafts } from "./Inspector";
 import { PlanBanner } from "./PlanBanner";
 import { ProvenanceStrip } from "./ProvenanceStrip";
 import { SheetGrid, renderedRows, type ActiveCell } from "./SheetGrid";
@@ -61,8 +61,12 @@ export function Sheet({ applications, reviews, onReload, mode, onModeChange, onA
   // The row open in the inspector; it stays open (hidden) while another page is shown.
   const [inspectorId, setInspectorId] = useState<string | null>(null);
   const [inspectorFocus, setInspectorFocus] = useState(0);
-  // Inspector fields whose draft can't be saved (any other draft is saved on blur, as in a cell, before focus leaves).
-  const inspectorDrafts = useRef<EditableField[]>([]);
+  // Inspector fields whose draft can't be saved as typed or whose save failed (any other draft is saved on blur, as in
+  // a cell, before focus leaves).
+  const inspectorDrafts = useRef<InspectorDrafts>({});
+  // Saves the inspector's editors have in flight; leaving the panel waits for them so a failed save keeps its draft.
+  const inspectorSaves = useRef(new Set<Promise<EditableField | null>>());
+  const leaveRequest = useRef(0);
   // After the inspector closes, focus returns to this row's actions control (or the grid's Tab stop if it's gone).
   const [refocusRow, setRefocusRow] = useState<string | null>(null);
   const workspace = useRef<HTMLDivElement>(null);
@@ -242,27 +246,66 @@ export function Sheet({ applications, reviews, onReload, mode, onModeChange, onA
     openInspector(created.application_id);
   }
 
-  /** Whether the inspector may drop a draft that couldn't be saved (asks when there is one). */
-  function confirmDiscard(): boolean {
-    const fields = inspectorDrafts.current;
+  function trackInspectorSave(save: Promise<EditableField | null>) {
+    const saves = inspectorSaves.current;
+    saves.add(save);
+    void save.then(() => saves.delete(save));
+  }
+
+  /** Whether the inspector may drop its drafts (asks when one would be lost). `failed`: fields whose save just failed. */
+  function confirmDiscard(failed: EditableField[] = []): boolean {
+    const drafts: InspectorDrafts = { ...inspectorDrafts.current };
+    for (const field of failed) drafts[field] = "unsaved";
+    const fields = Object.keys(drafts) as EditableField[];
     if (fields.length === 0) return true;
-    return window.confirm(`Your change to ${fields.map((field) => EDITABLE_FIELD_LABELS[field]).join(", ")} can't be saved as typed. Discard it?`);
+    const named = (kind: "unsaveable" | "unsaved") => fields.filter((field) => drafts[field] === kind).map((field) => EDITABLE_FIELD_LABELS[field]).join(", ");
+    const reasons = [named("unsaveable") && `${named("unsaveable")} can't be saved as typed`, named("unsaved") && `${named("unsaved")} couldn't be saved`].filter(Boolean);
+    return window.confirm(`Your change to ${reasons.join(", and ")}. Discard ${fields.length > 1 ? "them" : "it"}?`);
+  }
+
+  /** Runs `leave` once the inspector's saves in flight settle, asking first if a draft would be lost. Only the latest
+   *  request to leave runs. */
+  function leaveInspector(leave: () => void) {
+    const request = ++leaveRequest.current;
+    const pending = [...inspectorSaves.current];
+    const decide = (failed: (EditableField | null)[]) => {
+      if (request !== leaveRequest.current) return;
+      if (!confirmDiscard(failed.filter((field): field is EditableField => field !== null))) return;
+      inspectorDrafts.current = {};
+      inspectorSaves.current = new Set();
+      leave();
+    };
+    if (pending.length === 0) decide([]);
+    else void Promise.all(pending).then(decide);
   }
 
   function openInspector(applicationId: string) {
-    if (applicationId !== inspectorId) {
-      if (!confirmDiscard()) return;
-      inspectorDrafts.current = [];
-      setInspectorId(applicationId);
+    if (applicationId === inspectorId) {
+      leaveRequest.current += 1; // reopening the row cancels a close still waiting on a save
+      setInspectorFocus((current) => current + 1);
+      return;
     }
-    setInspectorFocus((current) => current + 1);
+    leaveInspector(() => {
+      setInspectorId(applicationId);
+      setInspectorFocus((current) => current + 1);
+    });
   }
 
   function closeInspector(removed = false) {
-    if (inspectorId === null || (!removed && !confirmDiscard())) return;
-    inspectorDrafts.current = [];
-    setInspectorId(null);
-    setRefocusRow(inspectorId);
+    if (inspectorId === null) return;
+    const close = () => {
+      setInspectorId(null);
+      setRefocusRow(inspectorId);
+    };
+    if (!removed) {
+      leaveInspector(close);
+      return;
+    }
+    // The row no longer exists: nothing left to save or protect.
+    leaveRequest.current += 1;
+    inspectorDrafts.current = {};
+    inspectorSaves.current = new Set();
+    close();
   }
 
   useLayoutEffect(() => {
@@ -346,7 +389,8 @@ export function Sheet({ applications, reviews, onReload, mode, onModeChange, onA
           saveApplication={saveApplication}
           onSaveError={recordSaveError}
           onEditStart={clearSaveError}
-          onDraftChange={(fields) => { inspectorDrafts.current = fields; }}
+          onDraftChange={(drafts) => { inspectorDrafts.current = drafts; }}
+          onSavePending={trackInspectorSave}
           onClose={closeInspector}
           focusRequest={inspectorFocus}
           hidden={page !== "applications" || creating}

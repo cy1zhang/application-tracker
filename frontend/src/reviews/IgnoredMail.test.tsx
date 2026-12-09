@@ -264,6 +264,8 @@ test("Dismiss all non-recruiting counts only mail your own sender rules cover, l
   fireEvent.click(bulk);
   expect(bulk).toHaveAttribute("aria-expanded", "true");
   const confirm = screen.getByRole("group", { name: /Dismiss 3 unreadable emails from senders you chose to always ignore\?/ });
+  // Task 8.2 (app-use p8): the confirm takes focus, as the rule-scope panel does.
+  expect(confirm).toHaveFocus();
   expect(within(confirm).getByText(/your sheet won't change/)).toBeInTheDocument();
   expect(within(within(confirm).getByRole("list", { name: "Senders to dismiss" })).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
     "deals@shop.example · 2 emails", "news@mail.shop.example · 1 email",

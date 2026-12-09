@@ -92,7 +92,11 @@ export function RowMenu({ application, candidates = [], onChanged, onInspect }: 
   }
 
   async function remove() {
-    if (!window.confirm(`Delete ${label}?`)) return;
+    if (!window.confirm(`Delete ${label}?`)) {
+      setOpen(false);
+      triggerRef.current?.focus();
+      return;
+    }
     setBusy(true);
     setError(null);
     let deleted = false;

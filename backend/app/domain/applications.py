@@ -176,6 +176,25 @@ class ApplicationPatch(BaseModel):
         return round_allowed(status, self.interview_round)
 
 
+class ApplicationRestore(ApplicationPatch):
+    """Undo's exact restoration of the values a row held before an AI change.
+
+    Built only on the server from a stored change record, never from a request
+    body. A row may legitimately hold a round at an early status (a status
+    change never clears or rejects the round it holds), so restoring that
+    stored status and round is not re-checked against the round rule; the
+    version guard and audit event still apply."""
+
+    @model_validator(mode="after")
+    def require_change(self) -> "ApplicationRestore":
+        if not self.updates():
+            raise ValueError("at least one application field is required")
+        return self
+
+    def round_allowed_at(self, current_status: ApplicationStatus | str | None) -> bool:
+        return True
+
+
 class MergeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

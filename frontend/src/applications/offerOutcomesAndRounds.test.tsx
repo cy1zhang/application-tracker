@@ -199,7 +199,7 @@ test("merging asks which round to keep when both rows know a different one", () 
   vi.mocked(mergeApplication).mockResolvedValue(kept);
   render(<MergeForm retained={kept} candidates={[duplicate]} onMerged={vi.fn().mockResolvedValue(undefined)} onCancel={() => {}} />);
 
-  fireEvent.change(screen.getByLabelText("Duplicate application"), { target: { value: "duplicate" } });
+  fireEvent.click(screen.getByRole("button", { name: "Choose Acme · Software Engineer Intern as the duplicate" }));
   fireEvent.click(screen.getByRole("button", { name: "Merge applications" }));
   expect(screen.getByRole("alert")).toHaveTextContent("Choose a value for Interview round.");
   fireEvent.change(screen.getByLabelText("Interview round"), { target: { value: "duplicate" } });

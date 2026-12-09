@@ -226,14 +226,13 @@ def _unsafe_context(
     for name, text in sections:
         if name not in found:
             continue
-        sentences = (part.strip() for part in re.split(r"[.!?;]", _normalize(text)))
-        containing = [part for part in sentences if quote in part]
-        if any(_INJECTION.search(part) for part in containing or [quote]):
+        spans = _sentence_spans(_normalize(text), quote)
+        if not spans:
+            return True  # fail closed: the quote's source cannot be located
+        containing = [sentence for sentence, _ in spans]
+        if any(_INJECTION.search(part) for part in containing):
             return True
-        if any(
-            not _supports(field, value, part[: part.index(quote) + len(quote)])
-            for part in containing
-        ):
+        if any(not _supports(field, value, prefix) for _, prefix in spans):
             return True
         # An interview invitation is read from the whole sentence too, so a
         # quoted prefix cannot hide a later condition. (Other statuses keep the
@@ -252,6 +251,35 @@ def _unsafe_context(
         ):
             return True
     return False
+
+
+_SENTENCE_END = ".!?;"
+
+
+def _sentence_spans(text: str, quote: str) -> list[tuple[str, str]]:
+    """Each occurrence of ``quote`` in ``text`` as (sentence, prefix).
+
+    The sentence runs from the boundary before the quote to the boundary after
+    it, so a quote that keeps its own end punctuation, or spans a boundary, is
+    still read with the rest of its sentence(s). The prefix runs from the
+    sentence start through the end of the quote.
+    """
+    spans = []
+    start = text.find(quote) if quote else -1
+    while start >= 0:
+        end = start + len(quote)
+        core_start, core_end = start, end
+        while core_start < core_end and text[core_start] in _SENTENCE_END + " ":
+            core_start += 1
+        while core_end > core_start and text[core_end - 1] in _SENTENCE_END + " ":
+            core_end -= 1
+        if core_start < core_end:
+            begin = max(text.rfind(char, 0, core_start) for char in _SENTENCE_END) + 1
+            ends = [text.find(char, core_end) for char in _SENTENCE_END]
+            finish = min((value for value in ends if value >= 0), default=len(text))
+            spans.append((text[begin:finish].strip(), text[begin:end].strip()))
+        start = text.find(quote, start + 1)
+    return spans
 
 
 _RANGE_AFTER = re.compile(r"\s?[-–/]\s?\d{2,4}")

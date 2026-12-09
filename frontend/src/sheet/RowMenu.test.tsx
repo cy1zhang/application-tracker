@@ -47,7 +47,11 @@ test("test_delete_confirms_and_sends_expected_version", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Delete row" }));
   expect(confirm).toHaveBeenCalledWith("Delete Acme · Engineer?");
   expect(fetchMock).not.toHaveBeenCalled();
+  // Task 8.2 (app-use p8): cancelling closes the menu and hands focus back to its trigger.
+  expect(screen.queryByRole("button", { name: "Delete row" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Row actions for Acme · Engineer" })).toHaveFocus();
 
+  openRowMenu();
   fireEvent.click(screen.getByRole("button", { name: "Delete row" }));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
     "/api/applications/app%2F1?expected_version=7",
@@ -136,7 +140,8 @@ test("test_merge_opens_existing_form", () => {
   fireEvent.click(screen.getByRole("button", { name: "Merge duplicate" }));
   const drawer = screen.getByRole("dialog", { name: "Merge duplicate" });
   expect(within(drawer).getByRole("heading", { name: "Merge duplicate" })).toBeInTheDocument();
-  expect(within(drawer).getByRole("option", { name: "Globex · Engineer" })).toBeInTheDocument();
+  fireEvent.change(within(drawer).getByRole("searchbox", { name: "Find the duplicate row" }), { target: { value: "globex" } });
+  expect(within(drawer).getByRole("button", { name: "Choose Globex · Engineer as the duplicate" })).toBeInTheDocument();
   expect(screen.getByRole("table")).toBeInTheDocument();
 });
 

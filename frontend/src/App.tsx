@@ -110,6 +110,13 @@ function App({ email, onSignOut, onAccountDeleted }: AppProps) {
   return (
     <GmailSyncProvider onSyncFinished={syncFinished}>
       <div className="app-shell">
+        {/* First Tab stop: past the navigation and the sheet's toolbar, straight to the grid's one Tab stop. A button,
+            not an in-page link: "#…" hrefs are routes here. */}
+        {showTracker && route === "applications" && applications !== null && loadError === null && (
+          <button type="button" className="skip-link" onClick={() => (document.querySelector<HTMLElement>(".sheet-grid [tabindex='0']") ?? document.querySelector<HTMLElement>(".sheet-grid-scroll"))?.focus()}>
+            Skip to sheet
+          </button>
+        )}
         <TopBar
           email={email}
           onSignOut={onSignOut}

@@ -44,7 +44,7 @@ export function JourneySankey({ layout, title, description, selection, onSelect 
   return (
     <svg
       className="journey-sankey" viewBox={`0 0 ${layout.width} ${layout.height}`} role="group"
-      style={{ minWidth: `${minRenderedWidth(layout)}px` }}
+      style={{ minWidth: `${minRenderedWidth(layout)}px`, maxWidth: `${layout.width}px` }}
       aria-labelledby={titleId} aria-describedby={descId} data-selection={selection ? "" : undefined}
     >
       <title id={titleId}>{title}</title>
@@ -86,8 +86,17 @@ export function JourneySankey({ layout, title, description, selection, onSelect 
                   <tspan className="journey-label-total" x={node.x - 10} dy="1.25em">{node.value}</tspan>
                 </text>
               ) : (
-                <text x={node.x + SANKEY.nodeWidth + 6} y={centre} dy="0.35em" aria-hidden="true">
-                  <tspan className="journey-label-name">{node.displayLabel}</tspan>
+                // A wrapped label's lines are centred on the node together: the first baseline rises half a line per
+                // extra line (1.2em line height, as SANKEY.lineHeight); the count follows the last line.
+                <text x={node.x + SANKEY.nodeWidth + 6} y={centre} aria-hidden="true">
+                  {node.labelLines.map((line, index) => (
+                    <tspan
+                      key={index} className="journey-label-name" x={node.x + SANKEY.nodeWidth + 6}
+                      dy={index === 0 ? `${0.35 - 0.6 * (node.labelLines.length - 1)}em` : "1.2em"}
+                    >
+                      {line}
+                    </tspan>
+                  ))}
                   <tspan className="journey-label-count" dx="6">{node.value}</tspan>
                 </text>
               )}

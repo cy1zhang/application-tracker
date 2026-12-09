@@ -3,13 +3,13 @@ import { OUTCOME_ORDER, ROOT_ID, displayLabel, linkKey, toneOf, type Tone } from
 
 /** Geometry in viewBox units. The drawing scales to its container; the height grows with the data. */
 export const SANKEY = {
-  /** Least drawing width. 1056 units render at 930px with 11px labels, inside the ~932px chart box measured at a
-   * 1440px desktop, so a journey without many columns fits there without scrolling. */
+  /** Least drawing width. 1056 units render at 930px with 11px labels. With wrapped long labels and SANKEY.bend, even
+   * every round stage and offer outcome (~1,400 units, ~1,230px) fits the ~1,316px chart box of a 1440px desktop. */
   width: 1056,
   /** Room left of the root node for its label and count. */
   left: 150,
   /** Least room right of the last column for its labels (more when they are longer). */
-  right: 210,
+  right: 120,
   top: 16,
   bottom: 16,
   nodeWidth: 10,
@@ -33,17 +33,23 @@ export const SANKEY = {
   labelGap: 6,
   /** Height of a one-line label's box. */
   labelHeight: 16,
+  /** A label wider than this on one line (name, gap and count) wraps onto two lines at a space; see labelLines. */
+  wrapWidth: 130,
+  /** Distance between the lines of a wrapped label (1.2 × labelFont). */
+  lineHeight: 15,
   /** Height of the title and subtitle an exported picture gets above the chart. */
   exportHeader: 64,
-  /** Room a band keeps to bend between the end of one column's labels and the next column. */
-  bend: 72,
+  /** Room a band keeps to bend between the end of one column's labels and the next column (twice this after the
+   * root, which fans out to every first step). 56 rather than 72 so the widest journey fits a 1440px desktop. */
+  bend: 56,
 } as const;
 
 /**
  * The narrowest the drawing may render, in CSS px: below this its labels would be smaller than SANKEY.minLabelPx
  * (rendered size = labelFont × rendered width / layout width). The SVG fills its box when the box is wider and
- * scrolls sideways inside it otherwise, so a wide layout (round stages and offer outcomes, ~2,000 units) keeps
- * readable labels and visible thin bands instead of shrinking into the box.
+ * scrolls sideways inside it otherwise (every phone and narrow window: even the least drawing needs 930px, and every
+ * round stage and offer outcome ~1,400 units, ~1,230px), so it keeps readable labels and visible thin bands instead of
+ * shrinking into the box.
  */
 export function minRenderedWidth(layout: { width: number }): number {
   return Math.ceil((layout.width * SANKEY.minLabelPx) / SANKEY.labelFont);
@@ -51,7 +57,12 @@ export function minRenderedWidth(layout: { width: number }): number {
 
 /** Where a node's label is drawn, in viewBox units (estimated from text length, see SANKEY.charWidth). */
 export type LabelBox = { x: number; y: number; width: number; height: number };
-export type PlacedNode = JourneyNode & { displayLabel: string; x: number; y: number; height: number; labelBox: LabelBox };
+export type PlacedNode = JourneyNode & {
+  displayLabel: string;
+  /** The label's name, one entry per drawn line (the count follows the last); the root's is always one line. */
+  labelLines: string[];
+  x: number; y: number; height: number; labelBox: LabelBox;
+};
 export type PlacedLink = JourneyLink & {
   key: string;
   tone: Tone;
@@ -69,6 +80,29 @@ const rootLabelWidth = (node: JourneyNode) =>
   Math.ceil(Math.max(displayLabel(node).length * SANKEY.charWidth, String(node.value).length * 17.5));
 
 const round = (value: number) => Math.round(value * 10) / 10;
+
+/** Width of a label line in viewBox units; the line with the count adds the count and the gap before it. */
+const lineWidth = (text: string, count?: string) =>
+  count === undefined ? Math.ceil(text.length * SANKEY.charWidth) : Math.ceil((text.length + count.length) * SANKEY.charWidth) + SANKEY.labelGap;
+
+/**
+ * A non-root label's lines and width. One line unless that is wider than SANKEY.wrapWidth; then two, split at the
+ * space that makes the wider line narrowest (the earliest such space on a tie), so long exit names such as "Withdrew
+ * after 3rd+ round" don't set a wide column. A name without a space stays on one line.
+ */
+function labelLines(node: JourneyNode): { lines: string[]; width: number } {
+  const name = displayLabel(node);
+  const count = String(node.value);
+  const single = { lines: [name], width: lineWidth(name, count) };
+  if (single.width <= SANKEY.wrapWidth) return single;
+  let best = single;
+  for (let at = name.indexOf(" "); at > 0; at = name.indexOf(" ", at + 1)) {
+    const lines = [name.slice(0, at), name.slice(at + 1)];
+    const width = Math.max(lineWidth(lines[0]), lineWidth(lines[1], count));
+    if (width < best.width) best = { lines, width };
+  }
+  return best;
+}
 
 function nodeOrder(a: JourneyNode, b: JourneyNode): number {
   const rank = (node: JourneyNode) => (node.outcome === null ? -1 : OUTCOME_ORDER.indexOf(node.outcome));
@@ -124,8 +158,8 @@ export function layoutJourney(journey: Journey): SankeyLayout {
     laneUsed += linkWidth.get(linkKey(link))!;
   }
   // Label width per column (the root's label is on the left and needs none) and the x of every column.
-  const labelWidth = (node: JourneyNode) =>
-    Math.ceil((displayLabel(node).length + String(node.value).length) * SANKEY.charWidth) + SANKEY.labelGap;
+  const labels = new Map(sorted.map((node) => [node.id, labelLines(node)]));
+  const labelWidth = (node: JourneyNode) => labels.get(node.id)!.width;
   const labelRoom = columns.map((nodes, column) => (column === 0 ? 0 : Math.max(0, ...nodes.map(labelWidth))));
   // Labels end a little before the bands bend.
   const labelEnd = (column: number) => SANKEY.nodeWidth + SANKEY.labelGap + labelRoom[column] + SANKEY.labelGap;
@@ -149,15 +183,18 @@ export function layoutJourney(journey: Journey): SankeyLayout {
       const inflow = sum(links.filter((link) => link.target === node.id));
       const outflow = sum(links.filter((link) => link.source === node.id)) + (node.remaining > 0 ? widthOf(node.remaining) : 0);
       const height = Math.max(inflow, outflow, SANKEY.minBand);
-      const slot = Math.max(height, SANKEY.labelSlot);
+      const lines = node.id === ROOT_ID ? [displayLabel(node)] : labels.get(node.id)!.lines;
+      const extraLines = (lines.length - 1) * SANKEY.lineHeight;
+      const slot = Math.max(height, SANKEY.labelSlot + extraLines);
       const top = y + (slot - height) / 2;
       const x = columnX(column);
       const centre = top + height / 2;
+      const labelHeight = SANKEY.labelHeight + extraLines;
       const labelBox: LabelBox = node.id === ROOT_ID
         // Name over a large count: about 56 units tall, right-aligned against the node.
         ? { x: x - 10 - rootLabelWidth(node), y: centre - 28, width: rootLabelWidth(node), height: 56 }
-        : { x: x + SANKEY.nodeWidth + SANKEY.labelGap, y: centre - SANKEY.labelHeight / 2, width: labelWidth(node), height: SANKEY.labelHeight };
-      placed.set(node.id, { ...node, displayLabel: displayLabel(node), x, y: top, height, labelBox });
+        : { x: x + SANKEY.nodeWidth + SANKEY.labelGap, y: centre - labelHeight / 2, width: labelWidth(node), height: labelHeight };
+      placed.set(node.id, { ...node, displayLabel: displayLabel(node), labelLines: lines, x, y: top, height, labelBox });
       y += slot + SANKEY.gap;
     }
     bottom = Math.max(bottom, y - SANKEY.gap);

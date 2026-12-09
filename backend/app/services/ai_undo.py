@@ -7,9 +7,10 @@ from typing import Any
 from uuid import uuid4
 
 from botocore.exceptions import ClientError
+from pydantic import ValidationError
 
 from app.domain.ai import ApplicationKind
-from app.domain.applications import ApplicationPatch
+from app.domain.applications import ApplicationRestore
 from app.repositories.applications import (
     ApplicationNotFound,
     ApplicationRepository,
@@ -94,6 +95,16 @@ class AiUndoService:
             ):
                 raise self._lost(owner_id, message_id)
 
+        restore = None
+        if not created:
+            try:
+                restore = ApplicationRestore(
+                    expected_version=application.version,
+                    **{field: plain(change["before"]) for field, change in changes.items()},
+                )
+            except ValidationError:
+                raise NotUndoable from None
+
         # One transaction: application write, user audit event, and undone_at.
         now = self._clock()
         claim = [self._emails.undo_claim_item(owner_id, message_id, now)]
@@ -105,16 +116,9 @@ class AiUndoService:
                     occurred_at=now, extra_items=claim,
                 )
             else:
-                patch = ApplicationPatch(
-                    expected_version=application.version,
-                    **{
-                        field: plain(change["before"])
-                        for field, change in changes.items()
-                    },
-                )
                 self._applications.update(
                     owner_id=owner_id, application_id=application.application_id,
-                    patch=patch, event_id=uuid4().hex, occurred_at=now,
+                    patch=restore, event_id=uuid4().hex, occurred_at=now,
                     extra_items=claim,
                 )
         except (VersionConflict, ApplicationNotFound):

@@ -156,7 +156,8 @@ test("Tab passes through the grid in one stop: header sort buttons and the scrol
   expect(inGrid.map(([element]) => element)).toEqual([editButton("Company", "Globex")]);
   expect(table.contains(order[inGrid[0][1] - 1])).toBe(false);
   expect(table.contains(order[inGrid[0][1] + 1] ?? null)).toBe(false);
-  expect(screen.getByRole("region", { name: "Applications grid" })).not.toHaveAttribute("tabindex");
+  // Focusable from Skip to sheet when no cell is a Tab stop (Task 8.2 follow-up), but never in the Tab order.
+  expect(screen.getByRole("region", { name: "Applications grid" })).toHaveAttribute("tabindex", "-1");
   for (const header of screen.getAllByRole("columnheader")) {
     const sort = header.querySelector("button");
     if (sort) expect(sort.tabIndex).toBe(-1);

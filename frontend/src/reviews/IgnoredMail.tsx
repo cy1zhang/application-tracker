@@ -67,6 +67,7 @@ export function IgnoredMail({ reviews, changes, applications, loading, error, on
   const [confirming, setConfirming] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const bulkButton = useRef<HTMLButtonElement>(null);
+  const confirmPanel = useRef<HTMLDivElement>(null);
   const confirmId = useId();
   const rulesTitleId = useId();
 
@@ -187,6 +188,11 @@ export function IgnoredMail({ reviews, changes, applications, loading, error, on
     setBulkBusy(false);
   }
 
+  // Opening the confirm moves focus into it, as the rule-scope panel does; Cancel hands focus back to its button.
+  useEffect(() => {
+    if (confirming) confirmPanel.current?.focus();
+  }, [confirming]);
+
   function cancelConfirm() {
     setConfirming(false);
     bulkButton.current?.focus();
@@ -212,7 +218,7 @@ export function IgnoredMail({ reviews, changes, applications, loading, error, on
         )}
       </div>
       {confirming && showBulk && (
-        <div id={confirmId} className="ignored-confirm" role="group" aria-labelledby={`${confirmId}-question`}>
+        <div ref={confirmPanel} id={confirmId} className="ignored-confirm" role="group" tabIndex={-1} aria-labelledby={`${confirmId}-question`}>
           <p id={`${confirmId}-question`}>
             Dismiss {plural(bulk.length, "unreadable email")} from senders you chose to always ignore? Subjects that
             mention an application are left out. They leave this page and can't be brought back; your sheet won't change.

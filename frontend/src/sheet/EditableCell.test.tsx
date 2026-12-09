@@ -197,6 +197,73 @@ test("test_status_edit_sends_selected_status", async () => {
   }));
 });
 
+// Task 8.2 (app-use p8): a mouse choice in the open Status list saved only on blur, with no sign it was pending.
+test("choosing a status with the mouse saves at once and closes the editor, as Enter does", async () => {
+  vi.mocked(updateApplication).mockResolvedValue(makeApplication({ status: "interviewing", version: 8 }));
+  const { cells, onReload } = renderGrid();
+  fireEvent.click(within(cells[3]).getByRole("button"));
+  const editor = within(cells[3]).getByRole("combobox", { name: "Status" });
+  fireEvent.mouseDown(editor);
+  fireEvent.change(editor, { target: { value: "interviewing" } });
+
+  await waitFor(() => expect(updateApplication).toHaveBeenCalledWith("app-1", { expected_version: 7, status: "interviewing" }));
+  expect(updateApplication).toHaveBeenCalledOnce();
+  await waitFor(() => expect(within(cells[3]).queryByRole("combobox")).not.toBeInTheDocument());
+  expect(onReload).toHaveBeenCalledOnce();
+  expect(within(cells[3]).getByRole("button")).toHaveFocus();
+});
+
+test("keyboard type-ahead in the Status select waits for Enter; Escape still cancels it", async () => {
+  vi.mocked(updateApplication).mockResolvedValue(makeApplication({ status: "offer_accepted", version: 8 }));
+  const { cells } = renderGrid();
+  const status = within(cells[3]).getByRole("button");
+  status.focus();
+  fireEvent.keyDown(status, { key: "Enter" });
+  let editor = within(cells[3]).getByRole("combobox", { name: "Status" });
+  // Type-ahead "Acc": each key changes the value; none of them saves.
+  fireEvent.keyDown(editor, { key: "A" });
+  fireEvent.change(editor, { target: { value: "applied" } });
+  fireEvent.keyDown(editor, { key: "c" });
+  fireEvent.change(editor, { target: { value: "offer_accepted" } });
+  expect(updateApplication).not.toHaveBeenCalled();
+  expect(editor).toBeInTheDocument();
+  fireEvent.keyDown(editor, { key: "Escape" });
+  expect(within(cells[3]).queryByRole("combobox")).not.toBeInTheDocument();
+  expect(updateApplication).not.toHaveBeenCalled();
+
+  fireEvent.keyDown(within(cells[3]).getByRole("button"), { key: "Enter" });
+  editor = within(cells[3]).getByRole("combobox", { name: "Status" });
+  fireEvent.keyDown(editor, { key: "ArrowDown" });
+  fireEvent.change(editor, { target: { value: "offer_accepted" } });
+  expect(updateApplication).not.toHaveBeenCalled();
+  fireEvent.keyDown(editor, { key: "Enter" });
+  await waitFor(() => expect(updateApplication).toHaveBeenCalledWith("app-1", { expected_version: 7, status: "offer_accepted" }));
+});
+
+test("a mouse choice after keyboard browsing still saves at once", async () => {
+  vi.mocked(updateApplication).mockResolvedValue(makeApplication({ status: "offer", version: 8 }));
+  const { cells } = renderGrid();
+  fireEvent.click(within(cells[3]).getByRole("button"));
+  const editor = within(cells[3]).getByRole("combobox", { name: "Status" });
+  fireEvent.keyDown(editor, { key: "ArrowDown" });
+  fireEvent.change(editor, { target: { value: "oa_received" } });
+  fireEvent.pointerDown(editor);
+  fireEvent.change(editor, { target: { value: "offer" } });
+  await waitFor(() => expect(updateApplication).toHaveBeenCalledWith("app-1", { expected_version: 7, status: "offer" }));
+  expect(updateApplication).toHaveBeenCalledOnce();
+});
+
+test("the Role type select, the same kind of editor, also saves a mouse choice at once", async () => {
+  vi.mocked(updateApplication).mockResolvedValue(makeApplication({ role_type: "co_op", version: 8 }));
+  const { cells } = renderGrid();
+  fireEvent.click(within(cells[5]).getByRole("button"));
+  const editor = within(cells[5]).getByRole("combobox", { name: "Role type" });
+  fireEvent.mouseDown(editor);
+  fireEvent.change(editor, { target: { value: "co_op" } });
+  await waitFor(() => expect(updateApplication).toHaveBeenCalledWith("app-1", { expected_version: 7, role_type: "co_op" }));
+  await waitFor(() => expect(within(cells[5]).queryByRole("combobox")).not.toBeInTheDocument());
+});
+
 test("test_cycle_edit_sends_season_and_year", async () => {
   vi.mocked(updateApplication).mockResolvedValue(makeApplication({ season: "fall", year: 2028, version: 8 }));
   const { cells } = renderGrid();

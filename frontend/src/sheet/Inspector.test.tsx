@@ -227,9 +227,10 @@ test("closing with an edit open saves it first, as leaving a cell does", async (
   fireEvent.click(close);
 
   await waitFor(() => expect(updateApplication).toHaveBeenCalledWith("app-1", { expected_version: 2, role: "Draft role" }));
+  // The panel closes once the save lands.
+  await waitFor(() => expect(screen.queryByRole("complementary", { name: /Acme/ })).not.toBeInTheDocument());
   expect(confirm).not.toHaveBeenCalled();
-  expect(screen.queryByRole("complementary", { name: /Acme/ })).not.toBeInTheDocument();
-  await waitFor(() => expect(onReload).toHaveBeenCalled());
+  expect(onReload).toHaveBeenCalled();
 });
 
 test("switching rows with an edit open saves it first", async () => {
@@ -246,8 +247,9 @@ test("switching rows with an edit open saves it first", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Details and history" }));
 
   await waitFor(() => expect(updateApplication).toHaveBeenCalledWith("app-1", { expected_version: 2, role: "Draft role" }));
+  // The switch waits for the save to land.
+  expect(await screen.findByRole("complementary", { name: /Globex/ })).toBeInTheDocument();
   expect(confirm).not.toHaveBeenCalled();
-  expect(screen.getByRole("complementary", { name: /Globex/ })).toBeInTheDocument();
 });
 
 /** Opens the Cycle editor in the panel and types a year that can't be saved; focus then moves to Close. */
@@ -299,6 +301,113 @@ test("once the row is gone, its leftover draft no longer asks before closing", (
 
   expect(confirm).not.toHaveBeenCalled();
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+});
+
+/** Opens the Role editor in the panel, types a valid draft, and moves focus to `target` (which saves it on blur). */
+function typeRoleThenFocus(target: () => HTMLElement) {
+  fireEvent.click(within(inspector()).getByRole("button", { name: /^Edit Role:/ }));
+  fireEvent.change(within(inspector()).getByRole("textbox", { name: "Role" }), { target: { value: "Draft role" } });
+  const element = target();
+  moveFocusTo(element);
+  return element;
+}
+
+function deferredSave() {
+  let settle: { resolve: (value: Application) => void; reject: (error: unknown) => void } = { resolve: () => {}, reject: () => {} };
+  vi.mocked(updateApplication).mockImplementationOnce(() => new Promise<Application>((resolve, reject) => { settle = { resolve, reject }; }));
+  return () => settle;
+}
+
+test("closing while the blur save is in flight waits for it, then closes", async () => {
+  const confirm = vi.spyOn(window, "confirm");
+  const settle = deferredSave();
+  render(<Sheet applications={[acme]} reviews={[]} onReload={vi.fn()} mode="live" />);
+  openFromMenu();
+  const close = typeRoleThenFocus(() => within(inspector()).getByRole("button", { name: "Close inspector" }));
+
+  fireEvent.click(close);
+  expect(updateApplication).toHaveBeenCalledWith("app-1", { expected_version: 2, role: "Draft role" });
+  expect(inspector()).toBeInTheDocument();
+
+  await act(async () => settle().resolve({ ...acme, role: "Draft role", version: 3 }));
+  await waitFor(() => expect(screen.queryByRole("complementary", { name: /Acme/ })).not.toBeInTheDocument());
+  expect(confirm).not.toHaveBeenCalled();
+});
+
+test("closing while the blur save fails keeps the draft and asks before discarding it", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const settle = deferredSave();
+  render(<Sheet applications={[acme]} reviews={[]} onReload={vi.fn()} mode="live" />);
+  openFromMenu();
+  const close = typeRoleThenFocus(() => within(inspector()).getByRole("button", { name: "Close inspector" }));
+
+  fireEvent.click(close);
+  await act(async () => settle().reject(new ApiError(500, "Server unavailable")));
+
+  await waitFor(() => expect(confirm).toHaveBeenCalledWith("Your change to Role couldn't be saved. Discard it?"));
+  expect(within(inspector()).getByRole("textbox", { name: "Role" })).toHaveValue("Draft role");
+  expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save Role for Acme: Server unavailable");
+
+  // The failed draft stays protected on a later close too; OK discards it.
+  fireEvent.click(close);
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("complementary", { name: /Acme/ })).not.toBeInTheDocument();
+});
+
+test("switching rows while the blur save conflicts stays on the row with the draft", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const settle = deferredSave();
+  render(<Sheet applications={[acme, globex]} reviews={[]} onReload={vi.fn()} mode="live" />);
+  openFromMenu();
+  const globexActions = typeRoleThenFocus(() => screen.getByRole("button", { name: "Row actions for Globex · Analyst" }));
+
+  fireEvent.click(globexActions);
+  fireEvent.click(screen.getByRole("button", { name: "Details and history" }));
+  await act(async () => settle().reject(new ApiError(409, "Application version is stale")));
+
+  await waitFor(() => expect(confirm).toHaveBeenCalledWith("Your change to Role couldn't be saved. Discard it?"));
+  expect(inspector()).toBeInTheDocument();
+  expect(screen.queryByRole("complementary", { name: /Globex/ })).not.toBeInTheDocument();
+  expect(within(inspector()).getByRole("textbox", { name: "Role" })).toHaveValue("Draft role");
+});
+
+test("reopening the row while a close waits on its save keeps the panel open", async () => {
+  const settle = deferredSave();
+  render(<Sheet applications={[acme, globex]} reviews={[]} onReload={vi.fn()} mode="live" />);
+  openFromMenu();
+  const close = typeRoleThenFocus(() => within(inspector()).getByRole("button", { name: "Close inspector" }));
+
+  fireEvent.click(close);
+  openFromMenu();
+  await act(async () => settle().resolve({ ...acme, role: "Draft role", version: 3 }));
+
+  await waitFor(() => expect(within(inspector()).queryByRole("textbox", { name: "Role" })).not.toBeInTheDocument());
+  expect(inspector()).toBeInTheDocument();
+});
+
+test("a failed draft asks before closing until a retry saves it", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  vi.mocked(updateApplication).mockRejectedValueOnce(new ApiError(500, "Server unavailable"));
+  render(<Sheet applications={[acme]} reviews={[]} onReload={vi.fn()} mode="live" />);
+  openFromMenu();
+  fireEvent.click(within(inspector()).getByRole("button", { name: /^Edit Role:/ }));
+  const editor = within(inspector()).getByRole("textbox", { name: "Role" });
+  fireEvent.change(editor, { target: { value: "Draft role" } });
+  fireEvent.keyDown(editor, { key: "Enter" });
+  expect(await screen.findByRole("alert")).toHaveTextContent("Server unavailable");
+
+  const close = within(inspector()).getByRole("button", { name: "Close inspector" });
+  fireEvent.click(close);
+  expect(confirm).toHaveBeenLastCalledWith("Your change to Role couldn't be saved. Discard it?");
+  expect(within(inspector()).getByRole("textbox", { name: "Role" })).toHaveValue("Draft role");
+
+  vi.mocked(updateApplication).mockResolvedValueOnce({ ...acme, role: "Draft role", version: 3 });
+  fireEvent.keyDown(within(inspector()).getByRole("textbox", { name: "Role" }), { key: "Enter" });
+  await waitFor(() => expect(within(inspector()).queryByRole("textbox", { name: "Role" })).not.toBeInTheDocument());
+  fireEvent.click(within(inspector()).getByRole("button", { name: "Close inspector" }));
+
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("complementary", { name: /Acme/ })).not.toBeInTheDocument();
 });
 
 test("the inspector and its draft survive visiting another page", async () => {
@@ -478,7 +587,8 @@ test("Merge stays reachable from the inspector", async () => {
   fireEvent.click(within(inspector()).getByRole("button", { name: "Merge with another row" }));
 
   expect(within(inspector()).getByRole("heading", { name: "Merge duplicate" })).toBeInTheDocument();
-  expect(within(inspector()).getByRole("option", { name: "Globex · Analyst" })).toBeInTheDocument();
+  fireEvent.change(within(inspector()).getByRole("searchbox", { name: "Find the duplicate row" }), { target: { value: "analyst" } });
+  expect(within(inspector()).getByRole("button", { name: "Choose Globex · Analyst as the duplicate" })).toBeInTheDocument();
 });
 
 test("Escape in a pending review's form cancels that form only; the panel stays open with focus on the card", async () => {
@@ -504,8 +614,10 @@ test("Escape in the merge form closes the merge form only and returns focus to M
   render(<Sheet applications={[acme, globex]} reviews={[]} onReload={vi.fn()} mode="live" />);
   openFromMenu();
   fireEvent.click(within(inspector()).getByRole("button", { name: "Merge with another row" }));
-  const select = within(inspector()).getByRole("combobox");
-  fireEvent.keyDown(select, { key: "Escape" });
+  // Task 8.2: opening the form moves focus into it (its row search).
+  const search = within(inspector()).getByRole("searchbox", { name: "Find the duplicate row" });
+  expect(search).toHaveFocus();
+  fireEvent.keyDown(search, { key: "Escape" });
 
   expect(inspector()).toBeInTheDocument();
   expect(within(inspector()).queryByRole("heading", { name: "Merge duplicate" })).not.toBeInTheDocument();
@@ -557,4 +669,17 @@ test("Escape cancels only the card whose action is open; on another card it clos
 
   fireEvent.keyDown(within(secondCard).getByRole("button", { name: "Edit first" }), { key: "Escape" });
   expect(screen.queryByRole("complementary", { name: /Acme/ })).not.toBeInTheDocument();
+});
+
+test("the inspector header labels the cycle beside the status chip (Task 8.2)", () => {
+  const summer = makeApplication({ application_id: "app-3", company: "Quarry Labs", role: "Intern", season: "summer", year: 2027 });
+  const unknown = makeApplication({ application_id: "app-4", company: "Cobalt Ridge", role: "Intern", season: null, year: null });
+  render(<Sheet applications={[acme, summer, unknown]} reviews={[]} onReload={vi.fn()} mode="live" />);
+  const cycle = () => document.querySelector(".inspector-head .inspector-cycle");
+  openFromMenu();
+  expect(cycle()).toHaveTextContent(/^Cycle: 2027 \(season unknown\)$/);
+  openFromMenu("Quarry Labs · Intern");
+  expect(cycle()).toHaveTextContent(/^Cycle: Summer 2027$/);
+  openFromMenu("Cobalt Ridge · Intern");
+  expect(cycle()).toHaveTextContent(/^Cycle unknown$/);
 });

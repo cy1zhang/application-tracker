@@ -7,7 +7,7 @@ import { StatusChip } from "../applications/StatusChip";
 import { FIELD_LABELS, UNKNOWN, formatCycle, formatFieldValue } from "../applications/labels";
 import { TriageCard } from "../reviews/ReviewCard";
 import { ReviewFeedback, useReviewActions } from "../reviews/useReviewActions";
-import { EDITABLE_FIELD_LABELS, EditableCell, type EditableField } from "./EditableCell";
+import { EDITABLE_FIELD_LABELS, EditableCell, type DraftState, type EditableField } from "./EditableCell";
 import { HistoryEntry, ORIGIN_SOURCES } from "./InspectorHistory";
 import { canUndoAiChange } from "./aiMarkers";
 import type { SaveApplication } from "./rowSaves";
@@ -29,8 +29,11 @@ type Props = {
   saveApplication: SaveApplication;
   onSaveError?: (application: Application, field: EditableField, message: string) => void;
   onEditStart?: (application: Application, field: EditableField) => void;
-  /** The fields whose editor holds a draft that can't be saved (others save on blur, like cells). */
-  onDraftChange: (fields: EditableField[]) => void;
+  /** The fields whose editor holds a draft leaving would lose: unsaveable as typed, or its save failed. Other
+   *  drafts save on blur, like cells. */
+  onDraftChange: (drafts: InspectorDrafts) => void;
+  /** Told of each field save as it starts: resolves to the field if the save failed and its draft was kept. */
+  onSavePending: (save: Promise<EditableField | null>) => void;
   /** Closes the panel; `removed` skips the unsaved-change check because the row no longer exists. */
   onClose: (removed?: boolean) => void;
   /** Bumped each time the panel is opened; focus then moves to its heading. */
@@ -38,6 +41,8 @@ type Props = {
   /** Kept mounted but hidden while another page is shown, so an unsaved edit survives navigation. */
   hidden?: boolean;
 };
+
+export type InspectorDrafts = Partial<Record<EditableField, Exclude<DraftState, null>>>;
 
 const FIELDS: { field: EditableField; wide?: boolean }[] = [
   { field: "company", wide: true },
@@ -72,7 +77,7 @@ function useEvents(applicationId: string, version: number | undefined, revision:
 /** Side panel for one row: its fields (edited like cells), pending reviews, and history with Undo. */
 export function Inspector({
   applicationId, application, applications, reviews, inView, aiChanges, onAiChanged, onReload, saveApplication,
-  onSaveError, onEditStart, onDraftChange, onClose, focusRequest, hidden = false,
+  onSaveError, onEditStart, onDraftChange, onSavePending, onClose, focusRequest, hidden = false,
 }: Props) {
   const titleId = useId();
   const roleId = useId();
@@ -86,7 +91,7 @@ export function Inspector({
   const [merging, setMerging] = useState(false);
   const mergeButton = useRef<HTMLButtonElement>(null);
   const refocusMerge = useRef(false);
-  const drafts = useRef(new Set<EditableField>());
+  const drafts = useRef<InspectorDrafts>({});
   const actions = useReviewActions(async () => { await onReload(); });
   const others = applications.filter((item) => item.application_id !== applicationId);
   // A review answered a moment ago is gone from the panel before the reload that drops it from the list.
@@ -108,11 +113,13 @@ export function Inspector({
     setMerging(false);
   }
 
-  function draftChanged(field: EditableField, dirty: boolean) {
-    if (dirty === drafts.current.has(field)) return;
-    if (dirty) drafts.current.add(field);
-    else drafts.current.delete(field);
-    onDraftChange([...drafts.current]);
+  function draftChanged(field: EditableField, draft: DraftState) {
+    if ((drafts.current[field] ?? null) === draft) return;
+    const next = { ...drafts.current };
+    if (draft === null) delete next[field];
+    else next[field] = draft;
+    drafts.current = next;
+    onDraftChange(next);
   }
 
   async function undone(change: AiChange) {
@@ -156,7 +163,9 @@ export function Inspector({
     <aside className="inspector" aria-labelledby={`${titleId} ${roleId}`} hidden={hidden} onKeyDown={handleKeyDown}>
       <div className="inspector-head">
         <StatusChip status={shown.status} round={shown.interview_round} />
-        <span className="inspector-cycle">{formatCycle(shown.season, shown.year)}</span>
+        <span className="inspector-cycle">
+          {shown.season === null && shown.year === null ? "Cycle unknown" : `Cycle: ${formatCycle(shown.season, shown.year)}`}
+        </span>
         <button type="button" className="inspector-close" aria-label="Close inspector" onClick={() => onClose()}>
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M3 3l8 8M11 3l-8 8" /></svg>
         </button>
@@ -171,7 +180,7 @@ export function Inspector({
           {FIELDS.map(({ field, wide }) => (
             <div key={field} className={wide ? "inspector-field inspector-field--wide" : "inspector-field"} data-needs-input={needsInput(application, field) ? "" : undefined}>
               <span className="inspector-label" aria-hidden="true">{EDITABLE_FIELD_LABELS[field]}</span>
-              <EditableCell application={application} field={field} onSave={saveApplication} onSaved={onReload} onConflict={onReload} onSaveError={onSaveError} onEditStart={onEditStart} onDraftChange={(dirty) => draftChanged(field, dirty)} />
+              <EditableCell application={application} field={field} onSave={saveApplication} onSaved={onReload} onConflict={onReload} onSaveError={onSaveError} onEditStart={onEditStart} onDraftChange={(draft) => draftChanged(field, draft)} onSavePending={(save) => onSavePending(save.then((saved) => saved ? null : field, () => field))} />
             </div>
           ))}
           <div className="inspector-field">

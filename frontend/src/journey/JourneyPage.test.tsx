@@ -6,6 +6,7 @@ import { makeApplication } from "../test/fixtures";
 import { JourneyPage } from "./JourneyPage";
 import { layoutJourney, minRenderedWidth } from "./layout";
 import { exampleJourney, fullLadderJourney } from "../test/journeyFixtures";
+import { applyStyles, removeStyles } from "../test/mediaStyles";
 
 vi.mock("../api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api/client")>();
@@ -232,6 +233,7 @@ test("the not-shown bucket names what is missing, per bucket", async () => {
 });
 
 test("selecting a band moves focus to its selection panel's heading, and scrolls it up unless it is already near the top", async () => {
+  vi.stubGlobal("innerWidth", 390);
   const chart = await renderPage();
   const scrollIntoView = vi.fn();
   Element.prototype.scrollIntoView = scrollIntoView;
@@ -241,6 +243,7 @@ test("selecting a band moves focus to its selection panel's heading, and scrolls
   expect(heading).toHaveFocus();
   expect(scrollIntoView).toHaveBeenCalledOnce();
   expect(scrollIntoView.mock.instances[0]).toBe(heading);
+  expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
   // Already near the top: focus moves, the page doesn't jump.
   rect.mockReturnValue({ top: 100, bottom: 150, left: 0, right: 0, width: 0, height: 50, x: 0, y: 100, toJSON: () => ({}) });
   scrollIntoView.mockClear();
@@ -249,6 +252,36 @@ test("selecting a band moves focus to its selection panel's heading, and scrolls
   expect(scrollIntoView).not.toHaveBeenCalled();
   rect.mockRestore();
   delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  vi.unstubAllGlobals();
+});
+
+// Task 8.2 follow-up: at desktop widths the panel sits under the chart, below the fold; scrolling its heading to the
+// top on every band click carried the chart off-screen.
+test("at desktop widths selecting a band brings the panel just into view, and only when it is out of view", async () => {
+  vi.stubGlobal("innerWidth", 1440);
+  vi.stubGlobal("innerHeight", 900);
+  const chart = await renderPage();
+  const scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
+  const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 1200, bottom: 1240, left: 0, right: 0, width: 0, height: 40, x: 0, y: 1200, toJSON: () => ({}) });
+  try {
+    fireEvent.click(within(chart).getByRole("button", { name: "Interviewing → Offer: 1 application" }));
+    const heading = screen.getByRole("heading", { level: 2, name: /Interviewing → Offer/ });
+    expect(heading).toHaveFocus();
+    expect(scrollIntoView).toHaveBeenCalledOnce();
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    expect(scrollIntoView.mock.instances[0]).toBe(screen.getByRole("complementary", { name: /Interviewing → Offer/ }));
+    // In view, even low on the screen: focus moves, the page stays put.
+    rect.mockReturnValue({ top: 700, bottom: 740, left: 0, right: 0, width: 0, height: 40, x: 0, y: 700, toJSON: () => ({}) });
+    scrollIntoView.mockClear();
+    fireEvent.click(within(chart).getByRole("button", { name: "OA received → Interviewing: 1 application" }));
+    expect(screen.getByRole("heading", { level: 2, name: /OA received → Interviewing/ })).toHaveFocus();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  } finally {
+    rect.mockRestore();
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    vi.unstubAllGlobals();
+  }
 });
 
 test("selecting a flow in the table also moves focus to the panel; clearing the selection does not steal focus", async () => {
@@ -272,11 +305,39 @@ test("a scroll cue under the chart tells narrow screens it moves sideways", asyn
 test("the chart renders at least as wide as keeps its labels at 11px, scrolling inside its box (Task 7.3)", async () => {
   vi.mocked(getJourney).mockResolvedValue(fullLadderJourney());
   const chart = await renderPage();
-  const width = minRenderedWidth(layoutJourney(fullLadderJourney()));
-  expect(width).toBeGreaterThan(1700);
+  const layout = layoutJourney(fullLadderJourney());
+  const width = minRenderedWidth(layout);
+  // Task 8.2: narrow enough for the ~1,300px chart box of a 1440px desktop; still wider than any phone.
+  expect(width).toBeGreaterThan(860);
+  expect(width).toBeLessThanOrEqual(1300);
   expect(chart.style.minWidth).toBe(`${width}px`);
+  // Never drawn larger than its own units (labels at most 12.5px), so a small journey doesn't grow tall.
+  expect(chart.style.maxWidth).toBe(`${layout.width}px`);
   expect(chart.parentElement).toHaveClass("journey-sankey-scroll");
   expect(screen.getByText("Scroll sideways to see the whole chart")).toBeInTheDocument();
+});
+
+test("a long node label is drawn on two lines, its count after the last (Task 8.2)", async () => {
+  vi.mocked(getJourney).mockResolvedValue(fullLadderJourney());
+  const chart = await renderPage();
+  const node = within(chart).getByRole("button", { name: "Withdrew after 3rd+ round: 1 application" });
+  expect([...node.querySelectorAll("text tspan")].map((tspan) => tspan.textContent)).toEqual(["Withdrew after", "3rd+ round", "1"]);
+  const offer = within(chart).getByRole("button", { name: "Offer: 14 applications" });
+  expect([...offer.querySelectorAll("text tspan")].map((tspan) => tspan.textContent)).toEqual(["Offer", "14"]);
+});
+
+test("at desktop widths the Selection panel sits under the chart, so the chart gets the page's full width (Task 8.2)", async () => {
+  applyStyles(1440);
+  try {
+    const chart = await renderPage();
+    const body = chart.closest(".journey-body")!;
+    expect(getComputedStyle(body).display).toBe("grid");
+    expect(getComputedStyle(body).gridTemplateColumns).toBe("minmax(0, 1fr)");
+    const panel = screen.getByRole("complementary", { name: "Selection" });
+    expect(chart.closest(".journey-chart")!.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  } finally {
+    removeStyles();
+  }
 });
 
 test("the scroll cue is marked whenever the chart is measured wider than its box, at any screen width", async () => {

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiError, listAiChanges, listApplicationEvents, listRecentChanges, undoAiChange } from "../api/client";
 import type { ApplicationEvent, RecentChange } from "../api/types";
 import { makeApplication } from "../test/fixtures";
+import { aiChangeError } from "./aiMarkers";
 import { Sheet } from "./Sheet";
 
 vi.mock("../api/client", async (importOriginal) => ({
@@ -138,4 +139,8 @@ test("created-row undo conflict names the row", async () => {
   render(<Sheet applications={[application]} reviews={[]} onReload={vi.fn()} mode="live" page="change-log" />);
   fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("This row changed after the AI added it.");
+});
+
+test("an AI change the server says can't be undone reads as plain copy, not its error code (Task 8.2)", () => {
+  expect(aiChangeError(new ApiError(409, "not_undoable"))).toBe("This change can't be undone.");
 });

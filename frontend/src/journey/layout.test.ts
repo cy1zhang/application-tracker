@@ -179,6 +179,7 @@ function bandCovers(link: { path: string; width: number }, box: Box): boolean {
 
 const labelFixtures: Array<[string, () => Parameters<typeof layoutJourney>[0]]> = [
   ["the example", exampleJourney], ["the lopsided journey", lopsidedJourney], ["every node at once", crowdedJourney],
+  ["every round stage and offer outcome", fullLadderJourney],
 ];
 
 test.each(labelFixtures)("labels never overlap each other, bands that are not theirs, or the edge of the drawing (%s)", (_name, make) => {
@@ -277,16 +278,39 @@ test.each([
   expect(SANKEY.minBand * scale).toBeGreaterThanOrEqual(2.5);
 });
 
-test("with every round stage and offer outcome the layout is about 2,000 units, so its box scrolls instead", () => {
-  const layout = layoutJourney(fullLadderJourney());
-  expect(layout.width).toBeGreaterThan(1800);
-  // Wider than the ~932px chart box measured at a 1440px desktop (and every phone): it scrolls sideways.
-  expect(minRenderedWidth(layout)).toBeGreaterThan(1440);
+// Task 8.2 (app-use p8): the 11px floor made the full ladder 1,978 units (1,741px) inside a 932px box at 1440, so
+// round, Offer and outcome columns needed a sideways scroll. The chart box at a 1440px desktop, with the Selection
+// panel under the chart: 1440 - 2 (shell borders) - 72 (page padding) - 2 - 48 (chart card border and padding) =
+// 1316px, or 1301px beside a classic 15px scrollbar; 1300 leaves no margin to lose.
+const DESKTOP_CHART_BOX = 1300;
+
+test.each([
+  ["example", exampleJourney], ["lopsided", lopsidedJourney], ["crowded", crowdedJourney], ["full ladder (every stage, round and outcome)", fullLadderJourney],
+])("at a 1440px desktop the whole %s chart fits its box with labels of 11px or more", (_, journey) => {
+  const layout = layoutJourney(journey());
+  expect(minRenderedWidth(layout)).toBeLessThanOrEqual(DESKTOP_CHART_BOX);
+  // Rendered at the box width (it never renders narrower than minRenderedWidth), labels are at least 11px.
+  const rendered = Math.max(minRenderedWidth(layout), Math.min(DESKTOP_CHART_BOX, layout.width));
+  expect((SANKEY.labelFont * rendered) / layout.width).toBeGreaterThanOrEqual(11);
 });
 
-test("a journey without many columns fits the ~932px chart box of a 1440px desktop without scrolling", () => {
-  expect(minRenderedWidth(layoutJourney(exampleJourney()))).toBeLessThanOrEqual(932);
-  expect(minRenderedWidth({ width: SANKEY.width })).toBeLessThanOrEqual(932);
+test("phones still scroll: even the least drawing is wider than a 390px screen's chart box", () => {
+  expect(minRenderedWidth({ width: SANKEY.width })).toBeGreaterThan(390);
+  expect(minRenderedWidth(layoutJourney(fullLadderJourney()))).toBeGreaterThan(860);
+});
+
+test("a long label wraps onto two lines at a space, the count ending the last; its box and slot grow to fit", () => {
+  const layout = layoutJourney(fullLadderJourney());
+  const withdrew = byId(layout.nodes, "round_3.withdrawn");
+  expect(withdrew.displayLabel).toBe("Withdrew after 3rd+ round");
+  expect(withdrew.labelLines).toEqual(["Withdrew after", "3rd+ round"]);
+  expect(withdrew.labelBox.height).toBe(SANKEY.labelHeight + SANKEY.lineHeight);
+  // The widest line sets the width: "Withdrew after" (14 characters) beats "3rd+ round" + its count.
+  expect(withdrew.labelBox.width).toBe(14 * SANKEY.charWidth);
+  expect(byId(layout.nodes, "offer").labelLines).toEqual(["Offer"]);
+  expect(byId(layout.nodes, "offer").labelBox.height).toBe(SANKEY.labelHeight);
+  // No label is wider than the wrap width once wrapped (the longest words still fit on a line).
+  for (const node of layout.nodes.filter((item) => item.id !== "applied")) expect(node.labelBox.width, node.id).toBeLessThanOrEqual(SANKEY.wrapWidth);
 });
 
 test("an offer without an outcome yet leaves Offer as an Offer open band, so Offer's outflows add up (Task 7.3)", () => {

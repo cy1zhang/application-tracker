@@ -1,8 +1,14 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { ApiError, mergeApplication } from "../api/client";
 import type { Application, MergeRequest } from "../api/types";
+import { normalizeCompany, searchRows } from "../reviews/candidates";
+import { rowName } from "../reviews/describe";
+import { CandidateRow } from "../reviews/ReviewCard";
 import { FIELD_LABELS, formatFieldValue } from "./labels";
+
+/** Search results shown at once; typing more narrows them (the Needs-you row search shows as many). */
+const RESULT_LIMIT = 8;
 
 const FIELDS: (keyof Pick<Application, "company" | "role" | "role_type" | "season" | "year" | "status" | "application_date" | "interview_round">)[] = [
   "company", "role", "role_type", "season", "year", "status", "application_date", "interview_round",
@@ -18,16 +24,55 @@ interface MergeFormProps {
 
 export function MergeForm({ retained, candidates, onMerged, onReload, onCancel }: MergeFormProps) {
   const [duplicateId, setDuplicateId] = useState("");
+  const [query, setQuery] = useState("");
   const [resolutions, setResolutions] = useState<Record<string, "keep" | "duplicate">>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const duplicate = candidates.find((candidate) => candidate.application_id === duplicateId);
+  const searchId = useId();
+  const search = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  // Set when the owner picks or un-picks a row, so focus follows the part of the form that replaced the picker.
+  const focusAfterPick = useRef(false);
+  // The sheet's rows only (deleted rows are never listed), and never the row being kept.
+  const others = candidates.filter((candidate) => candidate.application_id !== retained.application_id);
+  const duplicate = others.find((candidate) => candidate.application_id === duplicateId);
+  const company = retained.company ? normalizeCompany(retained.company) : "";
+  const sameCompany = (row: Application) => company !== "" && row.company !== null && normalizeCompany(row.company) === company;
+  const companyRows = others.filter(sameCompany);
+  const matches = query.trim() ? searchRows(others, query, others.length) : [];
+  const results = [...matches.filter(sameCompany), ...matches.filter((row) => !sameCompany(row))].slice(0, RESULT_LIMIT);
   const conflicts = duplicate
     ? FIELDS.filter((field) => retained[field] !== null && duplicate[field] !== null && retained[field] !== duplicate[field])
     : [];
   const additions = duplicate
     ? FIELDS.filter((field) => retained[field] === null && duplicate[field] !== null)
     : [];
+
+  // Opening the form puts focus in its row search; picking a row moves it to the first choice left to make.
+  useEffect(() => {
+    search.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!focusAfterPick.current) return;
+    focusAfterPick.current = false;
+    if (duplicateId === "") search.current?.focus();
+    else form.current?.querySelector<HTMLElement>(".merge-conflicts select, button[type='submit']")?.focus();
+  }, [duplicateId]);
+
+  function pick(id: string) {
+    focusAfterPick.current = true;
+    setDuplicateId(id);
+    setResolutions({});
+    setError(null);
+  }
+
+  const choice = (row: Application, showCompany: boolean) => (
+    <CandidateRow
+      key={row.application_id} row={row} showCompany={showCompany} busy={busy} onAttach={() => pick(row.application_id)}
+      action="Choose" actionName={`Choose ${rowName(row)} as the duplicate`}
+    />
+  );
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,20 +110,39 @@ export function MergeForm({ retained, candidates, onMerged, onReload, onCancel }
   }
 
   return (
-    <form className="merge-form" onSubmit={(event) => void submit(event)}>
+    <form ref={form} className="merge-form" onSubmit={(event) => void submit(event)}>
       <h2>Merge duplicate</h2>
-      <p>The selected application will be folded into this one. Both histories remain available here.</p>
-      <label htmlFor="duplicate-application">Duplicate application</label>
-      <select id="duplicate-application" value={duplicateId} onChange={(event) => {
-        setDuplicateId(event.target.value);
-        setResolutions({});
-        setError(null);
-      }}>
-        <option value="">Select an application</option>
-        {candidates.map((candidate) => (
-          <option key={candidate.application_id} value={candidate.application_id}>{candidate.company} · {candidate.role}</option>
-        ))}
-      </select>
+      <p>Choose the row that duplicates this one. It will be folded into this row, and both histories stay here.</p>
+      {duplicate ? (
+        <div className="merge-choice">
+          <span className="merge-choice__label">Duplicate</span>
+          <ul className="triage-candidates" aria-label="Chosen duplicate">
+            <CandidateRow row={duplicate} showCompany busy={busy} onAttach={() => pick("")} action="Change" actionName="Change duplicate" />
+          </ul>
+        </div>
+      ) : (
+        <div className="triage-search">
+          <label htmlFor={searchId}>Find the duplicate row</label>
+          <input
+            ref={search} id={searchId} type="search" placeholder="Company or role" value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            // Enter in the search would submit the merge without a row; picking is done with a row's Choose button.
+            onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
+          />
+          {query.trim() === "" ? (
+            companyRows.length > 0 ? (
+              <ul className="triage-candidates" aria-label={`Other ${retained.company} rows`}>{companyRows.map((row) => choice(row, false))}</ul>
+            ) : (
+              <p className="triage-note">{retained.company ? `No other ${retained.company} rows.` : "Company unknown."} Search by company or role.</p>
+            )
+          ) : results.length > 0 ? (
+            <ul className="triage-candidates" aria-label="Search results">{results.map((row) => choice(row, true))}</ul>
+          ) : (
+            <p className="triage-note">No rows match “{query.trim()}”.</p>
+          )}
+          {matches.length > results.length && <p className="triage-note">Showing {results.length} of {matches.length}. Type more to narrow the list.</p>}
+        </div>
+      )}
       {duplicate && (
         <>
           {conflicts.length === 0 ? <p>No conflicting fields. Known values will be combined.</p> : <p>Choose which value to keep for each conflict.</p>}

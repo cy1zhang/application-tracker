@@ -101,7 +101,7 @@ _None yet._
 - [x] P7 New statuses: `interview_round`, `offer_accepted`, `offer_declined` through domain, DynamoDB repo,
       API, frontend labels/filters/chips, rules + AI extraction (rounds only on clear evidence; outcome never),
       evaluation gates; update docs/PRD.md and docs/TECHNICAL_DESIGN.md.
-- [ ] P8 Final: whole-branch Codex review triaged; Claude app-use pass on the final build; all CI commands
+- [x] P8 Final: whole-branch Codex review triaged; Claude app-use pass on the final build; all CI commands
       green; HANDOFF.md snapshot updated; PR description lists what is verified and what is not.
 
 ## Decisions log (driver appends: decision · reason · cost if wrong)
@@ -241,6 +241,13 @@ _None yet._
   (bad spelling, out-of-range or evidence-less round → review, plan marked executed). Journey min width follows the
   layout (labels ≥ 11 px, scrolls in its box, hint when overflowing); Offer gains an "Offer open" leaf. · Ambiguous →
   review. · Some genuine invitations lose their round (recall).
+- 2026-12-08 · P8 Codex whole-branch review (`--base claude/fable-review` at 3c7bd87): 3 P2s (AI round quote with
+  sentence punctuation bypasses the hedge check; AI undo 500s on a row with a retained round; inspector drafts lost
+  when a blur save fails after closing) all accepted → Task 8.1. · Correctness. · One more commit (P8).
+- 2026-12-09 · Final app-use p8 triage: no blockers; earlier majors fixed. Two new majors (Journey needs a sideways
+  scroll at 1440 since the 11 px fix; inspector merge form overflows and lists 403 rows unordered) plus the mouse
+  Status-select save and four small accessibility items → Task 8.2. Deferred minors listed in the Morning summary.
+  · Owner-facing quality. · One more commit (P8).
 - 2026-12-06 · Per-phase commits: implementers do NOT commit; the orchestrator snapshots the working tree as
   unreferenced commit objects (`refs/sdd/snap`, never pushed) to produce per-task review diffs, and makes one commit
   per verified phase. · Owner commit rule + per-task review still needs diffs. · None on the branch history.
@@ -319,6 +326,14 @@ _None yet._
   `evaluation.run --check` 0; frontend lint/typecheck/build clean, vitest 747/747, `npm audit` 0;
   `scripts/test_deploy.py` OK. The 7.3 follow-up is covered by the P8 whole-branch Codex review and final app-use
   pass rather than a separate P7 re-run. NOT verified: live providers, real inbox, `sam validate` (not installed).
+
+- P8 (final): Codex whole-branch review `--base claude/fable-review` at 3c7bd87 → 3 P2s fixed in Task 8.1 (review
+  clean). Final app-use p8 (Opus) at 3c7bd87: no blockers; earlier majors fixed; 2 majors + 5 items fixed in Task 8.2
+  (review clean; follow-up for desktop band-click scroll). Final tree: backend ruff clean, pytest 2224 passed,
+  `evaluation.run --check` 0; frontend lint/typecheck/build clean, vitest 772/772, `npm audit` 0;
+  `scripts/test_deploy.py` OK. `sam validate` not run (SAM CLI not installed locally; CI runs it). A targeted
+  browser re-check of the 8.2 fixes on the final commit follows below. NOT verified: live Gmail/AI providers, real
+  inbox quality, AWS deployment, screen readers, Firefox/Safari native-select behaviour.
 
 ## Global constraints (every task)
 
@@ -588,6 +603,32 @@ Source: `C-Inspector-Table.dc.html` (panel only; ignore its grouped table).
   390 and 6–7 px at 1440).
 - From app-use p7: rows still at Offer get a band like other stages' remaining rows; the Round cell's validation
   message is legible in the narrow column; the Round column shows unknown without truncation.
+
+### Task 8.1 — Fixes from the final whole-branch Codex review (added by orchestrator)
+
+- AI round evidence: when the quote's containing sentence can't be found (e.g. the quote keeps sentence punctuation:
+  "Your interview is scheduled. We might invite you to a second round interview." with quote "invite you to a
+  second round interview."), locate the quote's source span or fail closed (no round). Hedges must not slip through.
+- AI undo with retained rounds: a row at Applied holding round 1 (Decision 2) that the AI moved to Interviewing
+  round 2 must undo cleanly (restore Applied + round 1) — an atomic restoration path compatible with retained
+  rounds; never HTTP 500; tests for undo and its endpoint.
+- Inspector drafts: closing the inspector or switching rows while a valid cell draft is saving or has failed must
+  not lose the draft — await pending saves before closing, or keep failed drafts and include them in the discard
+  check; tests.
+
+### Task 8.2 — Fixes from the final app-use pass p8 (added by orchestrator)
+
+- Journey at desktop widths: the whole chart at ≥ 11 px labels with no sideways scroll at 1440×900 (currently a
+  1607 px chart in a 932 px box beside a mostly empty Selection panel). For example: tighten column spacing, and/or
+  put the Selection panel under the chart (or collapse it) until a band is selected. Narrow screens keep the
+  scrolling chart and hint.
+- Inspector › Merge with another row: fit the form to the 412 px panel (no overflow, intro readable); list
+  same-company rows first and make the target searchable (reuse the Needs-you Attach pattern if it fits); move focus
+  into the form when it opens.
+- Grid Status select with the mouse: choosing a value saves at once and closes the editor (as Enter does).
+- `not_undoable` undo error gets plain copy ("This change can't be undone.").
+- Small accessibility fixes: a "Skip to sheet" link; the inspector header labels the cycle value; the Ignored-mail
+  bulk-dismiss confirm takes focus; cancelling "Delete row" closes the row menu and returns focus to its trigger.
 
 ### Task 6.1 — Backend: journey aggregation endpoint
 

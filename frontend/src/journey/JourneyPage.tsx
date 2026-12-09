@@ -100,8 +100,10 @@ export function JourneyPage({ applications }: Props) {
     setSelection(next);
   }
 
-  // The panel sits beside the chart on wide screens and below it on narrow ones, where nothing visible would happen
-  // otherwise: focus its heading (announcing it) and scroll it up unless it is already in the top half of the screen.
+  // The panel sits below the chart, where nothing visible would happen otherwise: focus its heading (announcing it).
+  // On narrow screens (the stylesheet's 860px breakpoint) scroll the heading up unless it is already in the top half
+  // of the screen. On wider ones bring the panel just into view, and only when its heading is off-screen, so the
+  // chart stays in sight while bands are compared.
   useEffect(() => {
     if (!focusPanel.current || selection === null) return;
     focusPanel.current = false;
@@ -109,7 +111,12 @@ export function JourneyPage({ applications }: Props) {
     if (heading === null) return;
     heading.focus({ preventScroll: true });
     const { top, bottom } = heading.getBoundingClientRect();
-    if (top < 0 || bottom > window.innerHeight || top > window.innerHeight / 2) heading.scrollIntoView?.({ block: "start" });
+    const outOfView = top < 0 || bottom > window.innerHeight;
+    if (window.innerWidth > 860) {
+      if (outOfView) (heading.closest("aside") ?? heading).scrollIntoView?.({ block: "nearest" });
+    } else if (outOfView || top > window.innerHeight / 2) {
+      heading.scrollIntoView?.({ block: "start" });
+    }
   }, [selection]);
 
   function update(patch: Partial<JourneyFilters>) {
